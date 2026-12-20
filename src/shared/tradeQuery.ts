@@ -45,9 +45,16 @@ export interface TradeListingPrice {
   currency: string
 }
 
-/** Resumo de preços: o menor e a mediana dos mais baratos, em Exalted. */
-export function summarize(prices: number[]): { min: number; median: number } | null {
+/**
+ * Resumo de preços dos anúncios mais baratos, em Exalted.
+ * Venda sugerida: o preço que deixa o item entre os mais baratos sem jogar fora valor.
+ * Ignora "iscas" (o menor preço quando ele é menos da metade do seguinte) e fica
+ * ~5% abaixo do segundo anúncio mais barato que sobrar.
+ */
+export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
-  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)] }
+  const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
+  const anchor = clean[Math.min(1, clean.length - 1)]
+  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: Math.max(clean[0], anchor * 0.95) }
 }

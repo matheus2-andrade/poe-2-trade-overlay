@@ -16,6 +16,7 @@ function TradeBlock({ trade, divine }: { trade: TradeResult; divine: number }): 
       return (
         <>
           <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
+          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {fmt(trade.suggested)}</div>}
           <div className="popup-sub">
             {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
             {trade.total.toLocaleString('pt-BR')} anúncios
@@ -52,6 +53,10 @@ export function Popup(): React.JSX.Element | null {
       {r.kind === 'priced' && (
         <>
           <div className="popup-price">{r.total ?? r.unit}</div>
+          <div className="popup-sell">
+            Venda sugerida: {formatPrice({ exalted: r.entry.exalted * 0.95, divine: r.entry.divine * 0.95 })}
+            {item.stackSize > 1 ? ' cada' : ''}
+          </div>
           {r.total && <div className="popup-sub">{r.unit} cada</div>}
           <div className="popup-sub">
             {r.entry.exalted.toLocaleString('pt-BR')} ex · {r.entry.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} div

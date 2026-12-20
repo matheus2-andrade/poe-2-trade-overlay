@@ -119,7 +119,9 @@ Adiciona 3 a 8 de dano de fogo a ataques
   })
 
   it('resume preços', () => {
-    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20 })
+    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20, suggested: 19 })
+    // Isca de 1 ex quando o resto está em 10+: ignorada.
+    expect(summarize([1, 10, 12, 15])!.suggested).toBeCloseTo(11.4)
     expect(summarize([])).toBeNull()
   })
 })

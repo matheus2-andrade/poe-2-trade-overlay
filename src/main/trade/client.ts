@@ -141,7 +141,7 @@ export class TradeClient {
 
     this.lastSearchUrl = `${host(item.lang)}/trade2/search/poe2/${leaguePath}/${body.id}`
     const ids = (body.result ?? []).slice(0, 10)
-    if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, url: this.lastSearchUrl, mods: 0 }
+    if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl, mods: 0 }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
     const fetched = (await f.json()) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
@@ -150,6 +150,14 @@ export class TradeClient {
       .map((p) => (p?.amount && p.currency ? toExalted(p.amount, p.currency) : null))
       .filter((v): v is number => v !== null)
     const s = summarize(prices)
-    return { kind: 'listings', total: body.total ?? ids.length, min: s?.min ?? null, median: s?.median ?? null, url: this.lastSearchUrl, mods: 0 }
+    return {
+      kind: 'listings',
+      total: body.total ?? ids.length,
+      min: s?.min ?? null,
+      median: s?.median ?? null,
+      suggested: s?.suggested ?? null,
+      url: this.lastSearchUrl,
+      mods: 0
+    }
   }
 }
