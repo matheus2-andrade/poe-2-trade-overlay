@@ -89,7 +89,28 @@ export interface PopupData {
   divineInExalted?: number
 }
 
+/** Etiqueta de preço desenhada ao lado de uma linha da tela do jogo. */
+export interface ScreenLabel {
+  x: number
+  y: number
+  height: number
+  name: string
+  price: string
+  /** Preço total em Exalted, para destacar a melhor opção. */
+  exalted: number
+  quantity: number
+  best?: boolean
+}
+
+export interface ScreenOverlayData {
+  labels: ScreenLabel[]
+  /** Área lida, para a mensagem de "lendo…" ou "nada reconhecido". */
+  region?: { x: number; y: number; width: number; height: number }
+  status?: string
+}
+
 export interface OverlayApi {
+  onScreen(cb: (data: ScreenOverlayData) => void): () => void
   version(): Promise<string>
   checkUpdates(): Promise<UpdateState>
   installUpdate(): Promise<void>

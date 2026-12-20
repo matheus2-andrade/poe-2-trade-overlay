@@ -1,7 +1,7 @@
 {
   "name": "poe2-trade-overlay",
   "productName": "PoE2 Trade Overlay",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Overlay pessoal de preços para Path of Exile 2 (preços do poe.ninja com cache local).",
   "private": true,
   "main": "./out/main/index.js",
@@ -30,6 +30,13 @@
       {
         "from": "resources",
         "to": "resources"
+      },
+      {
+        "from": "node_modules/@tesseract.js-data/por/4.0.0",
+        "to": "resources/ocr",
+        "filter": [
+          "por.traineddata.gz"
+        ]
       }
     ],
     "win": {
@@ -53,16 +60,33 @@
         "private": true,
         "releaseType": "release"
       }
+    ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**/*",
+      "node_modules/tesseract.js-core/**/*",
+      "node_modules/bmp-js/**/*",
+      "node_modules/idb-keyval/**/*",
+      "node_modules/is-url/**/*",
+      "node_modules/node-fetch/**/*",
+      "node_modules/whatwg-url/**/*",
+      "node_modules/tr46/**/*",
+      "node_modules/webidl-conversions/**/*",
+      "node_modules/regenerator-runtime/**/*",
+      "node_modules/wasm-feature-detect/**/*",
+      "node_modules/zlibjs/**/*"
     ]
   },
   "devDependencies": {
+    "@tesseract.js-data/por": "^1.0.0",
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "pngjs": "^7.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
@@ -72,6 +96,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "tesseract.js": "^7.0.0",
     "uiohook-napi": "^1.5.5"
   }
 }

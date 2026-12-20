@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { OverlayApi, PopupData, PriceState, Settings, UpdateState } from '../shared/types'
+import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, UpdateState } from '../shared/types'
 
 function listen<T>(channel: string, cb: (v: T) => void): () => void {
   const listener = (_e: unknown, v: T): void => cb(v)
@@ -18,7 +18,8 @@ const api: OverlayApi = {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   getUpdateState: () => ipcRenderer.invoke('update:get'),
   onUpdate: (cb) => listen<UpdateState>('update:state', cb),
-  onPopup: (cb) => listen<PopupData>('popup:show', cb)
+  onPopup: (cb) => listen<PopupData>('popup:show', cb),
+  onScreen: (cb) => listen<ScreenOverlayData>('screen:show', cb)
 }
 
 contextBridge.exposeInMainWorld('overlay', api)

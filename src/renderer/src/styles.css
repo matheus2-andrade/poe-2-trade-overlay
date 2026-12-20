@@ -56,3 +56,13 @@ body.popup-body { background: transparent; overflow: hidden; }
 .popup-note { color: var(--text); font-size: 13px; margin-top: 6px; }
 .popup-foot { color: var(--dim); font-size: 11px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
 .popup-sell { color: #9fd38a; font-size: 13px; font-weight: 600; margin: 2px 0; }
+
+/* Fase 4: etiquetas sobre a tela do jogo */
+.screen { position: fixed; inset: 0; pointer-events: none; }
+.screen-region { position: absolute; border: 1px dashed rgba(200, 170, 110, 0.5); border-radius: 6px; }
+.screen-status { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 12px; background: rgba(16, 13, 9, 0.92); border: 1px solid var(--gold); border-radius: 6px; color: var(--text); font-size: 14px; white-space: nowrap; }
+.screen-status-top { position: fixed; top: 24px; }
+.screen-label { position: absolute; transform: translateY(-50%); display: flex; flex-direction: column; padding: 3px 9px; background: rgba(16, 13, 9, 0.92); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); white-space: nowrap; }
+.screen-label-best { border-color: var(--gold); box-shadow: 0 0 12px rgba(200, 170, 110, 0.55); }
+.screen-label-price { color: var(--gold); font-size: 17px; font-weight: 700; line-height: 1.15; }
+.screen-label-name { color: var(--dim); font-size: 11px; }

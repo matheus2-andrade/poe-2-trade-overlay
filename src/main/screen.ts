@@ -1,0 +1,112 @@
+import { BrowserWindow, desktopCapturer, nativeImage, screen, type NativeImage, type Rectangle } from 'electron'
+import { join } from 'node:path'
+import { binarize } from '../shared/screenMatch'
+import type { ScreenOverlayData } from '../shared/types'
+
+/** Área lida em volta do mouse (em pixels da tela, antes da escala do Windows). */
+const REGION = { width: 1100, height: 900 }
+
+export interface Capture {
+  png: Buffer
+  /** Retângulo capturado, em coordenadas da tela (DIP). */
+  region: Rectangle
+  /** Pixels da imagem por DIP (escala do Windows). */
+  scale: number
+}
+
+/** Preto e branco, que foi o que deu a melhor leitura no teste com a tela das runas. */
+export function prepareForOcr(img: NativeImage): Buffer {
+  const { width, height } = img.getSize()
+  const bw = binarize(new Uint8Array(img.toBitmap()), 'bgra')
+  return nativeImage.createFromBitmap(Buffer.from(bw), { width, height }).toPNG()
+}
+
+/** Um único print da tela onde está o mouse, recortado em volta dele. */
+export async function captureAroundCursor(): Promise<Capture | null> {
+  const cursor = screen.getCursorScreenPoint()
+  const display = screen.getDisplayNearestPoint(cursor)
+  const scale = display.scaleFactor
+  const sources = await desktopCapturer.getSources({
+    types: ['screen'],
+    thumbnailSize: { width: Math.round(display.size.width * scale), height: Math.round(display.size.height * scale) }
+  })
+  const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0]
+  if (!source || source.thumbnail.isEmpty()) return null
+
+  const b = display.bounds
+  const w = Math.min(REGION.width, b.width)
+  const h = Math.min(REGION.height, b.height)
+  const x = Math.min(Math.max(cursor.x - w / 2, b.x), b.x + b.width - w)
+  const y = Math.min(Math.max(cursor.y - h / 2, b.y), b.y + b.height - h)
+  const region = { x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h) }
+
+  // A miniatura pode vir num tamanho um pouco diferente do pedido: usa a proporção real.
+  const thumb = source.thumbnail.getSize()
+  const sx = thumb.width / b.width
+  const sy = thumb.height / b.height
+  const crop = source.thumbnail.crop({
+    x: Math.round((region.x - b.x) * sx),
+    y: Math.round((region.y - b.y) * sy),
+    width: Math.round(region.width * sx),
+    height: Math.round(region.height * sy)
+  })
+  return { png: prepareForOcr(crop), region, scale: sx }
+}
+
+/** Janela transparente do tamanho da tela, que só desenha as etiquetas de preço. */
+export class ScreenOverlay {
+  private win: BrowserWindow | null = null
+  private ready: Promise<void> | null = null
+  private hideTimer: NodeJS.Timeout | null = null
+
+  private create(): Promise<void> {
+    this.win = new BrowserWindow({
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      skipTaskbar: true,
+      show: false,
+      alwaysOnTop: true,
+      hasShadow: false,
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }
+    })
+    this.win.setAlwaysOnTop(true, 'screen-saver')
+    this.win.setIgnoreMouseEvents(true)
+    this.win.on('closed', () => {
+      this.win = null
+      this.ready = null
+    })
+    const url = process.env['ELECTRON_RENDERER_URL']
+    const load = url
+      ? this.win.loadURL(`${url}#screen`)
+      : this.win.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'screen' })
+    return load.then(() => undefined)
+  }
+
+  /** Mostra as etiquetas na tela onde está o mouse; as posições vêm em coordenadas da tela. */
+  async show(data: ScreenOverlayData, seconds: number): Promise<void> {
+    if (!this.win) this.ready = this.create()
+    await this.ready
+    const win = this.win!
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const b = display.bounds
+    win.setBounds(b)
+    // O desenho usa coordenadas da própria janela.
+    win.webContents.send('screen:show', {
+      ...data,
+      region: data.region && { ...data.region, x: data.region.x - b.x, y: data.region.y - b.y },
+      labels: data.labels.map((l) => ({ ...l, x: l.x - b.x, y: l.y - b.y }))
+    })
+    win.showInactive()
+    if (this.hideTimer) clearTimeout(this.hideTimer)
+    this.hideTimer = setTimeout(() => this.hide(), seconds * 1000)
+  }
+
+  hide(): void {
+    if (this.hideTimer) clearTimeout(this.hideTimer)
+    this.hideTimer = null
+    this.win?.hide()
+  }
+}
