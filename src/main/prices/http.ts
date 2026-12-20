@@ -63,6 +63,13 @@ export class CachedHttp {
     await rename(tmp, target)
   }
 
+  /** Como get(), mas nem consulta a rede se o cache tiver menos de maxAgeMs. */
+  async getFresh(url: string, maxAgeMs: number): Promise<GetResult> {
+    const cached = await this.readCache(url)
+    if (cached && Date.now() - Date.parse(cached.savedAt) < maxAgeMs) return { body: cached.body, source: 'not-modified' }
+    return this.get(url)
+  }
+
   async get(url: string): Promise<GetResult> {
     const cached = await this.readCache(url)
     const headers: Record<string, string> = { 'User-Agent': this.userAgent(), Accept: 'application/json' }

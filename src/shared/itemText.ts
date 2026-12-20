@@ -19,6 +19,10 @@ export interface ParsedItem {
   stackSize: number
   corrupted: boolean
   gemLevel?: number
+  /** Língua dos rótulos do cliente. */
+  lang: 'en' | 'pt'
+  /** Linhas depois do cabeçalho (propriedades e mods), sem separadores. */
+  lines: string[]
 }
 
 const SEP = /^-{4,}$/
@@ -58,7 +62,11 @@ export function parseItemText(text: string): ParsedItem | null {
   // Itens com qualidade às vezes vêm como "Superior X".
   if (rarity !== 'Unique' && rarity !== 'Rare') name = name.replace(SUPERIOR, '')
 
-  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel }
+  const lang = lines[rarityIdx].startsWith('Raridade') ? 'pt' : 'en'
+  const headerEnd = lines.findIndex((l, i) => i > rarityIdx && SEP.test(l))
+  const body = headerEnd < 0 ? [] : lines.slice(headerEnd + 1).filter((l) => l && !SEP.test(l))
+
+  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, lang, lines: body }
 }
 
 function toRarity(r: string): Rarity {

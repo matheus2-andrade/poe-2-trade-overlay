@@ -7,24 +7,41 @@ export type PriceCheckResult =
   | { kind: 'rare'; item: ParsedItem }
   | { kind: 'unknown'; item: ParsedItem }
 
-/** Cruza o item copiado com a tabela de preços. */
-export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem): PriceCheckResult {
-  if (item.rarity === 'Rare' || item.rarity === 'Magic') {
-    // Raros e mágicos ficam para a fase 5 ("verificar no trade").
-    return { kind: 'rare', item }
+/** Traduz um nome do cliente em português para o nome em inglês do poe.ninja. */
+export type Translate = (name: string) => string | undefined
+
+function nameCandidates(item: ParsedItem, translate?: Translate): string[] {
+  const raw = [item.name]
+  if (item.gemLevel) raw.push(`${item.name} (Level ${item.gemLevel})`, `${item.name} (Nível ${item.gemLevel})`)
+  const out: string[] = []
+  for (const n of raw) {
+    out.push(n)
+    const t = translate?.(n)
+    if (t) out.push(t)
   }
+  return out
+}
+
+/** Cruza o item copiado com a tabela de preços do poe.ninja. */
+export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem, translate?: Translate): PriceCheckResult {
+  if (item.rarity === 'Rare' || item.rarity === 'Magic') return { kind: 'rare', item }
 
   let entry: PriceEntry | undefined
+  const names = nameCandidates(item, translate)
   if (item.rarity === 'Unique') {
-    const list = index.get(normName(item.name)) ?? []
-    const wantCorrupted = item.corrupted
-    const sameState = list.filter((e) => (e.variant ?? '').includes('corrompido') === wantCorrupted)
-    entry = (sameState.length ? sameState : list).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))[0]
+    for (const n of names) {
+      const list = index.get(normName(n)) ?? []
+      if (!list.length) continue
+      const sameState = list.filter((e) => (e.variant ?? '').includes('corrompido') === item.corrupted)
+      entry = (sameState.length ? sameState : list).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))[0]
+      break
+    }
   } else {
-    entry =
-      findPrice(index, item.name) ??
-      (item.gemLevel ? findPrice(index, `${item.name} (Level ${item.gemLevel})`) : undefined) ??
-      (item.baseType ? findPrice(index, item.baseType) : undefined)
+    for (const n of names) {
+      entry = findPrice(index, n)
+      if (entry) break
+    }
+    if (!entry && item.baseType) entry = findPrice(index, translate?.(item.baseType) ?? item.baseType)
   }
   if (!entry) return { kind: 'unknown', item }
   return {
