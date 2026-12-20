@@ -125,8 +125,11 @@ const SUFFIX_GROUP: [RegExp, string][] = [
 /** Reconhece as linhas de mods do item e devolve o id do stat e o valor. */
 export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[] {
   const out: MatchedMod[] = []
-  const seen = new Set<string>()
-  for (const raw of lines) {
+  const byId = new Map<string, MatchedMod>()
+  for (const raw0 of lines) {
+    // Cópia detalhada do jogo: cabeçalhos "{ Modificador de Prefixo ... }" e faixas "24(23-26)".
+    if (raw0.trim().startsWith('{')) continue
+    const raw = raw0.replace(/\(-?\d+(?:[.,]\d+)?--?\d+(?:[.,]\d+)?\)/g, '')
     let line = normLine(raw.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1'))
     let group = 'explicit'
     const suffix = /\s*\(([^)]+)\)$/.exec(line)
@@ -148,9 +151,14 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
         if (!r) continue
         const nums = r.slice(1).map((n) => parseFloat(n.replace(',', '.'))).filter((n) => Number.isFinite(n))
         const value = nums.length ? (sign * nums.reduce((a, b) => a + b, 0)) / nums.length : null
-        if (!seen.has(m.id)) {
-          seen.add(m.id)
-          out.push({ id: m.id, text: line, value })
+        const prev = byId.get(m.id)
+        if (!prev) {
+          const mod = { id: m.id, text: line, value }
+          byId.set(m.id, mod)
+          out.push(mod)
+        } else if (prev.value !== null && value !== null) {
+          // O mesmo stat em dois mods (prefixo + sufixo, ou cópia detalhada): soma.
+          prev.value += value
         }
         found = true
         break

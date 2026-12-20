@@ -10,31 +10,45 @@ const toEx = (amount: number, cur: string): number | null => ({ exalted: 1, divi
 await client.ensureData('pt')
 console.log('tradução:', client.translate('Catafrato de Podridão Titânica'), '|', client.translate('Orbe Divino'), '|', client.translate('Couraça Maraketh'))
 const samples = [
-  `Classe do Item: Peitorais
-Raridade: Único
-Catafrato de Podridão Titânica
-Couraça Maraketh
---------
-Armadura: 958`,
-  `Item Class: Rings
-Rarity: Rare
-Dire Whorl
-Sapphire Ring
---------
-Item Level: 80
---------
-+128 to maximum Life
-17% increased Rarity of Items found
-+30% to Cold Resistance`,
-  `Classe do Item: Anéis
+  `Classe do Item: Cetros
 Raridade: Raro
-Laço do Crepúsculo
-Anel de Safira
+Golpe Mente
+Cetro Apertado
 --------
-Nível do Item: 80
+Espírito: 176 (augmented)
 --------
-+128 de vida máxima
-+30% à resistência a dano de frio`
+Nível do Item: 72
+--------
+{ Modificador de Prefixo "do Ministro"(Nível: 4) }
+Espírito aumentado em 24(23-26)%
++33(29-33) de mana máximo
+{ Modificador de Prefixo "do Duque"(Nível: 3) }
+Espírito aumentado em 52(51-55)%
+{ Modificador de Prefixo "Recozido"(Nível: 4) — Dano, Físico, Ataque }
+Aliados em sua presença causam de 7(6-10) a 15(12-17) de dano de ataque físico adicionado
+{ Modificador de Sufixo "do Apto"(Nível: 4) }
+Requisitos de atributo reduzidos em 20%
+--------
+Nota: ~b/o 1 divine`,
+  `Classe do Item: Cajados
+Raridade: Raro
+Chamado Matança
+Cajado Sonoro
+--------
+Nível do Item: 72
+--------
+{ Modificador de Prefixo "Azul"(Nível: 1) — Mana }
++318(299-328) de mana máximo
+{ Modificador de Prefixo "Atormentador"(Nível: 3) — Físico, Conjurador, Gema }
++3 ao nível de todas as habilidades de magias físicas
+{ Modificador de Sufixo "da Felicidade"(Nível: 3) — Mana }
+Velocidade de regeneração de mana aumentada em 73(60-74)%
+{ Modificador de Sufixo "do Prestidigitação"(Nível: 2) — Conjurador, Velocidade }
+Velocidade de conjuração aumentada em 38(38-42)%
+{ Modificador de Sufixo "da Eletrocussão"(Nível: 3) — Elemental, Eletricidade, Afecção }
+Chance de eletrificar aumentada em 77(71-80)%
+--------
+Nota: ~b/o 1 chaos`
 ]
 for (const text of samples) {
   const item = parseItemText(text)!

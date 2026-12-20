@@ -155,3 +155,57 @@ Requisitos de atributo reduzidos em 20%`)!
     expect(q.query.stats[0].filters[0]).toEqual({ id: 'explicit.attr', value: { max: -17 } })
   })
 })
+
+describe('cópia detalhada do jogo (texto real do Matheus)', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.spirit', text: 'Espírito aumentado em #%', type: 'explicit' },
+            { id: 'explicit.mana', text: '# de mana máximo', type: 'explicit' },
+            { id: 'explicit.allies', text: 'Aliados em sua presença causam de # a # de dano de ataque físico adicionado', type: 'explicit' },
+            { id: 'explicit.attr', text: 'Requisitos de atributo aumentados em #%', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  const mindBlow = parseItemText(`Classe do Item: Cetros
+Raridade: Raro
+Golpe Mente
+Cetro Apertado
+--------
+Espírito: 176 (augmented)
+--------
+Requer: Nível 48, 52 (augmented) Int
+--------
+Nível do Item: 72
+--------
+Concede Habilidade: Coração de Gelo nível 16
+--------
+{ Modificador de Prefixo "do Ministro"(Nível: 4) }
+Espírito aumentado em 24(23-26)%
++33(29-33) de mana máximo
+{ Modificador de Prefixo "do Duque"(Nível: 3) }
+Espírito aumentado em 52(51-55)%
+{ Modificador de Prefixo "Recozido"(Nível: 4) — Dano, Físico, Ataque }
+Aliados em sua presença causam de 7(6-10) a 15(12-17) de dano de ataque físico adicionado
+{ Modificador de Sufixo "do Apto"(Nível: 4) }
+Requisitos de atributo reduzidos em 20%
+--------
+Nota: ~b/o 1 divine`)!
+
+  it('reconhece os 4 stats, soma o Espírito e ignora faixas e cabeçalhos', () => {
+    expect(mindBlow).toMatchObject({ rarity: 'Rare', name: 'Golpe Mente', baseType: 'Cetro Apertado', lang: 'pt' })
+    expect(matchMods(mindBlow.lines, matchers).map((m) => [m.id, m.value])).toEqual([
+      ['explicit.spirit', 76],
+      ['explicit.mana', 33],
+      ['explicit.allies', 11],
+      ['explicit.attr', -20]
+    ])
+  })
+})
