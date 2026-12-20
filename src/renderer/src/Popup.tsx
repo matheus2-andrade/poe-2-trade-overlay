@@ -20,6 +20,7 @@ function TradeBlock({ trade, divine }: { trade: TradeResult; divine: number }): 
             {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
             {trade.total.toLocaleString('pt-BR')} anúncios
             {trade.mods ? ` · ${trade.mods} mods comparados` : ''}
+            {trade.relaxed ? ' (busca folgada)' : ''}
           </div>
           <div className="popup-sub">Bandeja › “Abrir última busca do trade” para ver no site</div>
         </>

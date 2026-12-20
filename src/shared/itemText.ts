@@ -21,7 +21,7 @@ export interface ParsedItem {
   gemLevel?: number
   /** Língua dos rótulos do cliente. */
   lang: 'en' | 'pt'
-  /** Linhas depois do cabeçalho (propriedades e mods), sem separadores. */
+  /** Linhas depois do cabeçalho (propriedades e mods); separadores viram '--------'. */
   lines: string[]
 }
 
@@ -64,7 +64,8 @@ export function parseItemText(text: string): ParsedItem | null {
 
   const lang = lines[rarityIdx].startsWith('Raridade') ? 'pt' : 'en'
   const headerEnd = lines.findIndex((l, i) => i > rarityIdx && SEP.test(l))
-  const body = headerEnd < 0 ? [] : lines.slice(headerEnd + 1).filter((l) => l && !SEP.test(l))
+  // Mantém os separadores (como '--------'): na cópia detalhada eles fecham o bloco de cada cabeçalho.
+  const body = headerEnd < 0 ? [] : lines.slice(headerEnd + 1).filter(Boolean).map((l) => (SEP.test(l) ? '--------' : l))
 
   return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, lang, lines: body }
 }

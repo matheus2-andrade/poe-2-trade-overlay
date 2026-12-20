@@ -109,9 +109,17 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
 
 export interface MatchedMod {
   id: string
+  group: string
   text: string
   value: number | null
 }
+
+const HEADER_GROUP: [RegExp, string][] = [
+  [/impl[ií]cit/i, 'implicit'],
+  [/(profanad|desecrat)/i, 'desecrated'],
+  [/(fraturad|fractur)/i, 'fractured'],
+  [/(runa|rune|encant|enchant|cria|craft)/i, 'other']
+]
 
 const SUFFIX_GROUP: [RegExp, string][] = [
   [/^impl/i, 'implicit'],
@@ -126,12 +134,21 @@ const SUFFIX_GROUP: [RegExp, string][] = [
 export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[] {
   const out: MatchedMod[] = []
   const byId = new Map<string, MatchedMod>()
+  // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
+  let headerGroup: string | null = null
   for (const raw0 of lines) {
-    // Cópia detalhada do jogo: cabeçalhos "{ Modificador de Prefixo ... }" e faixas "24(23-26)".
-    if (raw0.trim().startsWith('{')) continue
+    const t = raw0.trim()
+    if (/^-{4,}$/.test(t)) {
+      headerGroup = null
+      continue
+    }
+    if (t.startsWith('{')) {
+      headerGroup = HEADER_GROUP.find(([re]) => re.test(t))?.[1] ?? 'explicit'
+      continue
+    }
     const raw = raw0.replace(/\(-?\d+(?:[.,]\d+)?--?\d+(?:[.,]\d+)?\)/g, '')
     let line = normLine(raw.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1'))
-    let group = 'explicit'
+    let group = headerGroup ?? 'explicit'
     const suffix = /\s*\(([^)]+)\)$/.exec(line)
     if (suffix) {
       const found = SUFFIX_GROUP.find(([re]) => re.test(suffix[1]))
@@ -153,7 +170,7 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
         const value = nums.length ? (sign * nums.reduce((a, b) => a + b, 0)) / nums.length : null
         const prev = byId.get(m.id)
         if (!prev) {
-          const mod = { id: m.id, text: line, value }
+          const mod = { id: m.id, group, text: line, value }
           byId.set(m.id, mod)
           out.push(mod)
         } else if (prev.value !== null && value !== null) {
@@ -167,4 +184,20 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
     }
   }
   return out
+}
+
+/** Itens mágicos juntam afixos e base no nome ("Espada Mortuária do Caçador"): acha a base mais longa contida nele. */
+export function findBaseType(name: string, bases: string[]): string | undefined {
+  const n = normKey(name)
+  let best: string | undefined
+  for (const b of bases) {
+    const k = normKey(b)
+    if (k.length > (best ? normKey(best).length : 0) && (` ${n} `).includes(` ${k} `)) best = b
+  }
+  return best
+}
+
+/** Bases (não únicas) dos dados de itens do trade. */
+export function baseTypes(items: TradeItemsData): string[] {
+  return [...new Set(items.result.flatMap((g) => g.entries.filter((e) => !e.flags?.unique).map((e) => e.type)))]
 }

@@ -48,7 +48,23 @@ Velocidade de conjuração aumentada em 38(38-42)%
 { Modificador de Sufixo "da Eletrocussão"(Nível: 3) — Elemental, Eletricidade, Afecção }
 Chance de eletrificar aumentada em 77(71-80)%
 --------
-Nota: ~b/o 1 chaos`
+Nota: ~b/o 1 chaos`,
+  `Classe do Item: Espadas de Uma Mão
+Raridade: Mágico
+Espada Mortuária do Caçador do Esplendor
+--------
+Dano Físico: 40-67
+--------
+Nível do Item: 73
+--------
+{ Modificador Implícito }
+Penalidade de Aparo dura +1 segundo adicional
+--------
+{ Modificador de Prefixo "do Caçador"(Nível: 3) — Ataque }
++295(237-346) de precisão
+{ Modificador de Sufixo "do Esplendor"(Nível: 1) — Ataque }
++45(41-60) de precisão
+Campo de visão aumentado em 15%`
 ]
 for (const text of samples) {
   const item = parseItemText(text)!
