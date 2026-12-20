@@ -268,3 +268,42 @@ Campo de visão aumentado em 15%`)!
     expect(findBaseType('Espada Mortuária do Caçador do Esplendor', ['Espada', 'Espada Mortuária', 'Arco'])).toBe('Espada Mortuária')
   })
 })
+
+describe('stats locais e itens brancos', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.acc_global', text: '# de precisão', type: 'explicit' },
+            { id: 'explicit.acc_local', text: '# de precisão (Local)', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  it('arma usa o stat local; anel usa o global', () => {
+    expect(matchMods(['+340 de precisão'], matchers, { preferLocal: true })[0].id).toBe('explicit.acc_local')
+    expect(matchMods(['+340 de precisão'], matchers, { preferLocal: false })[0].id).toBe('explicit.acc_global')
+  })
+  it('item branco busca pela base com raridade normal', () => {
+    const belt = parseItemText(`Classe do Item: Cintos
+Raridade: Normal
+Cinto de Utilidade
+--------
+Nível do Item: 72`)!
+    const q = buildTradeQuery(belt, []) as any
+    expect(q.query.type).toBe('Cinto de Utilidade')
+    expect(q.query.filters.type_filters.filters.rarity.option).toBe('normal')
+  })
+  it('detecta arma pela propriedade de dano', () => {
+    expect(parseItemText(`Classe do Item: Espadas
+Raridade: Mágico
+Espada
+--------
+Dano Físico: 40-67`)!.hasLocalMods).toBe(true)
+  })
+})

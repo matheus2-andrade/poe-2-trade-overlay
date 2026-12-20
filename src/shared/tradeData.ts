@@ -83,7 +83,11 @@ export interface StatMatcher {
   id: string
   group: string
   regex: RegExp
+  /** Stat "local" (ex.: precisão de uma arma), marcado com "(Local)" no texto do trade. */
+  local: boolean
 }
+
+const LOCAL_SUFFIX = /\s*\((local|Local)\)$/
 
 const NUM = '([+-]?\\d+(?:[.,]\\d+)?)'
 
@@ -96,12 +100,13 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
       if (e.option || !e.text.includes('#')) continue
       // Alguns textos têm várias linhas; só usamos os de uma linha.
       if (e.text.includes('\n')) continue
-      const pattern = normLine(e.text)
+      const local = LOCAL_SUFFIX.test(e.text)
+      const pattern = normLine(e.text.replace(LOCAL_SUFFIX, ''))
         .split('#')
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join(NUM)
         .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
-      out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i') })
+      out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), local })
     }
   }
   return out
@@ -131,7 +136,7 @@ const SUFFIX_GROUP: [RegExp, string][] = [
 ]
 
 /** Reconhece as linhas de mods do item e devolve o id do stat e o valor. */
-export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[] {
+export function matchMods(lines: string[], matchers: StatMatcher[], opts: { preferLocal?: boolean } = {}): MatchedMod[] {
   const out: MatchedMod[] = []
   const byId = new Map<string, MatchedMod>()
   // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
@@ -162,8 +167,10 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
     for (const [re, rep] of NEGATIONS) if (re.test(line)) candidates.push([line.replace(re, rep), -1])
     let found = false
     for (const [text, sign] of candidates) {
-      for (const m of matchers) {
-        if (m.group !== group) continue
+      // Mesmo texto pode existir como stat global e local; armas e armaduras usam o local.
+      const hits = matchers.filter((m) => m.group === group && m.regex.test(text))
+      hits.sort((a, b) => Number(b.local === !!opts.preferLocal) - Number(a.local === !!opts.preferLocal))
+      for (const m of hits) {
         const r = m.regex.exec(text)
         if (!r) continue
         const nums = r.slice(1).map((n) => parseFloat(n.replace(',', '.'))).filter((n) => Number.isFinite(n))

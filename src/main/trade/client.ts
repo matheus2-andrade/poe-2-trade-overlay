@@ -107,7 +107,7 @@ export class TradeClient {
     const wait = this.waitSeconds()
     if (wait > 0) return { kind: 'wait', seconds: wait }
     await this.ensureData(item.lang)
-    const mods = item.rarity === 'Unique' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [])
+    const mods = item.rarity === 'Unique' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
     // Sem mods reconhecidos: raro ainda busca pela base; mágico não tem como.
     if (item.rarity === 'Magic' && !mods.length) return { kind: 'error', message: 'Não reconheci os mods deste item mágico.' }
 

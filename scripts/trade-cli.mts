@@ -64,11 +64,23 @@ Penalidade de Aparo dura +1 segundo adicional
 +295(237-346) de precisão
 { Modificador de Sufixo "do Esplendor"(Nível: 1) — Ataque }
 +45(41-60) de precisão
-Campo de visão aumentado em 15%`
+Campo de visão aumentado em 15%`,
+  `Classe do Item: Cintos
+Raridade: Normal
+Cinto de Utilidade
+--------
+Requer: Nível 55
+--------
+Nível do Item: 72
+--------
+{ Modificador Implícito }
+20% da recuperação do frasco é aplicada instantaneamente
+{ Modificador Implícito — Patuá }
+Tem 2(1-2) espaços de patuá`
 ]
 for (const text of samples) {
   const item = parseItemText(text)!
   const r = await client.search(item, league, toEx)
   console.log(item.lang, item.rarity, item.name, '=>', JSON.stringify(r))
-  await new Promise((res) => setTimeout(res, 2500))
+  await new Promise((res) => setTimeout(res, 6000))
 }

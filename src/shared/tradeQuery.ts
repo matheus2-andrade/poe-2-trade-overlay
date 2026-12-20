@@ -34,7 +34,8 @@ export function buildTradeQuery(
           : Math.ceil(filters.length * 0.7)
       query.stats = [{ type: 'count', value: { min: need }, filters }]
     }
-    query.filters = { type_filters: { filters: { rarity: { option: 'nonunique' } } } }
+    // Item branco compara com itens brancos da mesma base; os demais, com qualquer não único.
+    query.filters = { type_filters: { filters: { rarity: { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' } } } }
   }
   return { query, sort: { price: 'asc' } }
 }

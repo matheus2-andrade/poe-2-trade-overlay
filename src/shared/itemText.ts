@@ -19,6 +19,8 @@ export interface ParsedItem {
   stackSize: number
   corrupted: boolean
   gemLevel?: number
+  /** Arma ou armadura (tem dano físico, armadura, evasão ou escudo de energia): mods locais. */
+  hasLocalMods: boolean
   /** Língua dos rótulos do cliente. */
   lang: 'en' | 'pt'
   /** Linhas depois do cabeçalho (propriedades e mods); separadores viram '--------'. */
@@ -67,7 +69,11 @@ export function parseItemText(text: string): ParsedItem | null {
   // Mantém os separadores (como '--------'): na cópia detalhada eles fecham o bloco de cada cabeçalho.
   const body = headerEnd < 0 ? [] : lines.slice(headerEnd + 1).filter(Boolean).map((l) => (SEP.test(l) ? '--------' : l))
 
-  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, lang, lines: body }
+  const hasLocalMods = body.some((l) =>
+    /^(Physical Damage|Dano Físico|Armour|Armadura|Evasion Rating|Evasão|Energy Shield|Escudo de Energia|Chance to Block|Chance de Bloqueio)\b/i.test(l)
+  )
+
+  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, hasLocalMods, lang, lines: body }
 }
 
 function toRarity(r: string): Rarity {
