@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatPrice } from '../../shared/lookup'
-import type { PriceEntry, PriceState, Settings } from '../../shared/types'
+import type { PriceEntry, PriceState, Settings, UpdateState } from '../../shared/types'
 
 type SortKey = 'name' | 'category' | 'exalted' | 'volume'
 
@@ -14,11 +14,20 @@ export function App(): React.JSX.Element {
   const [category, setCategory] = useState('all')
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'exalted', desc: true })
   const [showSettings, setShowSettings] = useState(false)
+  const [version, setVersion] = useState('')
+  const [update, setUpdate] = useState<UpdateState>({ state: 'idle' })
 
   useEffect(() => {
     void window.overlay.getState().then(setState)
     void window.overlay.getSettings().then(setSettings)
-    return window.overlay.onState(setState)
+    void window.overlay.version().then(setVersion)
+    void window.overlay.getUpdateState().then(setUpdate)
+    const offUpdate = window.overlay.onUpdate(setUpdate)
+    const offState = window.overlay.onState(setState)
+    return () => {
+      offUpdate()
+      offState()
+    }
   }, [])
 
   const snap = state?.snapshot
@@ -47,7 +56,7 @@ export function App(): React.JSX.Element {
       <header>
         <div className="title">
           <h1>PoE2 Trade Overlay</h1>
-          <span className="phase">fase 1 · tabela de preços</span>
+          <span className="phase">v{version} · aperte Ctrl+{settings?.priceKey ?? 'D'} sobre um item no jogo</span>
         </div>
         <div className="meta">
           <span>
@@ -70,6 +79,8 @@ export function App(): React.JSX.Element {
           </button>
         </div>
       </header>
+
+      <UpdateBar update={update} />
 
       {status?.state === 'error' && (
         <div className="banner error">
@@ -105,6 +116,35 @@ export function App(): React.JSX.Element {
               step={5}
               defaultValue={settings.refreshMinutes}
               onBlur={(e) => void save({ refreshMinutes: Number(e.target.value) })}
+            />
+          </label>
+          <label>
+            Atalho de preço (Ctrl + letra)
+            <input
+              type="text"
+              maxLength={1}
+              style={{ width: 60, textTransform: 'uppercase' }}
+              defaultValue={settings.priceKey}
+              onBlur={(e) => void save({ priceKey: e.target.value })}
+            />
+          </label>
+          <label>
+            Etiqueta fica na tela (s)
+            <input
+              type="number"
+              min={2}
+              max={60}
+              defaultValue={settings.popupSeconds}
+              onBlur={(e) => void save({ popupSeconds: Number(e.target.value) })}
+            />
+          </label>
+          <label>
+            Token do GitHub para atualizações (só leitura)
+            <input
+              type="password"
+              placeholder="github_pat_…"
+              defaultValue={settings.updateToken}
+              onBlur={(e) => void save({ updateToken: e.target.value })}
             />
           </label>
           <label>
@@ -175,6 +215,45 @@ export function App(): React.JSX.Element {
         </div>
       )}
       <footer>Preços: poe.ninja · App pessoal, não afiliado à Grinding Gear Games.</footer>
+    </div>
+  )
+}
+
+function UpdateBar({ update }: { update: UpdateState }): React.JSX.Element {
+  const check = (): void => void window.overlay.checkUpdates()
+  let text: string
+  switch (update.state) {
+    case 'checking':
+      text = 'Procurando atualização…'
+      break
+    case 'none':
+      text = `App atualizado (conferido às ${new Date(update.checkedAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}).`
+      break
+    case 'downloading':
+      text = `Baixando a versão ${update.version}… ${update.percent}%`
+      break
+    case 'ready':
+      text = `A versão ${update.version} está pronta.`
+      break
+    case 'disabled':
+      text = update.reason
+      break
+    case 'error':
+      text = `Não deu para checar atualizações: ${update.message}`
+      break
+    default:
+      text = ''
+  }
+  return (
+    <div className={`updatebar ${update.state}`}>
+      <span>{text}</span>
+      {update.state === 'ready' ? (
+        <button onClick={() => void window.overlay.installUpdate()}>Reiniciar e atualizar</button>
+      ) : (
+        <button className="ghost small" disabled={update.state === 'checking' || update.state === 'downloading'} onClick={check}>
+          Checar atualizações
+        </button>
+      )}
     </div>
   )
 }

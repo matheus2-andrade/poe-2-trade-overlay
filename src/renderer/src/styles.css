@@ -41,3 +41,17 @@ td.icon { width: 36px; }
 td.icon img { width: 28px; height: 28px; object-fit: contain; display: block; }
 .empty { flex: 1; display: grid; place-items: center; color: var(--dim); }
 footer { padding: 6px 16px; color: var(--dim); font-size: 11px; border-top: 1px solid var(--line); }
+.updatebar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 4px 16px; color: var(--dim); font-size: 12px; border-bottom: 1px solid var(--line); }
+.updatebar.ready { color: var(--gold); justify-content: space-between; background: #2b2414; }
+.updatebar.error { color: #f0a08c; }
+button.small { padding: 3px 10px; font-size: 12px; }
+
+/* Etiqueta de preço ao lado do mouse */
+body.popup-body { background: transparent; overflow: hidden; }
+.popup { margin: 6px; padding: 10px 14px; background: rgba(16, 13, 9, 0.94); border: 1px solid var(--gold); border-radius: 8px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }
+.popup-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.popup-qty { color: var(--dim); font-weight: 400; }
+.popup-price { color: var(--gold); font-size: 26px; font-weight: 700; margin-top: 2px; }
+.popup-sub { color: var(--dim); font-size: 12px; }
+.popup-note { color: var(--text); font-size: 13px; margin-top: 6px; }
+.popup-foot { color: var(--dim); font-size: 11px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }

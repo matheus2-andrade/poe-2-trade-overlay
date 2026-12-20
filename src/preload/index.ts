@@ -1,16 +1,24 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { OverlayApi, PriceState, Settings } from '../shared/types'
+import type { OverlayApi, PopupData, PriceState, Settings, UpdateState } from '../shared/types'
+
+function listen<T>(channel: string, cb: (v: T) => void): () => void {
+  const listener = (_e: unknown, v: T): void => cb(v)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
 
 const api: OverlayApi = {
   getState: () => ipcRenderer.invoke('prices:get'),
   refresh: () => ipcRenderer.invoke('prices:refresh'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch: Partial<Settings>) => ipcRenderer.invoke('settings:set', patch),
-  onState: (cb) => {
-    const listener = (_e: unknown, s: PriceState): void => cb(s)
-    ipcRenderer.on('prices:state', listener)
-    return () => ipcRenderer.removeListener('prices:state', listener)
-  }
+  onState: (cb) => listen<PriceState>('prices:state', cb),
+  version: () => ipcRenderer.invoke('app:version'),
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  getUpdateState: () => ipcRenderer.invoke('update:get'),
+  onUpdate: (cb) => listen<UpdateState>('update:state', cb),
+  onPopup: (cb) => listen<PopupData>('popup:show', cb)
 }
 
 contextBridge.exposeInMainWorld('overlay', api)

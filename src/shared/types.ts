@@ -41,7 +41,22 @@ export interface Settings {
   refreshMinutes: number
   /** Contato opcional enviado no User-Agent, como o poe.ninja pede. */
   contact: string
+  /** Letra do atalho de preço (Ctrl + letra). */
+  priceKey: string
+  /** Segundos que a etiqueta de preço fica na tela. */
+  popupSeconds: number
+  /** Token do GitHub (só leitura) para baixar atualizações do repositório privado. */
+  updateToken: string
 }
+
+export type UpdateState =
+  | { state: 'idle' }
+  | { state: 'disabled'; reason: string }
+  | { state: 'checking' }
+  | { state: 'none'; checkedAt: string }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string }
 
 export type PriceStatus =
   | { state: 'idle' }
@@ -58,7 +73,18 @@ export interface PriceState {
   nextRefreshAt: string | null
 }
 
+export interface PopupData {
+  result: import('./priceCheck').PriceCheckResult
+  fetchedAt: string | null
+}
+
 export interface OverlayApi {
+  version(): Promise<string>
+  checkUpdates(): Promise<UpdateState>
+  installUpdate(): Promise<void>
+  getUpdateState(): Promise<UpdateState>
+  onUpdate(cb: (state: UpdateState) => void): () => void
+  onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>
   getSettings(): Promise<Settings>

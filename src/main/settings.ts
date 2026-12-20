@@ -3,7 +3,14 @@ import { dirname } from 'node:path'
 import type { Settings } from '../shared/types'
 import { MIN_REFRESH_MINUTES } from './prices/service'
 
-export const DEFAULT_SETTINGS: Settings = { league: 'auto', refreshMinutes: 30, contact: '' }
+export const DEFAULT_SETTINGS: Settings = {
+  league: 'auto',
+  refreshMinutes: 30,
+  contact: '',
+  priceKey: 'D',
+  popupSeconds: 8,
+  updateToken: ''
+}
 
 export class SettingsStore {
   private value: Settings = { ...DEFAULT_SETTINGS }
@@ -34,6 +41,9 @@ function sanitize(s: Settings): Settings {
   return {
     league: typeof s.league === 'string' && s.league ? s.league : 'auto',
     refreshMinutes: Math.max(MIN_REFRESH_MINUTES, Number(s.refreshMinutes) || MIN_REFRESH_MINUTES),
-    contact: typeof s.contact === 'string' ? s.contact.slice(0, 120) : ''
+    contact: typeof s.contact === 'string' ? s.contact.slice(0, 120) : '',
+    priceKey: typeof s.priceKey === 'string' && /^[A-Z]$/i.test(s.priceKey) ? s.priceKey.toUpperCase() : 'D',
+    popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
+    updateToken: typeof s.updateToken === 'string' ? s.updateToken.trim() : ''
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "poe2-trade-overlay",
   "productName": "PoE2 Trade Overlay",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Overlay pessoal de preços para Path of Exile 2 (preços do poe.ninja com cache local).",
   "private": true,
   "main": "./out/main/index.js",
@@ -44,7 +44,16 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "matheus2-andrade",
+        "repo": "poe-2-trade-overlay",
+        "private": true,
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -60,5 +69,9 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "uiohook-napi": "^1.5.5"
   }
 }
