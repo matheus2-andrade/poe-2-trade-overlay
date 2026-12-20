@@ -76,7 +76,7 @@ export interface PriceState {
 /** Resultado de uma busca no site de trade (em Exalted). */
 export type TradeResult =
   | { kind: 'searching' }
-  | { kind: 'listings'; total: number; min: number | null; median: number | null; url: string; mods: number }
+  | { kind: 'listings'; total: number; min: number | null; median: number | null; suggested: number | null; url: string; mods: number; relaxed?: boolean }
   | { kind: 'wait'; seconds: number }
   | { kind: 'error'; message: string }
 

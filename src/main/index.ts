@@ -77,7 +77,8 @@ async function onItemText(text: string): Promise<void> {
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
     divineInExalted: snap?.divineInExalted
   }
-  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && item.rarity === 'Unique')
+  // Raros e mágicos sempre; únicos e itens brancos quando o poe.ninja não tem preço.
+  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal'))
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
   const t = await searchTrade(item, snap?.league.id ?? 'Standard')

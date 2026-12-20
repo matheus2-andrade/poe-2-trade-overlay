@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { PopupData } from '../shared/types'
 
 const WIDTH = 320
-const HEIGHT = 240
+const HEIGHT = 260
 
 /** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
 export class PricePopup {

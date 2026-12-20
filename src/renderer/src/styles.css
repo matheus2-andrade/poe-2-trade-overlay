@@ -55,3 +55,4 @@ body.popup-body { background: transparent; overflow: hidden; }
 .popup-sub { color: var(--dim); font-size: 12px; }
 .popup-note { color: var(--text); font-size: 13px; margin-top: 6px; }
 .popup-foot { color: var(--dim); font-size: 11px; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
+.popup-sell { color: #9fd38a; font-size: 13px; font-weight: 600; margin: 2px 0; }

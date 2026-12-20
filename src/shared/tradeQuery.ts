@@ -2,7 +2,14 @@ import type { ParsedItem } from './itemText'
 import type { MatchedMod } from './tradeData'
 
 /** Monta a busca do site de trade para um item (raro, mágico ou único sem preço no poe.ninja). */
-export function buildTradeQuery(item: ParsedItem, mods: MatchedMod[]): Record<string, unknown> {
+export function buildTradeQuery(
+  item: ParsedItem,
+  allMods: MatchedMod[],
+  opts: { baseType?: string; relaxed?: boolean } = {}
+): Record<string, unknown> {
+  // Implícitos vêm da base, que já entra na busca; filtrar por eles só atrapalha.
+  const mods = allMods.filter((m) => m.group !== 'implicit')
+  const relaxed = opts.relaxed ?? false
   const query: Record<string, unknown> = { status: { option: 'online' } }
   if (item.rarity === 'Unique') {
     query.name = item.name
@@ -10,18 +17,25 @@ export function buildTradeQuery(item: ParsedItem, mods: MatchedMod[]): Record<st
     query.filters = { misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } } }
   } else {
     // Raro: base + mods parecidos. Mágico: o nome junta afixos e base, então vai só pelos mods.
-    if (item.rarity === 'Rare' && item.baseType) query.type = item.baseType
-    else if (item.rarity === 'Normal') query.type = item.name
-    const filters = mods.map((m) => ({
-      id: m.id,
+    const base = opts.baseType ?? (item.rarity === 'Rare' ? item.baseType : item.rarity === 'Normal' ? item.name : undefined)
+    if (base) query.type = base
+    const filters = mods.map((m) => {
+      if (relaxed || m.value === null || Math.abs(m.value) < 2) return { id: m.id }
       // Aceita itens com pelo menos ~85% do valor do seu (rolagens parecidas).
-      ...(m.value !== null && Math.abs(m.value) >= 2 ? { value: { min: Math.floor(m.value * 0.85) } } : {})
-    }))
+      // Valor negativo ("reduzido em 20%"): pede pelo menos ~85% da redução.
+      return { id: m.id, value: m.value > 0 ? { min: Math.floor(m.value * 0.85) } : { max: Math.ceil(m.value * 0.85) } }
+    })
     if (filters.length) {
-      const need = filters.length <= 2 ? filters.length : Math.ceil(filters.length * 0.7)
+      // Normal: ~70% dos mods com ~85% do valor. Folgada: metade dos mods, sem valor mínimo.
+      const need = relaxed
+        ? Math.max(1, Math.ceil(filters.length / 2))
+        : filters.length <= 2
+          ? filters.length
+          : Math.ceil(filters.length * 0.7)
       query.stats = [{ type: 'count', value: { min: need }, filters }]
     }
-    query.filters = { type_filters: { filters: { rarity: { option: 'nonunique' } } } }
+    // Item branco compara com itens brancos da mesma base; os demais, com qualquer não único.
+    query.filters = { type_filters: { filters: { rarity: { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' } } } }
   }
   return { query, sort: { price: 'asc' } }
 }
@@ -31,9 +45,16 @@ export interface TradeListingPrice {
   currency: string
 }
 
-/** Resumo de preços: o menor e a mediana dos mais baratos, em Exalted. */
-export function summarize(prices: number[]): { min: number; median: number } | null {
+/**
+ * Resumo de preços dos anúncios mais baratos, em Exalted.
+ * Venda sugerida: o preço que deixa o item entre os mais baratos sem jogar fora valor.
+ * Ignora "iscas" (o menor preço quando ele é menos da metade do seguinte) e fica
+ * ~5% abaixo do segundo anúncio mais barato que sobrar.
+ */
+export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
-  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)] }
+  const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
+  const anchor = clean[Math.min(1, clean.length - 1)]
+  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: Math.max(clean[0], anchor * 0.95) }
 }

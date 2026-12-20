@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
 import { buildIndex } from '../src/shared/lookup'
 import { priceCheck } from '../src/shared/priceCheck'
-import { buildStatMatchers, buildTranslation, matchMods } from '../src/shared/tradeData'
+import { buildStatMatchers, buildTranslation, findBaseType, matchMods } from '../src/shared/tradeData'
 import { buildTradeQuery, summarize } from '../src/shared/tradeQuery'
 
 const enItems = {
@@ -97,10 +97,10 @@ Adiciona 3 a 8 de dano de fogo a ataques
   it('reconhece mods em português, com implícito e valores', () => {
     const mods = matchMods(rare.lines, matchers)
     expect(mods).toEqual([
-      { id: 'implicit.rarity', text: '18% de raridade de itens encontrados aumentada', value: 18 },
-      { id: 'explicit.life', text: '+128 de vida máxima', value: 128 },
-      { id: 'explicit.fire', text: 'Adiciona 3 a 8 de dano de fogo a ataques', value: 5.5 },
-      { id: 'explicit.str', text: '+25 à Força', value: 25 }
+      { id: 'implicit.rarity', group: 'implicit', text: '18% de raridade de itens encontrados aumentada', value: 18 },
+      { id: 'explicit.life', group: 'explicit', text: '+128 de vida máxima', value: 128 },
+      { id: 'explicit.fire', group: 'explicit', text: 'Adiciona 3 a 8 de dano de fogo a ataques', value: 5.5 },
+      { id: 'explicit.str', group: 'explicit', text: '+25 à Força', value: 25 }
     ])
   })
 
@@ -109,12 +109,203 @@ Adiciona 3 a 8 de dano de fogo a ataques
     expect(q.query.type).toBe('Anel de Safira')
     expect(q.query.stats[0].type).toBe('count')
     expect(q.query.stats[0].value.min).toBe(3)
-    expect(q.query.stats[0].filters[1]).toEqual({ id: 'explicit.life', value: { min: 108 } })
+    const relaxed = buildTradeQuery(rare, matchMods(rare.lines, matchers), { relaxed: true }) as any
+    expect(relaxed.query.stats[0].value.min).toBe(2)
+    expect(relaxed.query.stats[0].filters[0]).toEqual({ id: 'explicit.life' })
+    // O implícito fica de fora (vem da base); sobram 3 explícitos.
+    expect(q.query.stats[0].filters).toHaveLength(3)
+    expect(q.query.stats[0].filters[0]).toEqual({ id: 'explicit.life', value: { min: 108 } })
     expect(q.sort).toEqual({ price: 'asc' })
   })
 
   it('resume preços', () => {
-    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20 })
+    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20, suggested: 19 })
+    // Isca de 1 ex quando o resto está em 10+: ignorada.
+    expect(summarize([1, 10, 12, 15])!.suggested).toBeCloseTo(11.4)
     expect(summarize([])).toBeNull()
+  })
+})
+
+describe('robustez do reconhecimento', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.attr', text: 'Requisitos de atributo aumentados em #%', type: 'explicit' },
+            { id: 'explicit.spirit', text: 'Espírito aumentado em #%', type: 'explicit' },
+            { id: 'explicit.mana', text: '# de mana máximo', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  it('aceita espaço não separável, NFD e "reduzidos"', () => {
+    const lines = ['Requisitos de atributo reduzidos em 20%', 'Espi\u0301rito aumentado em 76%', '+33\u00a0de mana máximo']
+    expect(matchMods(lines, matchers).map((m) => [m.id, m.text, m.value])).toEqual([
+      ['explicit.attr', 'Requisitos de atributo reduzidos em 20%', -20],
+      ['explicit.spirit', 'Espírito aumentado em 76%', 76],
+      ['explicit.mana', '+33 de mana máximo', 33]
+    ])
+  })
+  it('valor negativo vira máximo na busca', () => {
+    const item = parseItemText(`Classe do Item: Cetros
+Raridade: Raro
+Golpe Mente
+Cetro Afivelado
+--------
+Requisitos de atributo reduzidos em 20%`)!
+    const q = buildTradeQuery(item, matchMods(item.lines, matchers)) as any
+    expect(q.query.stats[0].filters[0]).toEqual({ id: 'explicit.attr', value: { max: -17 } })
+  })
+})
+
+describe('cópia detalhada do jogo (texto real do Matheus)', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.spirit', text: 'Espírito aumentado em #%', type: 'explicit' },
+            { id: 'explicit.mana', text: '# de mana máximo', type: 'explicit' },
+            { id: 'explicit.allies', text: 'Aliados em sua presença causam de # a # de dano de ataque físico adicionado', type: 'explicit' },
+            { id: 'explicit.attr', text: 'Requisitos de atributo aumentados em #%', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  const mindBlow = parseItemText(`Classe do Item: Cetros
+Raridade: Raro
+Golpe Mente
+Cetro Apertado
+--------
+Espírito: 176 (augmented)
+--------
+Requer: Nível 48, 52 (augmented) Int
+--------
+Nível do Item: 72
+--------
+Concede Habilidade: Coração de Gelo nível 16
+--------
+{ Modificador de Prefixo "do Ministro"(Nível: 4) }
+Espírito aumentado em 24(23-26)%
++33(29-33) de mana máximo
+{ Modificador de Prefixo "do Duque"(Nível: 3) }
+Espírito aumentado em 52(51-55)%
+{ Modificador de Prefixo "Recozido"(Nível: 4) — Dano, Físico, Ataque }
+Aliados em sua presença causam de 7(6-10) a 15(12-17) de dano de ataque físico adicionado
+{ Modificador de Sufixo "do Apto"(Nível: 4) }
+Requisitos de atributo reduzidos em 20%
+--------
+Nota: ~b/o 1 divine`)!
+
+  it('reconhece os 4 stats, soma o Espírito e ignora faixas e cabeçalhos', () => {
+    expect(mindBlow).toMatchObject({ rarity: 'Rare', name: 'Golpe Mente', baseType: 'Cetro Apertado', lang: 'pt' })
+    expect(matchMods(mindBlow.lines, matchers).map((m) => [m.id, m.value])).toEqual([
+      ['explicit.spirit', 76],
+      ['explicit.mana', 33],
+      ['explicit.allies', 11],
+      ['explicit.attr', -20]
+    ])
+  })
+})
+
+describe('item mágico com cópia detalhada', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.acc', text: '# de precisão', type: 'explicit' },
+            { id: 'explicit.light', text: 'Campo de visão aumentado em #%', type: 'explicit' },
+            { id: 'explicit.parry', text: 'Penalidade de Aparo dura +# segundo adicional', type: 'explicit' }
+          ]
+        },
+        { id: 'implicit', label: 'Implicit', entries: [{ id: 'implicit.parry', text: 'Penalidade de Aparo dura +# segundo adicional', type: 'implicit' }] }
+      ]
+    },
+    ['explicit', 'implicit']
+  )
+  const sword = parseItemText(`Classe do Item: Espadas de Uma Mão
+Raridade: Mágico
+Espada Mortuária do Caçador do Esplendor
+--------
+Dano Físico: 40-67
+--------
+Nível do Item: 73
+--------
+{ Modificador Implícito }
+Penalidade de Aparo dura +1 segundo adicional
+--------
+{ Modificador de Prefixo "do Caçador"(Nível: 3) — Ataque }
++295(237-346) de precisão
+{ Modificador de Sufixo "do Esplendor"(Nível: 1) — Ataque }
++45(41-60) de precisão
+Campo de visão aumentado em 15%`)!
+
+  it('implícito pelo cabeçalho, precisão somada (340) e base achada no nome', () => {
+    const mods = matchMods(sword.lines, matchers)
+    expect(mods.map((m) => [m.id, m.value])).toEqual([
+      ['implicit.parry', 1],
+      ['explicit.acc', 340],
+      ['explicit.light', 15]
+    ])
+    const q = buildTradeQuery(sword, mods, { baseType: 'Espada Mortuária' }) as any
+    expect(q.query.type).toBe('Espada Mortuária')
+    expect(q.query.stats[0].filters).toEqual([
+      { id: 'explicit.acc', value: { min: 289 } },
+      { id: 'explicit.light', value: { min: 12 } }
+    ])
+  })
+  it('acha a base mais longa contida no nome', () => {
+    expect(findBaseType('Espada Mortuária do Caçador do Esplendor', ['Espada', 'Espada Mortuária', 'Arco'])).toBe('Espada Mortuária')
+  })
+})
+
+describe('stats locais e itens brancos', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.acc_global', text: '# de precisão', type: 'explicit' },
+            { id: 'explicit.acc_local', text: '# de precisão (Local)', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  it('arma usa o stat local; anel usa o global', () => {
+    expect(matchMods(['+340 de precisão'], matchers, { preferLocal: true })[0].id).toBe('explicit.acc_local')
+    expect(matchMods(['+340 de precisão'], matchers, { preferLocal: false })[0].id).toBe('explicit.acc_global')
+  })
+  it('item branco busca pela base com raridade normal', () => {
+    const belt = parseItemText(`Classe do Item: Cintos
+Raridade: Normal
+Cinto de Utilidade
+--------
+Nível do Item: 72`)!
+    const q = buildTradeQuery(belt, []) as any
+    expect(q.query.type).toBe('Cinto de Utilidade')
+    expect(q.query.filters.type_filters.filters.rarity.option).toBe('normal')
+  })
+  it('detecta arma pela propriedade de dano', () => {
+    expect(parseItemText(`Classe do Item: Espadas
+Raridade: Mágico
+Espada
+--------
+Dano Físico: 40-67`)!.hasLocalMods).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import type { ParsedItem } from '../../shared/itemText'
-import { buildStatMatchers, buildTranslation, matchMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
+import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, matchMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
 import { buildTradeQuery, summarize } from '../../shared/tradeQuery'
 import type { TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
@@ -21,6 +21,7 @@ export class TradeClient {
   private readonly http: CachedHttp
   private translation: Map<string, string> | null = null
   private currencyNames = new Map<string, string>()
+  private bases: Partial<Record<'en' | 'pt', string[]>> = {}
   private matchers: Partial<Record<'en' | 'pt', StatMatcher[]>> = {}
   private loading: Partial<Record<'en' | 'pt', Promise<void>>> = {}
   private blockedUntil = 0
@@ -53,6 +54,7 @@ export class TradeClient {
     const enStaticData = await get<TradeStaticData>(`${host('en')}/api/trade2/data/static`)
     for (const g of enStaticData.result) for (const e of g.entries) this.currencyNames.set(e.id, e.text)
     this.matchers[lang] = buildStatMatchers(stats, ['explicit', 'implicit', 'desecrated', 'fractured'])
+    this.bases[lang] = baseTypes(await get<TradeItemsData>(`${host(lang)}/api/trade2/data/items`))
     if (lang === 'pt') {
       const [enItems, ptItems, enStatic, ptStatic] = [
         await get<TradeItemsData>(`${host('en')}/api/trade2/data/items`),
@@ -105,18 +107,33 @@ export class TradeClient {
     const wait = this.waitSeconds()
     if (wait > 0) return { kind: 'wait', seconds: wait }
     await this.ensureData(item.lang)
-    const mods = item.rarity === 'Unique' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [])
-    if (item.rarity !== 'Unique' && !mods.length && item.rarity !== 'Normal') return { kind: 'error', message: 'Não reconheci os mods deste item.' }
+    const mods = item.rarity === 'Unique' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
+    // Sem mods reconhecidos: raro ainda busca pela base; mágico não tem como.
+    if (item.rarity === 'Magic' && !mods.length) return { kind: 'error', message: 'Não reconheci os mods deste item mágico.' }
 
+    const baseType = item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : undefined
+    const explicitCount = mods.filter((m) => m.group !== 'implicit').length
+
+    let r = await this.runSearch(item, league, buildTradeQuery(item, mods, { baseType }), toExalted)
+    // Nada parecido: tenta uma vez com filtros folgados (metade dos mods, sem valor mínimo).
+    if (r.kind === 'listings' && r.total === 0 && explicitCount > 1 && this.waitSeconds() === 0) {
+      const relaxed = await this.runSearch(item, league, buildTradeQuery(item, mods, { baseType, relaxed: true }), toExalted)
+      if (relaxed.kind === 'listings') r = { ...relaxed, relaxed: true }
+    }
+    return r.kind === 'listings' ? { ...r, mods: explicitCount } : r
+  }
+
+  private async runSearch(
+    item: ParsedItem,
+    league: string,
+    query: Record<string, unknown>,
+    toExalted: (amount: number, currency: string) => number | null
+  ): Promise<TradeResult> {
     const base = `${host(item.lang)}/api/trade2`
     const leaguePath = encodeURIComponent(league)
     const headers = { 'User-Agent': this.userAgent(), 'Content-Type': 'application/json', Accept: 'application/json' }
     this.history = [...this.history.filter((t) => Date.now() - t < 3600_000), Date.now()]
-    const res = await this.fetchFn(`${base}/search/poe2/${leaguePath}`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(buildTradeQuery(item, mods))
-    })
+    const res = await this.fetchFn(`${base}/search/poe2/${leaguePath}`, { method: 'POST', headers, body: JSON.stringify(query) })
     this.readLimits(res.headers, res.status)
     if (res.status === 429) return { kind: 'wait', seconds: Math.ceil((this.blockedUntil - Date.now()) / 1000) }
     const body = (await res.json()) as { id?: string; total?: number; result?: string[]; error?: { message?: string } }
@@ -124,12 +141,12 @@ export class TradeClient {
 
     this.lastSearchUrl = `${host(item.lang)}/trade2/search/poe2/${leaguePath}/${body.id}`
     const ids = (body.result ?? []).slice(0, 10)
-    if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, url: this.lastSearchUrl, mods: mods.length }
+    if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl, mods: 0 }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
     const fetched = (await f.json()) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
     const prices = (fetched.result ?? [])
-      .map((r) => r?.listing?.price)
+      .map((x) => x?.listing?.price)
       .map((p) => (p?.amount && p.currency ? toExalted(p.amount, p.currency) : null))
       .filter((v): v is number => v !== null)
     const s = summarize(prices)
@@ -138,8 +155,9 @@ export class TradeClient {
       total: body.total ?? ids.length,
       min: s?.min ?? null,
       median: s?.median ?? null,
+      suggested: s?.suggested ?? null,
       url: this.lastSearchUrl,
-      mods: mods.length
+      mods: 0
     }
   }
 }
