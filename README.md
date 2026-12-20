@@ -10,7 +10,10 @@ Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e a
 
 - moedas, runas, fragmentos, gemas e itens de Ritual, Expedition, Delirium etc.: preço por unidade e total da pilha;
 - únicos: preço da versão normal ou corrompida;
-- raros e mágicos: aviso para conferir no trade (preço de raros fica para a fase 5).
+- raros e mágicos: o app reconhece os mods, faz **uma busca no site de trade da GGG** com itens parecidos (≥85% de cada valor) e mostra o menor preço e a mediana dos 10 mais baratos. O menu da bandeja tem "Abrir última busca do trade" para ver no navegador;
+- únicos sem preço no poe.ninja também vão para o trade.
+
+Com o cliente em português, os nomes copiados são traduzidos para inglês com os dados oficiais do trade (baixados 1x por dia) antes de buscar no poe.ninja. O app respeita os limites de busca que a GGG informa nos headers e avisa quando precisa esperar.
 
 A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
 
@@ -68,4 +71,4 @@ npm run dist:win     # gera o instalador (no CI roda em windows-latest)
 
 - Leitura de tela ou área de transferência só por aperto manual de atalho (fases 2 e 3).
 - Nada de ler memória ou arquivos do jogo.
-- Nenhum uso de endpoints não documentados (o site de trade não é consultado).
+- O site de trade só é consultado num aperto do atalho (uma busca + uma leitura dos anúncios), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.
