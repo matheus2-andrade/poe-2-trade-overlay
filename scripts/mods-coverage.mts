@@ -15,19 +15,20 @@ void join
 let total = 0
 let ok = 0
 const misses: string[] = []
-for (const type of ['Cetro Afivelado', 'Cajado Badalante', 'Anel de Safira', 'Couraça Maraketh']) {
+for (const [type, category] of [[null, 'weapon.sceptre'], [null, 'weapon.staff'], ['Anel de Safira', null], ['Couraça Maraketh', null]] as const) {
   const r = await fetch(`https://br.pathofexile.com/api/trade2/search/poe2/${league}`, {
     method: 'POST',
     headers: { 'User-Agent': UA, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: { status: { option: 'online' }, type, filters: { type_filters: { filters: { rarity: { option: 'rare' } } } } }, sort: { price: 'asc' } })
+    body: JSON.stringify({ query: { status: { option: 'online' }, ...(type ? { type } : {}), filters: { type_filters: { filters: { rarity: { option: 'rare' }, ...(category ? { category: { option: category } } : {}) } } } }, sort: { price: 'asc' } })
   })
   const s: any = await r.json()
-  console.log(type, r.status, s.total, s.error?.message ?? '')
+  console.log(type ?? category, r.status, s.total, s.error?.message ?? '')
   if (!s.result?.length) continue
   await sleep(2000)
   const f: any = await (await fetch(`https://br.pathofexile.com/api/trade2/fetch/${s.result.slice(0, 10).join(',')}?query=${s.id}`, { headers: { 'User-Agent': UA } })).json()
   for (const x of f.result ?? []) {
-    const lines: string[] = [...(x.item.implicitMods ?? []).map((m: string) => `${m} (implícito)`), ...(x.item.explicitMods ?? [])]
+    const text = (m: any): string => (typeof m === 'string' ? m : m.description)
+    const lines: string[] = [...(x.item.implicitMods ?? []).map((m: any) => `${text(m)} (implícito)`), ...(x.item.explicitMods ?? []).map(text)]
     for (const line of lines) {
       total++
       const m = matchMods([line], matchers)
