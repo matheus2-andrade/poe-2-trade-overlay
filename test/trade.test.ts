@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
-import { buildIndex } from '../src/shared/lookup'
+import { buildIndex, wholePrice } from '../src/shared/lookup'
 import { priceCheck } from '../src/shared/priceCheck'
 import { buildStatMatchers, buildTranslation, findBaseType, matchMods } from '../src/shared/tradeData'
 import { buildTradeQuery, summarize } from '../src/shared/tradeQuery'
@@ -119,9 +119,9 @@ Adiciona 3 a 8 de dano de fogo a ataques
   })
 
   it('resume preços', () => {
-    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20, suggested: 19 })
+    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20, suggested: 20 })
     // Isca de 1 ex quando o resto está em 10+: ignorada.
-    expect(summarize([1, 10, 12, 15])!.suggested).toBeCloseTo(11.4)
+    expect(summarize([1, 10, 12, 15])!.suggested).toBe(12)
     expect(summarize([])).toBeNull()
   })
 })
@@ -307,5 +307,15 @@ Raridade: Mágico
 Espada
 --------
 Dano Físico: 40-67`)!.hasLocalMods).toBe(true)
+  })
+})
+
+describe('preço inteiro', () => {
+  it('arredonda para Exalted ou Divine inteiros', () => {
+    expect(wholePrice(0.927, 300)).toBe('1 ex')
+    expect(wholePrice(0.2, 300)).toBe('1 ex')
+    expect(wholePrice(14.6, 300)).toBe('15 ex')
+    expect(wholePrice(450, 300)).toBe('450 ex')
+    expect(wholePrice(950, 300)).toBe('3 div')
   })
 })

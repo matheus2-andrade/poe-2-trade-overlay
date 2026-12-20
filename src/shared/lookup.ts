@@ -36,3 +36,12 @@ function trim(v: number): string {
   if (v >= 1) return (Math.round(v * 100) / 100).toString()
   return (Math.round(v * 1000) / 1000).toString()
 }
+
+/**
+ * Preço inteiro como se anuncia no jogo (não existe 0,9 Exalted):
+ * até 2 Divines, em Exalted inteiros (mínimo 1); acima disso, em Divines inteiros.
+ */
+export function wholePrice(exalted: number, divineInExalted: number): string {
+  if (divineInExalted > 0 && exalted >= 2 * divineInExalted) return `${Math.round(exalted / divineInExalted)} div`
+  return `${Math.max(1, Math.round(exalted))} ex`
+}
