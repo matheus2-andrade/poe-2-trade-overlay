@@ -118,3 +118,40 @@ Adiciona 3 a 8 de dano de fogo a ataques
     expect(summarize([])).toBeNull()
   })
 })
+
+describe('robustez do reconhecimento', () => {
+  const matchers = buildStatMatchers(
+    {
+      result: [
+        {
+          id: 'explicit',
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.attr', text: 'Requisitos de atributo aumentados em #%', type: 'explicit' },
+            { id: 'explicit.spirit', text: 'Espírito aumentado em #%', type: 'explicit' },
+            { id: 'explicit.mana', text: '# de mana máximo', type: 'explicit' }
+          ]
+        }
+      ]
+    },
+    ['explicit']
+  )
+  it('aceita espaço não separável, NFD e "reduzidos"', () => {
+    const lines = ['Requisitos de atributo reduzidos em 20%', 'Espi\u0301rito aumentado em 76%', '+33\u00a0de mana máximo']
+    expect(matchMods(lines, matchers)).toEqual([
+      { id: 'explicit.attr', text: 'Requisitos de atributo reduzidos em 20%', value: -20 },
+      { id: 'explicit.spirit', text: 'Espírito aumentado em 76%', value: 76 },
+      { id: 'explicit.mana', text: '+33 de mana máximo', value: 33 }
+    ])
+  })
+  it('valor negativo vira máximo na busca', () => {
+    const item = parseItemText(`Classe do Item: Cetros
+Raridade: Raro
+Golpe Mente
+Cetro Afivelado
+--------
+Requisitos de atributo reduzidos em 20%`)!
+    const q = buildTradeQuery(item, matchMods(item.lines, matchers)) as any
+    expect(q.query.stats[0].filters[0]).toEqual({ id: 'explicit.attr', value: { max: -17 } })
+  })
+})

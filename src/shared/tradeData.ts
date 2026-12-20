@@ -60,6 +60,25 @@ export function buildTranslation(
   return map
 }
 
+/** Normaliza texto de mod: acentos em NFC, espaços especiais viram espaço comum. */
+export function normLine(s: string): string {
+  return s
+    .normalize('NFC')
+    .replace(/[\u00a0\u202f\u2007\t]/g, ' ')
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, ' ')
+    .replace(/\.$/, '')
+    .trim()
+}
+
+/* "reduzido em 20%" é o mesmo stat de "aumentado em #%" com valor negativo. */
+const NEGATIONS: [RegExp, string][] = [
+  [/\breduzid([oa]s?)\b/i, 'aumentad$1'],
+  [/\bmenos\b/i, 'mais'],
+  [/\breduced\b/i, 'increased'],
+  [/\bless\b/i, 'more']
+]
+
 export interface StatMatcher {
   id: string
   group: string
@@ -77,7 +96,7 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
       if (e.option || !e.text.includes('#')) continue
       // Alguns textos têm várias linhas; só usamos os de uma linha.
       if (e.text.includes('\n')) continue
-      const pattern = e.text
+      const pattern = normLine(e.text)
         .split('#')
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join(NUM)
@@ -108,7 +127,7 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
   const out: MatchedMod[] = []
   const seen = new Set<string>()
   for (const raw of lines) {
-    let line = raw.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1').trim()
+    let line = normLine(raw.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1'))
     let group = 'explicit'
     const suffix = /\s*\(([^)]+)\)$/.exec(line)
     if (suffix) {
@@ -119,18 +138,24 @@ export function matchMods(lines: string[], matchers: StatMatcher[]): MatchedMod[
     }
     // Só procuramos explícitos, implícitos e profanados; runas e encantamentos pesam pouco no preço.
     if (!['explicit', 'implicit', 'desecrated', 'fractured'].includes(group)) continue
-    const lookIn = group === 'fractured' ? 'fractured' : group
-    for (const m of matchers) {
-      if (m.group !== lookIn) continue
-      const r = m.regex.exec(line)
-      if (!r) continue
-      const nums = r.slice(1).map((n) => parseFloat(n.replace(',', '.'))).filter((n) => Number.isFinite(n))
-      const value = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null
-      if (!seen.has(m.id)) {
-        seen.add(m.id)
-        out.push({ id: m.id, text: line, value })
+    const candidates: [string, number][] = [[line, 1]]
+    for (const [re, rep] of NEGATIONS) if (re.test(line)) candidates.push([line.replace(re, rep), -1])
+    let found = false
+    for (const [text, sign] of candidates) {
+      for (const m of matchers) {
+        if (m.group !== group) continue
+        const r = m.regex.exec(text)
+        if (!r) continue
+        const nums = r.slice(1).map((n) => parseFloat(n.replace(',', '.'))).filter((n) => Number.isFinite(n))
+        const value = nums.length ? (sign * nums.reduce((a, b) => a + b, 0)) / nums.length : null
+        if (!seen.has(m.id)) {
+          seen.add(m.id)
+          out.push({ id: m.id, text: line, value })
+        }
+        found = true
+        break
       }
-      break
+      if (found) break
     }
   }
   return out

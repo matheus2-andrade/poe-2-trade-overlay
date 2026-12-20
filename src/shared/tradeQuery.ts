@@ -12,11 +12,12 @@ export function buildTradeQuery(item: ParsedItem, mods: MatchedMod[]): Record<st
     // Raro: base + mods parecidos. Mágico: o nome junta afixos e base, então vai só pelos mods.
     if (item.rarity === 'Rare' && item.baseType) query.type = item.baseType
     else if (item.rarity === 'Normal') query.type = item.name
-    const filters = mods.map((m) => ({
-      id: m.id,
+    const filters = mods.map((m) => {
+      if (m.value === null || Math.abs(m.value) < 2) return { id: m.id }
       // Aceita itens com pelo menos ~85% do valor do seu (rolagens parecidas).
-      ...(m.value !== null && Math.abs(m.value) >= 2 ? { value: { min: Math.floor(m.value * 0.85) } } : {})
-    }))
+      // Valor negativo ("reduzido em 20%"): pede pelo menos ~85% da redução.
+      return { id: m.id, value: m.value > 0 ? { min: Math.floor(m.value * 0.85) } : { max: Math.ceil(m.value * 0.85) } }
+    })
     if (filters.length) {
       const need = filters.length <= 2 ? filters.length : Math.ceil(filters.length * 0.7)
       query.stats = [{ type: 'count', value: { min: need }, filters }]
