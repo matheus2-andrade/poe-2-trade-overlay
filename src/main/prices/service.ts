@@ -158,11 +158,20 @@ export class PriceService extends EventEmitter {
         progress()
       }
 
+      // Cada categoria traz a própria taxa de câmbio, tirada em horários um pouco
+      // diferentes. Para a ordenação e as somas ficarem coerentes, o valor em Exalted
+      // de tudo passa a ser o valor em Divine × a taxa única da tela de Currency.
+      const divineInExalted = conv.exaltedPerPrimary / conv.divinePerPrimary
+      for (const it of items) {
+        if (it.id === 'exalted' && it.category === 'Currency') it.divine = round4(1 / divineInExalted)
+        else if (!(it.id === 'divine' && it.category === 'Currency')) it.exalted = roundEx(it.divine * divineInExalted)
+      }
+
       const snapshot: PriceSnapshot = {
         version: 1,
         league,
         fetchedAt: anyNetwork ? new Date().toISOString() : (prev?.fetchedAt ?? new Date().toISOString()),
-        divineInExalted: Math.round((conv.exaltedPerPrimary / conv.divinePerPrimary) * 10) / 10,
+        divineInExalted: Math.round(divineInExalted * 10) / 10,
         items: dedupe(items),
         failedCategories: failed
       }
@@ -177,6 +186,9 @@ export class PriceService extends EventEmitter {
     return this.state
   }
 }
+
+const round4 = (v: number): number => Math.round(v * 10000) / 10000
+const roundEx = (v: number): number => (v >= 100 ? Math.round(v * 10) / 10 : round4(v))
 
 /** O mesmo id pode aparecer em duas categorias; fica o de maior volume. */
 function dedupe(items: PriceEntry[]): PriceEntry[] {

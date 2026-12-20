@@ -209,3 +209,27 @@ describe('categorias', () => {
     expect(normalizeExchange('Runes', vaal, conv)[0].category).toBe('Runes')
   })
 })
+
+describe('taxa única', () => {
+  it('Exalted de todas as categorias = Divine × taxa da Currency', async () => {
+    const d = await mkdtemp(join(tmpdir(), 'poe2-'))
+    // Runes com taxa própria diferente (300 em vez de 400).
+    const runesOwnRate = { ...runesBody, core: { ...runesBody.core, rates: { exalted: 300 } }, lines: [{ id: 'iron-rune', primaryValue: 2 }] }
+    const corrupted = { lines: [{ id: 9, name: 'Temporalis', primaryValue: 3, corrupted: true }, { id: 8, name: 'Temporalis', primaryValue: 4 }] }
+    const f = fakeFetch((url) => {
+      if (url.endsWith('/leagues')) return { status: 200, body: [{ id: 'L', name: 'L' }] }
+      if (url.includes('type=Currency')) return { status: 200, body: currencyBody }
+      if (url.includes('type=Runes')) return { status: 200, body: runesOwnRate }
+      if (url.includes('type=UniqueArmours')) return { status: 200, body: corrupted }
+      return { status: 404 }
+    })
+    const svc = new PriceService({ dataDir: d, fetchFn: f, userAgent: () => 'ua', league: () => 'auto', requestGapMs: 0 })
+    const st = await svc.refresh()
+    const rune = st.snapshot!.items.find((i) => i.id === 'iron-rune')!
+    expect(rune).toMatchObject({ divine: 2, exalted: 800 })
+    const temps = st.snapshot!.items.filter((i) => i.name === 'Temporalis')
+    expect(temps.map((t) => t.variant ?? '').sort()).toEqual(['', 'corrompido'])
+    expect(st.snapshot!.items.find((i) => i.id === 'exalted')).toMatchObject({ exalted: 1, divine: 0.0025 })
+    await rm(d, { recursive: true, force: true })
+  })
+})
