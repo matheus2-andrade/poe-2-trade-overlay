@@ -41,6 +41,7 @@ export interface NinjaStashLine {
   primaryValue?: number
   listingCount?: number
   icon?: string
+  corrupted?: boolean
 }
 
 export interface NinjaStashOverview {
@@ -161,9 +162,10 @@ export function normalizeStash(category: string, body: NinjaStashOverview, conv:
   const out: PriceEntry[] = []
   for (const line of body.lines ?? []) {
     if (!line.name || !isNum(line.primaryValue) || line.primaryValue <= 0) continue
-    const variant = line.variant ?? undefined
+    // O mesmo único aparece em várias linhas (ex.: corrompido ou não); a variação diferencia.
+    const variant = [line.variant, line.corrupted ? 'corrompido' : ''].filter(Boolean).join(', ')
     out.push({
-      id: line.detailsId ?? String(line.id ?? line.name),
+      id: String(line.detailsId ?? line.id ?? line.name),
       name: line.name,
       category,
       icon: absoluteIcon(line.icon),
