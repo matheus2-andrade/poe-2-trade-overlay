@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { formatPrice } from '../../shared/lookup'
+import { formatPrice, wholePrice } from '../../shared/lookup'
 import type { PopupData, TradeResult } from '../../shared/types'
 
 function TradeBlock({ trade, divine }: { trade: TradeResult; divine: number }): React.JSX.Element {
-  const fmt = (ex: number): string => formatPrice({ exalted: ex, divine: ex / divine })
+  const fmt = (ex: number): string => wholePrice(ex, divine)
   switch (trade.kind) {
     case 'searching':
       return <div className="popup-note">Buscando no trade…</div>
@@ -54,8 +54,8 @@ export function Popup(): React.JSX.Element | null {
         <>
           <div className="popup-price">{r.total ?? r.unit}</div>
           <div className="popup-sell">
-            Venda sugerida: {formatPrice({ exalted: r.entry.exalted * 0.95, divine: r.entry.divine * 0.95 })}
-            {item.stackSize > 1 ? ' cada' : ''}
+            Venda sugerida: {wholePrice(r.entry.exalted * item.stackSize, data.divineInExalted ?? 300)}
+            {item.stackSize > 1 ? ' pela pilha' : ''}
           </div>
           {r.total && <div className="popup-sub">{r.unit} cada</div>}
           <div className="popup-sub">

@@ -5,7 +5,12 @@ import { TradeClient } from '../src/main/trade/client'
 
 const league = process.env.LEAGUE ?? 'Conquerors of Wraeclast'
 const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => 'poe2-trade-overlay-cli/0.3 (uso pessoal)')
-const toEx = (amount: number, cur: string): number | null => ({ exalted: 1, divine: 300, chaos: 14, alch: 0.3, regal: 0.4 })[cur] ?? null
+const seen = new Set<string>()
+const toEx = (amount: number, cur: string): number | null => {
+  seen.add(cur)
+  const v = ({ exalted: 1, divine: 300, chaos: 14, alch: 0.3, regal: 0.4, vaal: 1 } as Record<string, number>)[cur]
+  return v ? amount * v : null
+}
 
 await client.ensureData('pt')
 console.log('tradução:', client.translate('Catafrato de Podridão Titânica'), '|', client.translate('Orbe Divino'), '|', client.translate('Couraça Maraketh'))
@@ -76,6 +81,18 @@ Nível do Item: 72
 { Modificador Implícito }
 20% da recuperação do frasco é aplicada instantaneamente
 { Modificador Implícito — Patuá }
+Tem 2(1-2) espaços de patuá`,
+  `Classe do Item: Cintos
+Raridade: Normal
+Cinto Pesado
+--------
+Requer: Nível 50
+--------
+Nível do Item: 73
+--------
+{ Modificador Implícito }
+Resistência-limite a atordoamento aumentada em 23(20-30)%
+{ Modificador Implícito — Patuá }
 Tem 2(1-2) espaços de patuá`
 ]
 for (const text of samples) {
@@ -84,3 +101,4 @@ for (const text of samples) {
   console.log(item.lang, item.rarity, item.name, '=>', JSON.stringify(r))
   await new Promise((res) => setTimeout(res, 6000))
 }
+console.log('moedas vistas nos anúncios:', [...seen].join(', '))

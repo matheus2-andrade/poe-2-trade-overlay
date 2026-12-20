@@ -5,12 +5,14 @@ import type { MatchedMod } from './tradeData'
 export function buildTradeQuery(
   item: ParsedItem,
   allMods: MatchedMod[],
-  opts: { baseType?: string; relaxed?: boolean } = {}
+  opts: { baseType?: string; relaxed?: boolean; status?: string } = {}
 ): Record<string, unknown> {
   // Implícitos vêm da base, que já entra na busca; filtrar por eles só atrapalha.
   const mods = allMods.filter((m) => m.group !== 'implicit')
   const relaxed = opts.relaxed ?? false
-  const query: Record<string, unknown> = { status: { option: 'online' } }
+  // "securable" = compra imediata, o mesmo que o Mercado do jogo mostra por padrão.
+  // Anúncios "negociáveis" costumam ter preços-isca bem abaixo do que realmente vende.
+  const query: Record<string, unknown> = { status: { option: opts.status ?? 'securable' } }
   if (item.rarity === 'Unique') {
     query.name = item.name
     if (item.baseType) query.type = item.baseType
@@ -35,7 +37,11 @@ export function buildTradeQuery(
       query.stats = [{ type: 'count', value: { min: need }, filters }]
     }
     // Item branco compara com itens brancos da mesma base; os demais, com qualquer não único.
-    query.filters = { type_filters: { filters: { rarity: { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' } } } }
+    query.filters = {
+      type_filters: { filters: { rarity: { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' } } },
+      // Corrompido vale outra coisa: compara só com itens no mesmo estado.
+      misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } }
+    }
   }
   return { query, sort: { price: 'asc' } }
 }
@@ -47,14 +53,14 @@ export interface TradeListingPrice {
 
 /**
  * Resumo de preços dos anúncios mais baratos, em Exalted.
- * Venda sugerida: o preço que deixa o item entre os mais baratos sem jogar fora valor.
- * Ignora "iscas" (o menor preço quando ele é menos da metade do seguinte) e fica
- * ~5% abaixo do segundo anúncio mais barato que sobrar.
+ * Venda sugerida: o preço do segundo anúncio mais barato, ignorando "iscas" (o menor
+ * preço quando ele é menos da metade do seguinte). Fica entre os mais baratos sem
+ * vender abaixo do mercado; a tela arredonda para uma moeda inteira.
  */
 export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
   const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
   const anchor = clean[Math.min(1, clean.length - 1)]
-  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: Math.max(clean[0], anchor * 0.95) }
+  return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }
