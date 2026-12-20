@@ -1,0 +1,24 @@
+name: Prices smoke test
+
+# Roda o módulo de preços contra o poe.ninja de verdade e guarda o resultado,
+# para conferir os preços e o formato da API. Só manual, para não gastar requisições.
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run prices:cli -- "Divine Orb" "Exalted Orb" "Chaos Orb" "Mirror of Kalandra"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prices-cache
+          path: .cache/prices
+          include-hidden-files: true
