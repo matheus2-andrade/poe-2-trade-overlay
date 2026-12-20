@@ -96,6 +96,8 @@ export interface ScreenLabel {
   height: number
   name: string
   price: string
+  /** "×3 = 1.2 ex" quando a linha tem quantidade maior que 1. */
+  total?: string
   /** Preço total em Exalted, para destacar a melhor opção. */
   exalted: number
   quantity: number

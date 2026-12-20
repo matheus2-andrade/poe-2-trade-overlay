@@ -118,10 +118,10 @@ function currentMatcher(): ScreenMatcher {
   const snap = prices.state.snapshot
   const tr = trade.translationMap
   if (snap !== matcherFor.snap || tr !== matcherFor.tr) {
-    const idx = currentIndex()
     const list: NameCandidate[] = []
     for (const entry of snap?.items ?? []) list.push({ display: entry.name, en: entry.name })
-    for (const [pt, en] of tr ?? []) if (findPrice(idx, en)) list.push({ display: pt, en })
+    // Também os nomes sem preço: assim a etiqueta avisa "sem preço" em vez de sumir.
+    for (const [pt, en] of tr ?? []) list.push({ display: pt, en })
     matcher = new ScreenMatcher(list)
     matcherFor = { snap, tr }
   }
@@ -143,21 +143,22 @@ async function onScreenKey(): Promise<void> {
   const labels: ScreenLabel[] = []
   for (const m of currentMatcher().matchLines(lines)) {
     const entry = findPrice(idx, m.candidate.en)
-    if (!entry) continue
     const { x1, y0, y1 } = m.line.bbox
     labels.push({
       x: capture.region.x + x1 / capture.scale + 8,
       y: capture.region.y + y0 / capture.scale,
       height: (y1 - y0) / capture.scale,
       name: m.candidate.en,
-      price: m.quantity > 1 ? `${formatPrice(entry, m.quantity)} (${formatPrice(entry)} cada)` : formatPrice(entry),
-      exalted: entry.exalted * m.quantity,
+      // Preço da unidade em destaque: o OCR às vezes lê "1" como "7" na quantidade.
+      price: entry ? formatPrice(entry) : 'sem preço',
+      total: entry && m.quantity > 1 ? `×${m.quantity} = ${formatPrice(entry, m.quantity)}` : undefined,
+      exalted: entry ? entry.exalted * m.quantity : 0,
       quantity: m.quantity
     })
   }
-  if (labels.length > 1) {
+  if (labels.filter((l) => l.exalted > 0).length > 1) {
     const top = Math.max(...labels.map((l) => l.exalted))
-    for (const l of labels) l.best = l.exalted === top
+    if (top > 0) for (const l of labels) l.best = l.exalted === top
   }
   await screenOverlay.show(
     labels.length

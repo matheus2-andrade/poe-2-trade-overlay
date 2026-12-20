@@ -66,3 +66,5 @@ body.popup-body { background: transparent; overflow: hidden; }
 .screen-label-best { border-color: var(--gold); box-shadow: 0 0 12px rgba(200, 170, 110, 0.55); }
 .screen-label-price { color: var(--gold); font-size: 17px; font-weight: 700; line-height: 1.15; }
 .screen-label-name { color: var(--dim); font-size: 11px; }
+.screen-label-none { color: var(--dim); font-size: 13px; font-weight: 600; }
+.screen-label-total { color: var(--text); font-size: 12px; }

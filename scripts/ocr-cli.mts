@@ -17,7 +17,7 @@ await client.ensureData('pt')
 
 let t = Date.now()
 const list: NameCandidate[] = snap.items.map((e) => ({ display: e.name, en: e.name }))
-for (const [pt, en] of client.translationMap ?? []) if (findPrice(index, en)) list.push({ display: pt, en })
+for (const [pt, en] of client.translationMap ?? []) list.push({ display: pt, en })
 const matcher = new ScreenMatcher(list)
 console.log(`candidatos: ${list.length} (${matcher.size} palavras) em ${Date.now() - t} ms`)
 const runes = [...(client.translationMap ?? [])].filter(([pt]) => pt.startsWith('runa'))

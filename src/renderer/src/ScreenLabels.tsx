@@ -21,7 +21,8 @@ export function ScreenLabels(): React.JSX.Element | null {
           style={{ left: l.x, top: l.y + l.height / 2 }}
           title={l.name}
         >
-          <span className="screen-label-price">{l.price}</span>
+          <span className={l.exalted > 0 ? 'screen-label-price' : 'screen-label-none'}>{l.price}</span>
+          {l.total && <span className="screen-label-total">{l.total}</span>}
           <span className="screen-label-name">{l.name}</span>
         </div>
       ))}
