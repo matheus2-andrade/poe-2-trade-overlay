@@ -56,7 +56,7 @@ export function App(): React.JSX.Element {
       <header>
         <div className="title">
           <h1>PoE2 Trade Overlay</h1>
-          <span className="phase">v{version} · aperte Ctrl+{settings?.priceKey ?? 'D'} sobre um item no jogo</span>
+          <span className="phase">v{version} · Ctrl+{settings?.priceKey ?? 'D'} sobre um item · Ctrl+Shift+{settings?.priceKey ?? 'D'} numa tela de escolha</span>
         </div>
         <div className="meta">
           <span>
