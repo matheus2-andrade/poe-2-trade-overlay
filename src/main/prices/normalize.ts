@@ -136,8 +136,9 @@ export function normalizeExchange(category: string, body: NinjaExchangeOverview,
       name: m?.name ?? line.id,
       category: m?.category ?? category,
       icon: absoluteIcon(m?.image ?? m?.icon),
-      exalted: round(line.primaryValue * conv.exaltedPerPrimary),
-      divine: round(line.primaryValue * conv.divinePerPrimary),
+      // As moedas de referência valem exatamente 1 delas mesmas.
+      exalted: line.id === 'exalted' ? 1 : round(line.primaryValue * conv.exaltedPerPrimary),
+      divine: line.id === 'divine' ? 1 : round(line.primaryValue * conv.divinePerPrimary),
       volume: isNum(line.volumePrimaryValue) ? Math.round(line.volumePrimaryValue) : undefined
     })
   }

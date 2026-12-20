@@ -25,6 +25,11 @@ const snap = st.snapshot
 if (!snap) process.exit(1)
 console.log(`Liga: ${snap.league.name} · 1 div = ${snap.divineInExalted} ex · ${snap.items.length} itens · offline=${st.offline}`)
 if (snap.failedCategories.length) console.log('Falharam:', snap.failedCategories.join(', '))
+const byCat = new Map<string, number>()
+for (const i of snap.items) byCat.set(i.category, (byCat.get(i.category) ?? 0) + 1)
+console.log('Por categoria:', [...byCat].map(([c, n]) => `${c}=${n}`).join(' '))
+const withIcon = snap.items.filter((i) => i.icon)
+console.log(`Com ícone: ${withIcon.length}/${snap.items.length} · exemplo: ${withIcon[0]?.icon ?? '-'}`)
 const idx = buildIndex(snap)
 for (const n of names.length ? names : ['Divine Orb', 'Exalted Orb', 'Chaos Orb', 'Mirror of Kalandra']) {
   const p = findPrice(idx, n)
