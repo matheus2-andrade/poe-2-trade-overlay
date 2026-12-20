@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import { parseItemText } from '../src/shared/itemText'
+import { priceCheck } from '../src/shared/priceCheck'
+import { buildIndex } from '../src/shared/lookup'
+import type { PriceSnapshot } from '../src/shared/types'
+
+const divine = `Item Class: Stackable Currency
+Rarity: Currency
+Divine Orb
+--------
+Stack Size: 3/20
+--------
+Randomises the numeric values of the random modifiers on an item
+--------
+Right click this item then left click on another item to apply it.`
+
+const unique = `Item Class: Body Armours\r
+Rarity: Unique\r
+Temporalis\r
+Silk Robe\r
+--------\r
+Energy Shield: 120\r
+--------\r
+Requires: Level 65\r
+--------\r
+Corrupted\r
+`
+
+const rare = `Item Class: Rings
+Rarity: Rare
+Dusk Loop
+Sapphire Ring
+--------
+Item Level: 80`
+
+const rune = `Item Class: Socketable
+Rarity: Currency
+Iron Rune
+--------
+Stack Size: 1,234/5000`
+
+const snap: PriceSnapshot = {
+  version: 1,
+  league: { id: 'L', name: 'L' },
+  fetchedAt: '',
+  divineInExalted: 300,
+  failedCategories: [],
+  items: [
+    { id: 'divine', name: 'Divine Orb', category: 'Currency', exalted: 300, divine: 1 },
+    { id: 'iron-rune', name: 'Iron Rune', category: 'Runes', exalted: 0.5, divine: 0.0017 },
+    { id: 't1', name: 'Temporalis', category: 'UniqueArmours', exalted: 446000, divine: 1440, volume: 14 },
+    { id: 't2', name: 'Temporalis', category: 'UniqueArmours', exalted: 418000, divine: 1350, volume: 1, variant: 'corrompido' }
+  ]
+}
+
+describe('parseItemText', () => {
+  it('lê moeda com pilha', () => {
+    expect(parseItemText(divine)).toMatchObject({ rarity: 'Currency', name: 'Divine Orb', stackSize: 3, corrupted: false })
+  })
+  it('lê único corrompido com CRLF', () => {
+    expect(parseItemText(unique)).toMatchObject({ rarity: 'Unique', name: 'Temporalis', baseType: 'Silk Robe', corrupted: true })
+  })
+  it('lê pilha com separador de milhar', () => {
+    expect(parseItemText(rune)!.stackSize).toBe(1234)
+  })
+  it('ignora texto que não é item', () => {
+    expect(parseItemText('olá mundo')).toBeNull()
+  })
+})
+
+describe('priceCheck', () => {
+  const idx = buildIndex(snap)
+  it('calcula unidade e total da pilha', () => {
+    const r = priceCheck(idx, parseItemText(divine)!)
+    expect(r).toMatchObject({ kind: 'priced', unit: '1 div', total: '3 div' })
+  })
+  it('escolhe a variante corrompida do único', () => {
+    const r = priceCheck(idx, parseItemText(unique)!)
+    expect(r.kind === 'priced' && r.entry.id).toBe('t2')
+  })
+  it('raro fica para verificar no trade', () => {
+    expect(priceCheck(idx, parseItemText(rare)!).kind).toBe('rare')
+  })
+  it('runa com pilha grande', () => {
+    const r = priceCheck(idx, parseItemText(rune)!)
+    expect(r).toMatchObject({ kind: 'priced', unit: '0.5 ex', total: '2.1 div' })
+  })
+})
+
+describe('cliente em português com nomes em inglês', () => {
+  const ptDivine = `Classe do Item: Moeda Empilhável
+Raridade: Moeda
+Divine Orb
+--------
+Tamanho da Pilha: 2/20`
+  const ptUnique = `Classe do Item: Armaduras de Corpo
+Raridade: Único
+Temporalis
+Silk Robe
+--------
+Corrompido`
+  it('lê moeda', () => {
+    expect(parseItemText(ptDivine)).toMatchObject({ rarity: 'Currency', name: 'Divine Orb', stackSize: 2 })
+  })
+  it('lê único corrompido', () => {
+    expect(parseItemText(ptUnique)).toMatchObject({ rarity: 'Unique', name: 'Temporalis', corrupted: true })
+  })
+})

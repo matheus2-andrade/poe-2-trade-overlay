@@ -3,7 +3,6 @@ name: Build Windows installer
 on:
   push:
     branches: [main, 'claude/**']
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -36,27 +35,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PoE2-Trade-Overlay-Setup
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/latest.yml
           if-no-files-found: error
           retention-days: 30
 
-      # Na main: mantém uma release "latest-main" sempre com o último instalador.
-      - name: Publicar release latest-main
+      # Na main: publica a release v<versão do package.json> se ela ainda não existir.
+      # O "checar atualizações" do app lê o latest.yml dessa release.
+      - name: Publicar release da versão
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest-main --yes --cleanup-tag || true
-          gh release create latest-main dist/*.exe --prerelease \
-            --title "Último build da main" \
-            --notes "Instalador gerado automaticamente a partir de ${GITHUB_SHA::7}." \
-            --target "$GITHUB_SHA"
-
-      # Tags v1.2.3: release normal com o instalador.
-      - name: Publicar release da versão
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "$GITHUB_REF_NAME" --generate-notes
+          VERSION="v$(node -p "require('./package.json').version")"
+          gh release delete latest-main --yes --cleanup-tag 2>/dev/null || true
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "A release $VERSION já existe; suba a versão no package.json para publicar outra."
+            exit 0
+          fi
+          gh release create "$VERSION" dist/*.exe dist/*.exe.blockmap dist/latest.yml \
+            --title "$VERSION" --notes "Instalador gerado a partir de ${GITHUB_SHA::7}." --target "$GITHUB_SHA"

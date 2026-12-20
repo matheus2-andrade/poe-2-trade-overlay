@@ -4,7 +4,27 @@ Overlay pessoal de preços para **Path of Exile 2**, com preços do [poe.ninja](
 
 Plano completo: [Plano: overlay de preços do inventário para PoE2](https://claude.ai/artifact/6dkpso1hmEUfEcW6mcBZQa).
 
-## Estado atual: fase 1 (módulo de preços)
+## Estado atual: fase 2 (preço com Ctrl+D)
+
+Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e aperte **Ctrl+D**. O app envia um Ctrl+C ao jogo, lê o texto do item, devolve a sua área de transferência como estava e mostra o preço ao lado do mouse:
+
+- moedas, runas, fragmentos, gemas e itens de Ritual, Expedition, Delirium etc.: preço por unidade e total da pilha;
+- únicos: preço da versão normal ou corrompida;
+- raros e mágicos: aviso para conferir no trade (preço de raros fica para a fase 5).
+
+A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
+
+### Checar atualizações
+
+O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Como o repositório é privado, ele precisa de um token do GitHub só de leitura:
+
+1. Em GitHub → Settings → Developer settings → [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), crie um token.
+2. Em **Repository access**, escolha só `poe-2-trade-overlay`. Em **Permissions › Contents**, escolha **Read-only**.
+3. Cole o token em Configurações › "Token do GitHub para atualizações".
+
+O token fica só no seu PC, em `settings.json`.
+
+## Fase 1 (módulo de preços)
 
 - Baixa do poe.ninja a liga atual e os preços de todas as categorias do PoE2 (moedas, fragmentos, runas, essências, gemas, Ritual, Expedition, Delirium, Breach, únicos etc.).
 - Usa ETag (requisição condicional) e cache em disco por URL, como o poe.ninja pede.
@@ -13,7 +33,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 - Se uma categoria falhar, mantém os preços anteriores dela e avisa.
 - Janela com a tabela de preços (busca, filtro por categoria, ordenação) e ícone na bandeja do Windows.
 
-Ainda não lê a tela nem o jogo. Isso vem nas fases 2 (preço com Ctrl+C) e 3 (inventário inteiro).
+
 
 ### Onde ficam os dados
 
@@ -29,7 +49,7 @@ Todo o build roda no GitHub Actions, num Windows na nuvem.
 
 1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer**.
 2. Baixe o artefato **PoE2-Trade-Overlay-Setup** (vem em .zip) e rode o `.exe` de dentro.
-3. Depois do merge na `main`, o instalador também fica na release **latest-main** em **Releases**.
+3. Depois do merge na `main`, o instalador também fica em **Releases**, numa release com o número da versão. Para publicar uma versão nova, suba o `version` do `package.json`.
 
 O Windows pode mostrar o aviso do SmartScreen porque o instalador não é assinado: clique em "Mais informações" e "Executar assim mesmo".
 

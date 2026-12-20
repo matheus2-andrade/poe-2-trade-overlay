@@ -1,0 +1,77 @@
+import { BrowserWindow, screen } from 'electron'
+import { join } from 'node:path'
+import type { PopupData } from '../shared/types'
+
+const WIDTH = 320
+const HEIGHT = 190
+
+/** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
+export class PricePopup {
+  private win: BrowserWindow | null = null
+  private ready: Promise<void> | null = null
+  private hideTimer: NodeJS.Timeout | null = null
+  private watchTimer: NodeJS.Timeout | null = null
+
+  private create(): Promise<void> {
+    this.win = new BrowserWindow({
+      width: WIDTH,
+      height: HEIGHT,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      skipTaskbar: true,
+      show: false,
+      alwaysOnTop: true,
+      hasShadow: false,
+      webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }
+    })
+    this.win.setAlwaysOnTop(true, 'screen-saver')
+    this.win.setIgnoreMouseEvents(true)
+    this.win.on('closed', () => {
+      this.win = null
+      this.ready = null
+    })
+    const url = process.env['ELECTRON_RENDERER_URL']
+    const load = url
+      ? this.win.loadURL(`${url}#popup`)
+      : this.win.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'popup' })
+    return load.then(() => undefined)
+  }
+
+  async show(data: PopupData, seconds: number): Promise<void> {
+    if (!this.win) this.ready = this.create()
+    await this.ready
+    const win = this.win!
+    const cursor = screen.getCursorScreenPoint()
+    const area = screen.getDisplayNearestPoint(cursor).workArea
+    // À direita e acima do mouse, sem sair da tela.
+    let x = cursor.x + 24
+    let y = cursor.y - HEIGHT - 12
+    if (x + WIDTH > area.x + area.width) x = cursor.x - WIDTH - 24
+    if (y < area.y) y = cursor.y + 24
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIDTH, height: HEIGHT })
+    win.webContents.send('popup:show', data)
+    win.showInactive()
+
+    this.clearTimers()
+    this.hideTimer = setTimeout(() => this.hide(), seconds * 1000)
+    // Some quando o mouse se afasta bastante (o jogador foi para outro item).
+    this.watchTimer = setInterval(() => {
+      const p = screen.getCursorScreenPoint()
+      if (Math.hypot(p.x - cursor.x, p.y - cursor.y) > 250) this.hide()
+    }, 150)
+  }
+
+  hide(): void {
+    this.clearTimers()
+    this.win?.hide()
+  }
+
+  private clearTimers(): void {
+    if (this.hideTimer) clearTimeout(this.hideTimer)
+    if (this.watchTimer) clearInterval(this.watchTimer)
+    this.hideTimer = this.watchTimer = null
+  }
+}
