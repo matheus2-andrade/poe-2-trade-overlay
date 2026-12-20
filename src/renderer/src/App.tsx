@@ -1,0 +1,180 @@
+import { useEffect, useMemo, useState } from 'react'
+import { formatPrice } from '../../shared/lookup'
+import type { PriceEntry, PriceState, Settings } from '../../shared/types'
+
+type SortKey = 'name' | 'category' | 'exalted' | 'volume'
+
+const fmtDate = (iso: string | null | undefined): string =>
+  iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+
+export function App(): React.JSX.Element {
+  const [state, setState] = useState<PriceState | null>(null)
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('all')
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'exalted', desc: true })
+  const [showSettings, setShowSettings] = useState(false)
+
+  useEffect(() => {
+    void window.overlay.getState().then(setState)
+    void window.overlay.getSettings().then(setSettings)
+    return window.overlay.onState(setState)
+  }, [])
+
+  const snap = state?.snapshot
+  const categories = useMemo(() => [...new Set(snap?.items.map((i) => i.category) ?? [])].sort(), [snap])
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = (snap?.items ?? []).filter(
+      (i) => (category === 'all' || i.category === category) && (!q || i.name.toLowerCase().includes(q))
+    )
+    const dir = sort.desc ? -1 : 1
+    const val = (i: PriceEntry): string | number => (sort.key === 'volume' ? (i.volume ?? 0) : i[sort.key])
+    return list.sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0)).slice(0, 500)
+  }, [snap, query, category, sort])
+
+  const toggleSort = (key: SortKey): void =>
+    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'name' && key !== 'category' }))
+
+  const status = state?.status
+  const updating = status?.state === 'updating'
+
+  const save = async (patch: Partial<Settings>): Promise<void> => setSettings(await window.overlay.setSettings(patch))
+
+  return (
+    <div className="app">
+      <header>
+        <div className="title">
+          <h1>PoE2 Trade Overlay</h1>
+          <span className="phase">fase 1 · tabela de preços</span>
+        </div>
+        <div className="meta">
+          <span>
+            Liga: <b>{snap?.league.name ?? '—'}</b>
+          </span>
+          <span>
+            1 Divine = <b>{snap ? `${snap.divineInExalted} ex` : '—'}</b>
+          </span>
+          <span>
+            Atualizado: <b>{fmtDate(snap?.fetchedAt)}</b>
+          </span>
+          <span>
+            Próxima: <b>{fmtDate(state?.nextRefreshAt)}</b>
+          </span>
+          <button disabled={updating} onClick={() => void window.overlay.refresh()}>
+            {updating ? `Atualizando ${status.done}/${status.total}…` : 'Atualizar agora'}
+          </button>
+          <button className="ghost" onClick={() => setShowSettings((v) => !v)}>
+            Configurações
+          </button>
+        </div>
+      </header>
+
+      {status?.state === 'error' && (
+        <div className="banner error">
+          Falha ao atualizar ({fmtDate(status.at)}): {status.message}
+          {snap ? ' Usando o último cache salvo.' : ''}
+        </div>
+      )}
+      {state?.offline && status?.state !== 'error' && (
+        <div className="banner">Sem conexão com o poe.ninja: mostrando o último cache salvo.</div>
+      )}
+      {snap && snap.failedCategories.length > 0 && (
+        <div className="banner">Categorias que falharam nesta coleta (mantidos os valores anteriores): {snap.failedCategories.join(', ')}</div>
+      )}
+
+      {showSettings && settings && (
+        <section className="settings">
+          <label>
+            Liga
+            <select value={settings.league} onChange={(e) => void save({ league: e.target.value })}>
+              <option value="auto">Automática (liga atual)</option>
+              {state?.leagues.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Atualizar a cada (min, mínimo 30)
+            <input
+              type="number"
+              min={30}
+              step={5}
+              defaultValue={settings.refreshMinutes}
+              onBlur={(e) => void save({ refreshMinutes: Number(e.target.value) })}
+            />
+          </label>
+          <label>
+            Contato no User-Agent (opcional, o poe.ninja pede)
+            <input
+              type="text"
+              placeholder="ex.: seu Discord ou e-mail"
+              defaultValue={settings.contact}
+              onBlur={(e) => void save({ contact: e.target.value })}
+            />
+          </label>
+        </section>
+      )}
+
+      <div className="filters">
+        <input autoFocus placeholder="Buscar item…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="all">Todas as categorias ({snap?.items.length ?? 0})</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!snap ? (
+        <div className="empty">{updating ? 'Baixando preços do poe.ninja…' : 'Nenhum preço ainda. Clique em “Atualizar agora”.'}</div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th onClick={() => toggleSort('name')}>Item</th>
+                <th onClick={() => toggleSort('category')}>Categoria</th>
+                <th className="num" onClick={() => toggleSort('exalted')}>
+                  Preço
+                </th>
+                <th className="num" onClick={() => toggleSort('exalted')}>
+                  Exalted
+                </th>
+                <th className="num" onClick={() => toggleSort('exalted')}>
+                  Divine
+                </th>
+                <th className="num" onClick={() => toggleSort('volume')}>
+                  Volume
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((i) => (
+                <tr key={`${i.category}|${i.id}|${i.variant ?? ''}`}>
+                  <td className="icon">{i.icon && <img src={i.icon} alt="" loading="lazy" />}</td>
+                  <td>
+                    {i.name}
+                    {i.variant && <span className="variant"> ({i.variant})</span>}
+                  </td>
+                  <td className="cat">{i.category}</td>
+                  <td className="num price">{formatPrice(i)}</td>
+                  <td className="num">{i.exalted.toLocaleString('pt-BR')}</td>
+                  <td className="num">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
+                  <td className="num dim">{i.volume?.toLocaleString('pt-BR') ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <footer>Preços: poe.ninja · App pessoal, não afiliado à Grinding Gear Games.</footer>
+    </div>
+  )
+}

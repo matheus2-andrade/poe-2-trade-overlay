@@ -1,0 +1,62 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:win
+
+      - name: Enviar instalador como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoE2-Trade-Overlay-Setup
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      # Na main: mantém uma release "latest-main" sempre com o último instalador.
+      - name: Publicar release latest-main
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-main --yes --cleanup-tag || true
+          gh release create latest-main dist/*.exe --prerelease \
+            --title "Último build da main" \
+            --notes "Instalador gerado automaticamente a partir de ${GITHUB_SHA::7}." \
+            --target "$GITHUB_SHA"
+
+      # Tags v1.2.3: release normal com o instalador.
+      - name: Publicar release da versão
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "$GITHUB_REF_NAME" --generate-notes
