@@ -1,14 +1,18 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, shell, Tray } from 'electron'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseItemText } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
-import { findPrice } from '../shared/lookup'
+import { findPrice, formatPrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
-import type { PopupData, PriceEntry, PriceSnapshot, Settings, TradeResult } from '../shared/types'
+import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
+import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
+import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
+import { captureAroundCursor, prepareForOcr, ScreenOverlay } from './screen'
 import { SettingsStore } from './settings'
 import { TradeClient } from './trade/client'
 import { Updater } from './updater'
@@ -93,14 +97,102 @@ async function searchTrade(item: ParsedItem, league: string): Promise<TradeResul
   }
 }
 
+function resource(name: string): string {
+  return app.isPackaged ? join(process.resourcesPath, 'resources', name) : join(__dirname, '../../resources', name)
+}
+
+// ---- Fase 4: telas de escolha (runas, Expedição, Ritual) por OCR ----
+
+const ocr = new Ocr({
+  // No instalador o modelo vai em resources/ocr; em desenvolvimento vem do node_modules.
+  langPath: app.isPackaged ? resource('ocr') : join(__dirname, '../../node_modules/@tesseract.js-data/por/4.0.0'),
+  cachePath: join(app.getPath('userData'), 'ocr-cache'),
+  workerPath: app.isPackaged ? unpackedWorkerPath(app.getAppPath()) : undefined
+})
+const screenOverlay = new ScreenOverlay()
+
+// Nomes conhecidos (português e inglês) que têm preço, refeitos quando a tabela ou a tradução mudam.
+let matcherFor: { snap: PriceSnapshot | null; tr: Map<string, string> | null } = { snap: null, tr: null }
+let matcher = new ScreenMatcher([])
+function currentMatcher(): ScreenMatcher {
+  const snap = prices.state.snapshot
+  const tr = trade.translationMap
+  if (snap !== matcherFor.snap || tr !== matcherFor.tr) {
+    const list: NameCandidate[] = []
+    for (const entry of snap?.items ?? []) list.push({ display: entry.name, en: entry.name })
+    // Também os nomes sem preço: assim a etiqueta avisa "sem preço" em vez de sumir.
+    for (const [pt, en] of tr ?? []) list.push({ display: pt, en })
+    matcher = new ScreenMatcher(list)
+    matcherFor = { snap, tr }
+  }
+  return matcher
+}
+
+async function onScreenKey(): Promise<void> {
+  const seconds = Math.max(12, settings.get().popupSeconds * 2)
+  popup.hide()
+  const capture = await captureAroundCursor()
+  if (!capture) {
+    await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
+    return
+  }
+  await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
+  await trade.ensureData('pt').catch(() => undefined)
+  const lines = await ocr.read(capture.png)
+  const idx = currentIndex()
+  const labels: ScreenLabel[] = []
+  for (const m of currentMatcher().matchLines(lines)) {
+    const entry = findPrice(idx, m.candidate.en)
+    const { x1, y0, y1 } = m.line.bbox
+    labels.push({
+      x: capture.region.x + x1 / capture.scale + 8,
+      y: capture.region.y + y0 / capture.scale,
+      height: (y1 - y0) / capture.scale,
+      name: m.candidate.en,
+      // Preço da unidade em destaque: o OCR às vezes lê "1" como "7" na quantidade.
+      price: entry ? formatPrice(entry) : 'sem preço',
+      total: entry && m.quantity > 1 ? `×${m.quantity} = ${formatPrice(entry, m.quantity)}` : undefined,
+      exalted: entry ? entry.exalted * m.quantity : 0,
+      quantity: m.quantity
+    })
+  }
+  if (labels.filter((l) => l.exalted > 0).length > 1) {
+    const top = Math.max(...labels.map((l) => l.exalted))
+    if (top > 0) for (const l of labels) l.best = l.exalted === top
+  }
+  await screenOverlay.show(
+    labels.length
+      ? { labels }
+      : { labels, region: capture.region, status: 'Nenhum item com preço reconhecido perto do mouse.' },
+    labels.length ? seconds : 5
+  )
+}
+
 const hotkey = new PriceHotkey(
   () => settings.get().priceKey,
   (text) => void onItemText(text),
-  () => popup.hide()
+  () => {
+    popup.hide()
+    screenOverlay.hide()
+  },
+  onScreenKey
 )
 
-function resource(name: string): string {
-  return app.isPackaged ? join(process.resourcesPath, 'resources', name) : join(__dirname, '../../resources', name)
+/**
+ * Autoteste do OCR no app instalado (usado pelo CI no Windows):
+ * "PoE2 Trade Overlay.exe --ocr-selftest <imagem.png> <saida.json>".
+ */
+async function ocrSelfTest(input: string, output: string): Promise<void> {
+  const started = Date.now()
+  try {
+    const png = prepareForOcr(nativeImage.createFromBuffer(await readFile(input)))
+    const lines = await ocr.read(png)
+    await writeFile(output, JSON.stringify({ ok: true, ms: Date.now() - started, lines }, null, 2))
+  } catch (err) {
+    await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
+  }
+  await ocr.stop().catch(() => undefined)
+  app.exit(0)
 }
 
 function createWindow(): void {
@@ -186,7 +278,10 @@ function registerIpc(): void {
   updater.on('state', (state) => win?.webContents.send('update:state', state))
 }
 
-if (!app.requestSingleInstanceLock()) {
+const selfTest = process.argv.indexOf('--ocr-selftest')
+if (selfTest >= 0) {
+  void app.whenReady().then(() => ocrSelfTest(process.argv[selfTest + 1], process.argv[selfTest + 2]))
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', showWindow)
@@ -206,6 +301,7 @@ if (!app.requestSingleInstanceLock()) {
     } catch (err) {
       console.error('Falha ao iniciar o atalho global', err)
     }
+    ocr.warmUp()
     // Procura atualização ao abrir e a cada 6 horas (só faz algo com token salvo).
     setTimeout(() => void updater.check(), 10_000)
     setInterval(() => void updater.check(), 6 * 60 * 60_000)
@@ -214,6 +310,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true
     prices.stop()
     hotkey.stop()
+    void ocr.stop()
   })
   app.on('window-all-closed', () => {
     /* continua na bandeja */

@@ -2,7 +2,8 @@ import { clipboard } from 'electron'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
 
 /**
- * Atalho global (Ctrl + letra). Cada aperto faz UMA cópia do item sob o mouse,
+ * Atalho global (Ctrl + letra). Cada aperto faz UMA cópia do item sob o mouse
+ * (ou, com Shift, UM print da região do mouse),
  * como as regras da GGG pedem: nada é lido sem uma tecla apertada pelo jogador.
  */
 export class PriceHotkey {
@@ -12,7 +13,8 @@ export class PriceHotkey {
   constructor(
     private readonly key: () => string,
     private readonly onItemText: (text: string) => void,
-    private readonly onEscape: () => void
+    private readonly onEscape: () => void,
+    private readonly onScreen: () => Promise<void>
   ) {}
 
   start(): void {
@@ -23,7 +25,9 @@ export class PriceHotkey {
         return
       }
       const letter = this.key() as keyof typeof UiohookKey
-      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.keycode === UiohookKey[letter]) void this.trigger()
+      if (!e.ctrlKey || e.altKey || e.keycode !== UiohookKey[letter]) return
+      if (e.shiftKey) void this.triggerScreen()
+      else void this.trigger()
     })
     uIOhook.start()
     this.started = true
@@ -32,6 +36,19 @@ export class PriceHotkey {
   stop(): void {
     if (this.started) uIOhook.stop()
     this.started = false
+  }
+
+  /** Ctrl+Shift+letra: um print da região do mouse por aperto (telas de escolha). */
+  private async triggerScreen(): Promise<void> {
+    if (this.busy) return
+    this.busy = true
+    try {
+      await this.onScreen()
+    } catch (err) {
+      console.error('Falha ao ler a tela', err)
+    } finally {
+      this.busy = false
+    }
   }
 
   private async trigger(): Promise<void> {

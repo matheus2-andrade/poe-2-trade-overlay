@@ -66,6 +66,11 @@ export class TradeClient {
     }
   }
 
+  /** Dicionário português → inglês (chaves já normalizadas), ou null antes de carregar. */
+  get translationMap(): Map<string, string> | null {
+    return this.translation
+  }
+
   /** Nome em inglês de uma moeda pelo id do trade (ex.: "alch" → "Orb of Alchemy"). */
   currencyName(id: string): string | undefined {
     return this.currencyNames.get(id)
