@@ -73,9 +73,20 @@ export interface PriceState {
   nextRefreshAt: string | null
 }
 
+/** Resultado de uma busca no site de trade (em Exalted). */
+export type TradeResult =
+  | { kind: 'searching' }
+  | { kind: 'listings'; total: number; min: number | null; median: number | null; url: string; mods: number }
+  | { kind: 'wait'; seconds: number }
+  | { kind: 'error'; message: string }
+
 export interface PopupData {
   result: import('./priceCheck').PriceCheckResult
   fetchedAt: string | null
+  /** Nome em inglês quando o item veio do cliente em português. */
+  englishName?: string
+  trade?: TradeResult
+  divineInExalted?: number
 }
 
 export interface OverlayApi {

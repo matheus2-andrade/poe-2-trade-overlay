@@ -2,12 +2,15 @@ import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, shell, Tray } from
 import { join } from 'node:path'
 import { parseItemText } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
+import type { ParsedItem } from '../shared/itemText'
+import { findPrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
-import type { PriceEntry, PriceSnapshot, Settings } from '../shared/types'
+import type { PopupData, PriceEntry, PriceSnapshot, Settings, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
 import { SettingsStore } from './settings'
+import { TradeClient } from './trade/client'
 import { Updater } from './updater'
 
 const APP_UA = `poe2-trade-overlay/${app.getVersion()} (uso pessoal)`
@@ -39,16 +42,59 @@ function currentIndex(): Map<string, PriceEntry[]> {
   return index
 }
 
+const trade = new TradeClient(
+  join(app.getPath('userData'), 'prices'),
+  ((url: string, init?: RequestInit) => net.fetch(url, init)) as never,
+  () => APP_UA
+)
+
+/** Converte um preço do trade (ex.: 3 "alch") para Exalted com a tabela do poe.ninja. */
+function toExalted(amount: number, currency: string): number | null {
+  const snap = prices.state.snapshot
+  if (!snap) return currency === 'exalted' ? amount : null
+  const byId = snap.items.find((i) => i.category === 'Currency' && i.id === currency)
+  const name = trade.currencyName(currency)
+  const entry = byId ?? (name ? findPrice(currentIndex(), name) : undefined)
+  return entry ? amount * entry.exalted : null
+}
+
+let pressId = 0
+async function onItemText(text: string): Promise<void> {
+  const item = parseItemText(text)
+  if (!item) return
+  const id = ++pressId
+  try {
+    await trade.ensureData(item.lang)
+  } catch (err) {
+    console.error('Falha ao baixar dados do trade', err)
+  }
+  const translate = (n: string): string | undefined => trade.translate(n)
+  const result = priceCheck(currentIndex(), item, translate)
+  const snap = prices.state.snapshot
+  const base: PopupData = {
+    result,
+    fetchedAt: snap?.fetchedAt ?? null,
+    englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
+    divineInExalted: snap?.divineInExalted
+  }
+  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && item.rarity === 'Unique')
+  await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
+  if (!needTrade) return
+  const t = await searchTrade(item, snap?.league.id ?? 'Standard')
+  if (id === pressId) popup.update({ ...base, trade: t })
+}
+
+async function searchTrade(item: ParsedItem, league: string): Promise<TradeResult> {
+  try {
+    return await trade.search(item, league, toExalted)
+  } catch (err) {
+    return { kind: 'error', message: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 const hotkey = new PriceHotkey(
   () => settings.get().priceKey,
-  (text) => {
-    const item = parseItemText(text)
-    if (!item) return
-    void popup.show(
-      { result: priceCheck(currentIndex(), item), fetchedAt: prices.state.snapshot?.fetchedAt ?? null },
-      settings.get().popupSeconds
-    )
-  },
+  (text) => void onItemText(text),
   () => popup.hide()
 )
 
@@ -96,6 +142,12 @@ function createTray(): void {
     Menu.buildFromTemplate([
       { label: 'Abrir tabela de preços', click: showWindow },
       { label: 'Atualizar preços agora', click: () => void prices.refresh() },
+      {
+        label: 'Abrir última busca do trade',
+        click: () => {
+          if (trade.lastSearchUrl) void shell.openExternal(trade.lastSearchUrl)
+        }
+      },
       { label: 'Checar atualizações do app', click: () => void updater.check().then(showWindow) },
       { type: 'separator' },
       {
@@ -145,6 +197,9 @@ if (!app.requestSingleInstanceLock()) {
     createTray()
     createWindow()
     prices.schedule(settings.get().refreshMinutes)
+    // Dados do trade (tradução e mods) ficam prontos antes do primeiro atalho.
+    void trade.ensureData('pt').catch(() => undefined)
+    void trade.ensureData('en').catch(() => undefined)
     try {
       hotkey.start()
     } catch (err) {

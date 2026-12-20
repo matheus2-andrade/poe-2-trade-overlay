@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { PopupData } from '../shared/types'
 
 const WIDTH = 320
-const HEIGHT = 190
+const HEIGHT = 240
 
 /** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
 export class PricePopup {
@@ -62,6 +62,11 @@ export class PricePopup {
       const p = screen.getCursorScreenPoint()
       if (Math.hypot(p.x - cursor.x, p.y - cursor.y) > 250) this.hide()
     }, 150)
+  }
+
+  /** Atualiza o conteúdo sem mexer na posição (ex.: quando a busca no trade termina). */
+  update(data: PopupData): void {
+    if (this.win?.isVisible()) this.win.webContents.send('popup:show', data)
   }
 
   hide(): void {
