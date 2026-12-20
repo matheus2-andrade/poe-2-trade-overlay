@@ -200,3 +200,12 @@ describe('PriceService', () => {
     expect(st.snapshot).toBeNull()
   })
 })
+
+describe('categorias', () => {
+  it('usa sempre o tipo consultado como categoria (base do "manter preços anteriores")', () => {
+    const conv = conversionFromCore(currencyBody.core)!
+    expect(normalizeStash('UniqueJewels', uniquesBody, conv)[0].category).toBe('UniqueJewels')
+    const vaal = { ...runesBody, core: { ...runesBody.core, items: [{ id: 'iron-rune', name: 'Iron Rune', category: 'Vaal' }] } }
+    expect(normalizeExchange('Runes', vaal, conv)[0].category).toBe('Runes')
+  })
+})

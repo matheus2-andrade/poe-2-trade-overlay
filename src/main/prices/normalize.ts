@@ -134,7 +134,7 @@ export function normalizeExchange(category: string, body: NinjaExchangeOverview,
     out.push({
       id: line.id,
       name: m?.name ?? line.id,
-      category: m?.category ?? category,
+      category,
       icon: absoluteIcon(m?.image ?? m?.icon),
       // As moedas de referência valem exatamente 1 delas mesmas.
       exalted: line.id === 'exalted' ? 1 : round(line.primaryValue * conv.exaltedPerPrimary),
@@ -148,7 +148,7 @@ export function normalizeExchange(category: string, body: NinjaExchangeOverview,
     out.push({
       id: conv.primary,
       name: m.name ?? conv.primary,
-      category: m.category ?? category,
+      category,
       icon: absoluteIcon(m.image ?? m.icon),
       exalted: round(conv.exaltedPerPrimary),
       divine: round(conv.divinePerPrimary)
@@ -165,7 +165,7 @@ export function normalizeStash(category: string, body: NinjaStashOverview, conv:
     out.push({
       id: line.detailsId ?? String(line.id ?? line.name),
       name: line.name,
-      category: line.category ?? category,
+      category,
       icon: absoluteIcon(line.icon),
       exalted: round(line.primaryValue * conv.exaltedPerPrimary),
       divine: round(line.primaryValue * conv.divinePerPrimary),
