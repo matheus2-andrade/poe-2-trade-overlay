@@ -5,7 +5,7 @@ import type { MatchedMod } from './tradeData'
 export function buildTradeQuery(
   item: ParsedItem,
   allMods: MatchedMod[],
-  opts: { baseType?: string; relaxed?: boolean; status?: string } = {}
+  opts: { baseType?: string; relaxed?: boolean; allMods?: boolean; status?: string } = {}
 ): Record<string, unknown> {
   // Implícitos vêm da base, que já entra na busca; filtrar por eles só atrapalha.
   const mods = allMods.filter((m) => m.group !== 'implicit')
@@ -28,10 +28,11 @@ export function buildTradeQuery(
       return { id: m.id, value: m.value > 0 ? { min: Math.floor(m.value * 0.85) } : { max: Math.ceil(m.value * 0.85) } }
     })
     if (filters.length) {
-      // Normal: ~70% dos mods com ~85% do valor. Folgada: metade dos mods, sem valor mínimo.
+      // Todos: todos os mods com ~85% do valor. Normal: ~70% dos mods.
+      // Folgada: metade dos mods, sem valor mínimo.
       const need = relaxed
         ? Math.max(1, Math.ceil(filters.length / 2))
-        : filters.length <= 2
+        : opts.allMods || filters.length <= 2
           ? filters.length
           : Math.ceil(filters.length * 0.7)
       query.stats = [{ type: 'count', value: { min: need }, filters }]

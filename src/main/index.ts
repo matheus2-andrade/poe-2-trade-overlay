@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { parseItemText } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
-import { findPrice, formatPrice } from '../shared/lookup'
+import { findPrice, wholePrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
 import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, TradeResult } from '../shared/types'
@@ -79,7 +79,8 @@ async function onItemText(text: string): Promise<void> {
     result,
     fetchedAt: snap?.fetchedAt ?? null,
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
-    divineInExalted: snap?.divineInExalted
+    divineInExalted: snap?.divineInExalted,
+    chaosInExalted: toExalted(1, 'chaos') ?? undefined
   }
   // Raros e mágicos sempre; únicos e itens brancos quando o poe.ninja não tem preço.
   const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal'))
@@ -128,6 +129,11 @@ function currentMatcher(): ScreenMatcher {
   return matcher
 }
 
+/** Inteiro como no jogo; abaixo de 1 Exalted mostra "< 1 ex" (a ordem das opções usa o valor exato). */
+function screenPrice(exalted: number): string {
+  return exalted < 0.95 ? '< 1 ex' : wholePrice(exalted, prices.state.snapshot?.divineInExalted ?? 0)
+}
+
 async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
   // Esconde etiquetas antigas para elas não entrarem no print (e serem lidas de novo).
@@ -154,8 +160,8 @@ async function onScreenKey(): Promise<void> {
       height: (y1 - y0) / capture.scale,
       name: m.candidate.en,
       // Preço da unidade em destaque: o OCR às vezes lê "1" como "7" na quantidade.
-      price: entry ? formatPrice(entry) : 'sem preço',
-      total: entry && m.quantity > 1 ? `×${m.quantity} = ${formatPrice(entry, m.quantity)}` : undefined,
+      price: entry ? screenPrice(entry.exalted) : 'sem preço',
+      total: entry && m.quantity > 1 ? `×${m.quantity} = ${screenPrice(entry.exalted * m.quantity)}` : undefined,
       exalted: entry ? entry.exalted * m.quantity : 0,
       quantity: m.quantity
     })

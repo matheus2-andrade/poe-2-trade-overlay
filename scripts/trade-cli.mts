@@ -15,6 +15,40 @@ const toEx = (amount: number, cur: string): number | null => {
 await client.ensureData('pt')
 console.log('tradução:', client.translate('Catafrato de Podridão Titânica'), '|', client.translate('Orbe Divino'), '|', client.translate('Couraça Maraketh'))
 const samples = [
+  `Classe do Item: Anéis
+Raridade: Raro
+Nó Agonia
+Anel Prismático
+--------
+Requer: Nível 43
+--------
+Nível do Item: 57
+--------
+{ Modificador Implícito — Elemental, Fogo, Frio, Eletricidade, Resistência }
++8(7-10)% a todas as resistências elementais
+--------
+{ Modificador de Prefixo "Corpulento"(Nível: 4) — Vida }
++71(60-79) de vida máxima
+{ Modificador de Prefixo "Cerúleo"(Nível: 8) — Mana }
++63(55-64) de mana máximo
+{ Modificador de Prefixo "Vaporoso"(Nível: 3) — Evasão }
++167(142-174) de evasão
+{ Modificador de Sufixo "do Temporal"(Nível: 5) — Elemental, Eletricidade, Resistência }
++21(21-25)% à resistência a dano elétrico
+{ Modificador de Sufixo "da Arqueologia"(Nível: 1) — Queda }
+Raridade de itens encontrados aumentada em 16(15-18)%`,
+  `Classe do Item: Botas
+Raridade: Mágico
+Sabatões de Veterano Viris da Peliça
+--------
+Requer: Nível 65, 47 For, 47 Des
+--------
+Nível do Item: 70
+--------
+{ Modificador de Prefixo "Viril"(Nível: 8) — Vida }
++131(120-149) de vida máxima
+{ Modificador de Sufixo "da Peliça"(Nível: 4) }
++40(36-40)% da armadura também se aplica ao dano elemental`,
   `Classe do Item: Cetros
 Raridade: Raro
 Golpe Mente
@@ -99,6 +133,7 @@ for (const text of samples) {
   const item = parseItemText(text)!
   const r = await client.search(item, league, toEx)
   console.log(item.lang, item.rarity, item.name, '=>', JSON.stringify(r))
+  console.log('   anúncios (última busca):', client.lastPrices.join(' | '), '·', client.lastSearchUrl)
   await new Promise((res) => setTimeout(res, 6000))
 }
 console.log('moedas vistas nos anúncios:', [...seen].join(', '))

@@ -76,7 +76,20 @@ export interface PriceState {
 /** Resultado de uma busca no site de trade (em Exalted). */
 export type TradeResult =
   | { kind: 'searching' }
-  | { kind: 'listings'; total: number; min: number | null; median: number | null; suggested: number | null; url: string; mods: number; relaxed?: boolean }
+  | {
+      kind: 'listings'
+      total: number
+      min: number | null
+      median: number | null
+      suggested: number | null
+      url: string
+      mods: number
+      relaxed?: boolean
+      /** Quantos mods a busca exigiu (todos ou ~70%). */
+      need?: number
+      /** Busca com TODOS os mods, quando ela teve poucos anúncios e o resumo veio da busca parecida. */
+      exact?: { total: number; min: number | null; url: string }
+    }
   | { kind: 'wait'; seconds: number }
   | { kind: 'error'; message: string }
 
@@ -87,6 +100,8 @@ export interface PopupData {
   englishName?: string
   trade?: TradeResult
   divineInExalted?: number
+  /** Quantos Exalted vale 1 Chaos (para mostrar o equivalente em Chaos). */
+  chaosInExalted?: number
 }
 
 /** Etiqueta de preço desenhada ao lado de uma linha da tela do jogo. */

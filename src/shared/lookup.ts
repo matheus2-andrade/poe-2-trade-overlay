@@ -41,6 +41,17 @@ function trim(v: number): string {
  * Preço inteiro como se anuncia no jogo (não existe 0,9 Exalted):
  * até 2 Divines, em Exalted inteiros (mínimo 1); acima disso, em Divines inteiros.
  */
+/**
+ * Equivalente em Chaos, para quem prefere anunciar em Chaos ("≈ 2 chaos").
+ * Só aparece de 1 Chaos até 2 Divines, que é onde o Chaos é a moeda natural.
+ */
+export function chaosHint(exalted: number, chaosInExalted: number | undefined, divineInExalted: number): string | null {
+  if (!chaosInExalted || chaosInExalted <= 1) return null
+  if (exalted < chaosInExalted * 0.95 || (divineInExalted > 0 && exalted >= 2 * divineInExalted)) return null
+  const c = exalted / chaosInExalted
+  return `≈ ${c < 10 ? Math.round(c * 10) / 10 : Math.round(c)} chaos`.replace('.', ',')
+}
+
 export function wholePrice(exalted: number, divineInExalted: number): string {
   if (divineInExalted > 0 && exalted >= 2 * divineInExalted) return `${Math.round(exalted / divineInExalted)} div`
   return `${Math.max(1, Math.round(exalted))} ex`

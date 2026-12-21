@@ -319,3 +319,24 @@ describe('preço inteiro', () => {
     expect(wholePrice(950, 300)).toBe('3 div')
   })
 })
+
+describe('busca com todos os mods e equivalente em chaos', () => {
+  it('allMods exige todos os mods com valor mínimo', async () => {
+    const { buildTradeQuery: build } = await import('../src/shared/tradeQuery')
+    const item = { rarity: 'Rare', baseType: 'Prismatic Ring', name: 'X', corrupted: false } as any
+    const mods = [1, 2, 3, 4, 5].map((i) => ({ id: `explicit.s${i}`, group: 'explicit', text: '', value: 100 }))
+    const q = build(item, mods as any, { allMods: true }) as any
+    expect(q.query.stats[0].value.min).toBe(5)
+    expect(q.query.stats[0].filters[0].value.min).toBe(85)
+    expect((build(item, mods as any) as any).query.stats[0].value.min).toBe(4)
+  })
+
+  it('mostra chaos só entre 1 chaos e 2 divines', async () => {
+    const { chaosHint } = await import('../src/shared/lookup')
+    expect(chaosHint(1, 13.3, 331)).toBeNull()
+    expect(chaosHint(13, 13.3, 331)).toBe('≈ 1 chaos')
+    expect(chaosHint(40, 13.3, 331)).toBe('≈ 3 chaos')
+    expect(chaosHint(20, 13.3, 331)).toBe('≈ 1,5 chaos')
+    expect(chaosHint(700, 13.3, 331)).toBeNull()
+  })
+})
