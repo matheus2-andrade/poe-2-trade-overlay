@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
-import { formatPrice, wholePrice } from '../../shared/lookup'
+import { chaosHint, formatPrice, wholePrice } from '../../shared/lookup'
 import type { PopupData, TradeResult } from '../../shared/types'
 
-function TradeBlock({ trade, divine }: { trade: TradeResult; divine: number }): React.JSX.Element {
+function TradeBlock({ trade, divine, chaos }: { trade: TradeResult; divine: number; chaos?: number }): React.JSX.Element {
   const fmt = (ex: number): string => wholePrice(ex, divine)
+  const withChaos = (ex: number): string => {
+    const hint = chaosHint(ex, chaos, divine)
+    return hint ? `${fmt(ex)} (${hint})` : fmt(ex)
+  }
   switch (trade.kind) {
     case 'searching':
       return <div className="popup-note">Buscando no trade…</div>
@@ -16,13 +20,26 @@ function TradeBlock({ trade, divine }: { trade: TradeResult; divine: number }): 
       return (
         <>
           <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
-          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {fmt(trade.suggested)}</div>}
+          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {withChaos(trade.suggested)}</div>}
           <div className="popup-sub">
             {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
             {trade.total.toLocaleString('pt-BR')} anúncios
-            {trade.mods ? ` · ${trade.mods} mods comparados` : ''}
-            {trade.relaxed ? ' (busca folgada)' : ''}
+            {trade.mods
+              ? trade.relaxed
+                ? ` · busca folgada (metade dos ${trade.mods} mods, sem valor mínimo)`
+                : trade.need && trade.need < trade.mods
+                  ? ` com ${trade.need} dos ${trade.mods} mods`
+                  : ` com todos os ${trade.mods} mods`
+              : ''}
           </div>
+          {trade.exact && (
+            <div className="popup-note">
+              Com todos os {trade.mods} mods:{' '}
+              {trade.exact.total === 0
+                ? 'nenhum anúncio.'
+                : `só ${trade.exact.total} ${trade.exact.total === 1 ? 'anúncio' : 'anúncios'}${trade.exact.min !== null ? `, a partir de ${fmt(trade.exact.min)}` : ''}. Pouco para confiar no preço.`}
+            </div>
+          )}
           <div className="popup-sub">Bandeja › “Abrir última busca do trade” para ver no site</div>
         </>
       )
@@ -55,6 +72,10 @@ export function Popup(): React.JSX.Element | null {
           <div className="popup-price">{r.total ?? r.unit}</div>
           <div className="popup-sell">
             Venda sugerida: {wholePrice(r.entry.exalted * item.stackSize, data.divineInExalted ?? 300)}
+            {(() => {
+              const hint = chaosHint(r.entry.exalted * item.stackSize, data.chaosInExalted, data.divineInExalted ?? 300)
+              return hint ? ` (${hint})` : ''
+            })()}
             {item.stackSize > 1 ? ' pela pilha' : ''}
           </div>
           {r.total && <div className="popup-sub">{r.unit} cada</div>}
@@ -65,7 +86,7 @@ export function Popup(): React.JSX.Element | null {
         </>
       )}
       {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
-      {data.trade && <TradeBlock trade={data.trade} divine={data.divineInExalted ?? 300} />}
+      {data.trade && <TradeBlock trade={data.trade} divine={data.divineInExalted ?? 300} chaos={data.chaosInExalted} />}
       <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
     </div>
   )

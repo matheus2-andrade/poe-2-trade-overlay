@@ -6,6 +6,8 @@ import type { TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
 const DAY = 24 * 60 * 60_000
+/** Com pelo menos isso de anúncios com todos os mods, não precisa da busca parecida. */
+const MIN_EXACT = 4
 const host = (lang: 'en' | 'pt'): string => (lang === 'pt' ? 'https://br.pathofexile.com' : 'https://www.pathofexile.com')
 
 type PostFn = (
@@ -28,6 +30,8 @@ export class TradeClient {
   private history: number[] = []
   private policy: { hits: number; period: number }[] = [{ hits: 5, period: 10 }]
   lastSearchUrl: string | null = null
+  /** Preços crus dos anúncios da última busca (para diagnóstico). */
+  lastPrices: string[] = []
 
   constructor(
     dataDir: string,
@@ -119,13 +123,27 @@ export class TradeClient {
     const baseType = item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : undefined
     const explicitCount = mods.filter((m) => m.group !== 'implicit').length
 
+    const similarNeed = explicitCount <= 2 ? explicitCount : Math.ceil(explicitCount * 0.7)
+    let exact: TradeResult | null = null
+    // Com 3+ mods: primeiro só itens com TODOS os mods. Se houver anúncios suficientes, é a melhor comparação.
+    if (explicitCount >= 3 && item.rarity !== 'Unique') {
+      exact = await this.runSearch(item, league, buildTradeQuery(item, mods, { baseType, allMods: true }), toExalted)
+      if (exact.kind !== 'listings') return exact
+      if (exact.total >= MIN_EXACT) return { ...exact, mods: explicitCount, need: explicitCount }
+      const wait = this.waitSeconds()
+      if (wait > 0) return { ...exact, mods: explicitCount, need: explicitCount }
+    }
+    const exactInfo = exact?.kind === 'listings' ? { total: exact.total, min: exact.min, url: exact.url } : undefined
+
     let r = await this.runSearch(item, league, buildTradeQuery(item, mods, { baseType }), toExalted)
     // Nada parecido: tenta uma vez com filtros folgados (metade dos mods, sem valor mínimo).
     if (r.kind === 'listings' && r.total === 0 && explicitCount > 1 && this.waitSeconds() === 0) {
       const relaxed = await this.runSearch(item, league, buildTradeQuery(item, mods, { baseType, relaxed: true }), toExalted)
       if (relaxed.kind === 'listings') r = { ...relaxed, relaxed: true }
     }
-    return r.kind === 'listings' ? { ...r, mods: explicitCount } : r
+    if (r.kind !== 'listings') return r
+    // A última busca aberta pela bandeja continua sendo a dos itens parecidos.
+    return { ...r, mods: explicitCount, need: r.relaxed ? undefined : similarNeed, exact: exactInfo }
   }
 
   private async runSearch(
@@ -150,8 +168,9 @@ export class TradeClient {
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
     const fetched = (await f.json()) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
-    const prices = (fetched.result ?? [])
-      .map((x) => x?.listing?.price)
+    const raw = (fetched.result ?? []).map((x) => x?.listing?.price)
+    this.lastPrices = raw.map((p) => (p ? `${p.amount} ${p.currency}` : '?'))
+    const prices = raw
       .map((p) => (p?.amount && p.currency ? toExalted(p.amount, p.currency) : null))
       .filter((v): v is number => v !== null)
     const s = summarize(prices)

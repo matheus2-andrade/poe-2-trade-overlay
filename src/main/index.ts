@@ -79,7 +79,8 @@ async function onItemText(text: string): Promise<void> {
     result,
     fetchedAt: snap?.fetchedAt ?? null,
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
-    divineInExalted: snap?.divineInExalted
+    divineInExalted: snap?.divineInExalted,
+    chaosInExalted: toExalted(1, 'chaos') ?? undefined
   }
   // Raros e mágicos sempre; únicos e itens brancos quando o poe.ninja não tem preço.
   const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal'))
