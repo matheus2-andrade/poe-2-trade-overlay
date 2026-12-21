@@ -11,9 +11,18 @@ export interface NameCandidate {
   en: string
 }
 
+export interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
 export interface OcrLine {
   text: string
-  bbox: { x0: number; y0: number; x1: number; y1: number }
+  bbox: Box
+  /** Palavras com posição: o tesseract junta na linha lixo da tela ao lado, então a etiqueta usa só as palavras do nome. */
+  words?: { text: string; bbox: Box }[]
 }
 
 export interface ScreenMatch {
@@ -21,6 +30,8 @@ export interface ScreenMatch {
   candidate: NameCandidate
   quantity: number
   score: number
+  /** Retângulo só do nome reconhecido (e da quantidade), quando o OCR deu as palavras. */
+  bbox: Box
 }
 
 /** Minúsculas, sem acentos e só letras/números separados por um espaço. */
@@ -86,7 +97,19 @@ export class ScreenMatcher {
 
   /** Melhor nome contido na linha, ou null se nada for parecido o bastante. */
   matchLine(line: OcrLine, minScore = 0.82): ScreenMatch | null {
-    const words = foldText(line.text).split(' ').filter(Boolean)
+    // Cada token lembra de qual palavra do OCR veio, para achar a posição do nome depois.
+    const words: string[] = []
+    const origin: number[] = []
+    if (line.words?.length) {
+      line.words.forEach((w, i) => {
+        for (const t of foldText(w.text).split(' ').filter(Boolean)) {
+          words.push(t)
+          origin.push(i)
+        }
+      })
+    } else {
+      words.push(...foldText(line.text).split(' ').filter(Boolean))
+    }
     if (!words.length) return null
 
     // Candidatos: nomes que dividem ao menos uma palavra longa (ou quase igual) com a linha.
@@ -103,7 +126,7 @@ export class ScreenMatcher {
       }
     }
 
-    let best: { e: Indexed; score: number; start: number } | null = null
+    let best: { e: Indexed; score: number; start: number; n: number } | null = null
     for (const e of pool) {
       for (let n = Math.max(1, e.words - 1); n <= e.words + 1; n++) {
         for (let start = 0; start + n <= words.length; start++) {
@@ -114,7 +137,7 @@ export class ScreenMatcher {
             !best ||
             score > best.score + 0.03 ||
             (score >= best.score - 0.03 && e.folded.length > best.e.folded.length)
-          if (better) best = { e, score, start }
+          if (better) best = { e, score, start, n }
         }
       }
     }
@@ -122,30 +145,83 @@ export class ScreenMatcher {
 
     // Quantidade: número logo antes do nome ("1 Runa da Visão", "3x Orbe Exaltado").
     const before = words[best.start - 1]
-    const qty = before && /^\d{1,3}x?$/.test(before) ? parseInt(before, 10) : 1
-    return { line, candidate: best.e.candidate, quantity: qty > 0 ? qty : 1, score: Math.round(best.score * 100) / 100 }
+    const hasQty = !!before && /^\d{1,3}x?$/.test(before)
+    const qty = hasQty ? parseInt(before, 10) : 1
+
+    let bbox = line.bbox
+    if (line.words?.length) {
+      const first = origin[best.start - (hasQty ? 1 : 0)]
+      const last = origin[best.start + best.n - 1]
+      const ws = line.words.slice(first, last + 1)
+      bbox = {
+        x0: Math.min(...ws.map((w) => w.bbox.x0)),
+        y0: Math.min(...ws.map((w) => w.bbox.y0)),
+        x1: Math.max(...ws.map((w) => w.bbox.x1)),
+        y1: Math.max(...ws.map((w) => w.bbox.y1))
+      }
+    }
+    return { line, candidate: best.e.candidate, quantity: qty > 0 ? qty : 1, score: Math.round(best.score * 100) / 100, bbox }
   }
 
-  /** Casa todas as linhas; cada linha vira no máximo uma etiqueta. */
+  /** Casa todas as linhas; cada linha vira no máximo uma etiqueta, e o mesmo nome no mesmo lugar só uma vez. */
   matchLines(lines: OcrLine[], minScore?: number): ScreenMatch[] {
     const out: ScreenMatch[] = []
     for (const line of lines) {
       const m = this.matchLine(line, minScore)
-      if (m) out.push(m)
+      if (!m) continue
+      const dup = out.findIndex((o) => o.candidate.en === m.candidate.en && overlaps(o.bbox, m.bbox))
+      if (dup < 0) out.push(m)
+      else if (m.score > out[dup].score) out[dup] = m
     }
     return out
   }
 }
 
-/** Converte a imagem para preto e branco (texto escuro → preto), o que mais ajudou o OCR. */
-export function binarize(pixels: Uint8Array, order: 'rgba' | 'bgra', threshold = 110): Uint8Array {
-  const out = new Uint8Array(pixels.length)
+function overlaps(a: Box, b: Box): boolean {
+  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+}
+
+/**
+ * Preto e branco "por contraste local": um pixel vira texto (preto) quando é escuro
+ * e a vizinhança é clara (texto do pergaminho) ou quando é claro e a vizinhança é
+ * escura (texto claro em painel escuro). O resto vira branco. Assim o cenário do jogo
+ * atrás do painel (escuro e cheio de detalhes) não vira lixo para o OCR.
+ */
+export function binarize(pixels: Uint8Array, order: 'rgba' | 'bgra', width?: number, height?: number): Uint8Array {
+  const n = pixels.length / 4
+  const w = width ?? n
+  const h = height ?? 1
   const [r, b] = order === 'rgba' ? [0, 2] : [2, 0]
-  for (let i = 0; i < pixels.length; i += 4) {
-    const g = 0.299 * pixels[i + r] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + b]
-    const v = g < threshold ? 0 : 255
-    out[i] = out[i + 1] = out[i + 2] = v
-    out[i + 3] = 255
+  const gray = new Float32Array(n)
+  for (let i = 0; i < n; i++) gray[i] = 0.299 * pixels[i * 4 + r] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + b]
+
+  // Média da vizinhança com imagem integral.
+  const W = w + 1
+  const integral = new Float64Array(W * (h + 1))
+  for (let y = 0; y < h; y++) {
+    let row = 0
+    for (let x = 0; x < w; x++) {
+      row += gray[y * w + x]
+      integral[(y + 1) * W + x + 1] = integral[y * W + x + 1] + row
+    }
+  }
+  const R = Math.max(8, Math.round(Math.min(w, h) / 40))
+  const out = new Uint8Array(pixels.length)
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - R)
+    const y1 = Math.min(h, y + R + 1)
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R)
+      const x1 = Math.min(w, x + R + 1)
+      const sum = integral[y1 * W + x1] - integral[y0 * W + x1] - integral[y1 * W + x0] + integral[y0 * W + x0]
+      const mean = sum / ((x1 - x0) * (y1 - y0))
+      const g = gray[y * w + x]
+      const text = (mean > 110 && g < Math.min(115, mean - 35)) || (mean < 80 && g > Math.max(170, mean + 60))
+      const o = (y * w + x) * 4
+      const v = text ? 0 : 255
+      out[o] = out[o + 1] = out[o + 2] = v
+      out[o + 3] = 255
+    }
   }
   return out
 }

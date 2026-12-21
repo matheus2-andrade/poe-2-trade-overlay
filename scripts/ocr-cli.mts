@@ -25,7 +25,7 @@ console.log('runas na tradução:', runes.length, runes.slice(0, 12).map(([pt, e
 
 const png = PNG.sync.read(readFileSync(file))
 const out = new PNG({ width: png.width, height: png.height })
-out.data = Buffer.from(binarize(new Uint8Array(png.data), 'rgba'))
+out.data = Buffer.from(binarize(new Uint8Array(png.data), 'rgba', png.width, png.height))
 const worker = await createWorker('por', 1, { langPath: 'node_modules/@tesseract.js-data/por/4.0.0', cachePath: '.cache/ocr', gzip: true })
 t = Date.now()
 const { data } = await worker.recognize(PNG.sync.write(out), {}, { blocks: true })

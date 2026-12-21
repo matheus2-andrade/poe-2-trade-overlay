@@ -130,7 +130,10 @@ function currentMatcher(): ScreenMatcher {
 
 async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
+  // Esconde etiquetas antigas para elas não entrarem no print (e serem lidas de novo).
   popup.hide()
+  screenOverlay.hide()
+  await new Promise((r) => setTimeout(r, 80))
   const capture = await captureAroundCursor()
   if (!capture) {
     await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
@@ -143,7 +146,8 @@ async function onScreenKey(): Promise<void> {
   const labels: ScreenLabel[] = []
   for (const m of currentMatcher().matchLines(lines)) {
     const entry = findPrice(idx, m.candidate.en)
-    const { x1, y0, y1 } = m.line.bbox
+    // Logo depois do nome lido (não do fim da linha do OCR, que pode pegar a tela ao lado).
+    const { x1, y0, y1 } = m.bbox
     labels.push({
       x: capture.region.x + x1 / capture.scale + 8,
       y: capture.region.y + y0 / capture.scale,
