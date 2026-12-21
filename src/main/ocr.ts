@@ -43,7 +43,8 @@ export class Ocr {
     for (const b of data.blocks ?? []) {
       for (const p of b.paragraphs) {
         for (const l of p.lines) {
-          if (l.confidence >= minConfidence && l.text.trim()) lines.push({ text: l.text.trim(), bbox: l.bbox })
+          if (l.confidence < minConfidence || !l.text.trim()) continue
+          lines.push({ text: l.text.trim(), bbox: l.bbox, words: l.words.map((w) => ({ text: w.text, bbox: w.bbox })) })
         }
       }
     }

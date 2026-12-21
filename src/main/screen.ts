@@ -14,10 +14,10 @@ export interface Capture {
   scale: number
 }
 
-/** Preto e branco, que foi o que deu a melhor leitura no teste com a tela das runas. */
+/** Preto e branco por contraste local, que separa o texto do painel do cenário do jogo. */
 export function prepareForOcr(img: NativeImage): Buffer {
   const { width, height } = img.getSize()
-  const bw = binarize(new Uint8Array(img.toBitmap()), 'bgra')
+  const bw = binarize(new Uint8Array(img.toBitmap()), 'bgra', width, height)
   return nativeImage.createFromBitmap(Buffer.from(bw), { width, height }).toPNG()
 }
 
