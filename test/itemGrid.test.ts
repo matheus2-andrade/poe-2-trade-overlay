@@ -4,7 +4,7 @@ import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { markBest, pickTier, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
-import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../src/shared/itemGrid'
+import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
 import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -61,7 +61,17 @@ describe('grades de itens', () => {
     }
   })
 
-  it('não confunde uma aba do baú de 12×12 com o inventário ou o Ritual', () => {
+  it('acha os Espólios de Guerra', () => {
+    const spoils = load('espolios-pt.png')
+    for (const k of [1, 4 / 3]) {
+      const img = k === 1 ? spoils : resize(spoils, k)
+      const found = findItemGrids(img, cellFor(1080 * k))
+      expect(found.map((g) => [g.kind, isRewardGrid(g)])).toEqual([['window', true]])
+      expect(map(img, found[0])).toEqual([...Array<string>(3).fill('####........'), ...Array<string>(9).fill('##..........')])
+    }
+  })
+
+  it('reconhece uma aba do baú de 12×12, sem confundir com o inventário ou uma recompensa', () => {
     // Grade vazia desenhada com as cores do jogo.
     const cell = cellFor(1080)
     const width = 760
@@ -72,7 +82,8 @@ describe('grades de itens', () => {
         data.set([64, 51, 29, 255], (Math.floor(t) * width + at) * 4)
         data.set([64, 51, 29, 255], (at * width + Math.floor(t)) * 4)
       }
-    expect(findItemGrids({ data, width, height: width, order: 'rgba' }, cell)).toEqual([])
+    const found = findItemGrids({ data, width, height: width, order: 'rgba' }, cell)
+    expect(found.map((g) => [g.kind, isRewardGrid(g)])).toEqual([['window', false]])
   })
 
   it('não inventa grade em outras telas', () => {

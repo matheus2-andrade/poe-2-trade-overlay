@@ -1,4 +1,4 @@
-/* Preço de cada item do inventário e das recompensas do Ritual, reconhecidos pelo ícone.
+/* Preço de cada item do inventário, do baú e das recompensas (Ritual, Espólios de Guerra), reconhecidos pelo ícone.
  * Mesma regra da aba de moedas: o que não der para ler com segurança fica fora e é avisado. */
 import type { IconHit, IconMatcher } from './iconMatch'
 import { cellLook, itemRect, type CellLook, type ItemGrid } from './itemGrid'
@@ -27,7 +27,7 @@ export interface GridReport {
 }
 
 /** Tamanhos de item do jogo, em espaços. Os maiores primeiro. */
-const SHAPES: [w: number, h: number][] = [
+export const SHAPES: [w: number, h: number][] = [
   [2, 4],
   [2, 3],
   [1, 4],

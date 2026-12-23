@@ -33,10 +33,10 @@ jobs:
           npx electron . --stash-selftest test/fixtures/aba-moedas-pt.png stash-selftest.json stash-selftest.png
           cat stash-selftest.json
           node -e "const r = require('./stash-selftest.json'); if (!r.ok) process.exit(1)"
-      - name: Inventário e Ritual (preços e ícones reais)
+      - name: Inventário, Ritual e Espólios de Guerra (preços e ícones reais)
         shell: bash
         run: |
-          for f in ritual-inventario-pt inventario-cheio-pt; do
+          for f in ritual-inventario-pt inventario-cheio-pt espolios-pt; do
             npx electron . --grid-selftest test/fixtures/$f.png grid-selftest.json
             cat grid-selftest.json
             node -e "const r = require('./grid-selftest.json'); if (!r.ok) process.exit(1)"

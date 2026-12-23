@@ -8,8 +8,8 @@ import { findPrice, wholePrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
 import { missingText, stackText, totalText, valueStash, type StashPrices } from '../shared/stashValue'
-import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../shared/itemGrid'
-import { markBest, rankAt, valueGrid, type GridReport } from '../shared/gridValue'
+import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
+import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
@@ -217,10 +217,13 @@ function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['s
 /** Faixa logo abaixo da grade, à direita (à esquerda fica o ouro do inventário). */
 function below(at: Place, grid: ItemGrid): Rect {
   const c = grid.cell
-  return toScreen(at, { x: grid.x + 2.6 * c, y: grid.y + (grid.rows + 0.16) * c, width: 9.3 * c, height: 0.8 * c })
+  // Embaixo dos Espólios de Guerra o jogo escreve "Pegue 1 item": a faixa vai depois.
+  const gap = grid.kind === 'window' && isRewardGrid(grid) ? 1.1 : 0.16
+  return toScreen(at, { x: grid.x + 2.6 * c, y: grid.y + (grid.rows + gap) * c, width: 9.3 * c, height: 0.8 * c })
 }
 
-function ritualView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): StashView {
+/** Ritual e Espólios de Guerra: o valor de cada recompensa, com a melhor em destaque. */
+function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): StashView {
   const report = valueGrid(img, grid, stashPrices(snap))
   markBest(report)
   const stacks = gridStacks(at, grid, report)
@@ -265,6 +268,13 @@ function readInventoryView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnap
   return inventoryView(at, grid, report, 'Inventário', line)
 }
 
+/** Tudo que está aberto no print, cada grade com a sua leitura. */
+function gridView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): StashView {
+  if (isRewardGrid(grid)) return rewardView(at, img, grid, snap)
+  if (grid.kind === 'inventory') return readInventoryView(at, img, grid, snap)
+  return inventoryView(at, grid, valueGrid(img, grid, stashPrices(snap)), 'Aba do baú')
+}
+
 /** Ctrl+Shift+M: o inventário deste print vira o começo de um mapa novo. */
 async function onMapKey(): Promise<void> {
   popup.hide()
@@ -295,7 +305,7 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
     return
   }
-  // Aba de moedas, inventário e Ritual têm leitura própria; as outras telas seguem para o OCR.
+  // Aba de moedas, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
   const snap = prices.state.snapshot
   const fit = findCurrencyTab(img)
@@ -304,16 +314,22 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
     return
   }
+  // Uma aba do baú cheia leva alguns segundos: avisa antes de começar.
+  if (grids.some((g) => g.kind === 'window')) {
+    await screenOverlay.show({ labels: [], status: 'Lendo os preços…' }, seconds)
+    // Tempo para o aviso ser desenhado: a leitura ocupa o processo principal.
+    await new Promise((r) => setTimeout(r, 60))
+  }
   const views: StashView[] = []
   if (snap) {
     if (fit) views.push(stashView(capture, img, fit, snap))
-    for (const g of grids) views.push(g.kind === 'ritual' ? ritualView(capture, img, g, snap) : readInventoryView(capture, img, g, snap))
+    for (const g of grids) views.push(gridView(capture, img, g, snap))
   }
   if (views.length) await screenOverlay.show({ labels: [], views }, seconds)
   // Só o inventário aberto e o mouse longe dele: pode haver uma tela de escolha do lado.
   const bag = grids.find((g) => g.kind === 'inventory')
   const mouseX = (capture.cursor.x - capture.origin.x) * capture.scale
-  if (fit || grids.some((g) => g.kind === 'ritual') || (bag && mouseX > bag.x - bag.cell)) return
+  if (fit || grids.some((g) => g.kind !== 'inventory') || (bag && mouseX > bag.x - bag.cell)) return
   if (!views.length) await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
   await trade.ensureData('pt').catch(() => undefined)
   const lines = await ocr.read(prepareForOcr(capture.crop))
@@ -432,21 +448,23 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
     const grids = findItemGrids(img, cellFor(1080))
     const foundMs = Date.now() - started
     const at: Place = { origin: { x: 0, y: 0 }, scale: 1 }
-    const views = grids.map((g) => (g.kind === 'ritual' ? ritualView(at, img, g, snap) : readInventoryView(at, img, g, snap)))
+    const views = grids.map((g) => gridView(at, img, g, snap))
     const ms = Date.now() - started
     const items = grids.flatMap((g) =>
       valueGrid(img, g, stashPrices(snap)).items.map((i) => `${g.kind}: ${i.count ?? '?'}x ${i.name} = ${i.problem ?? stackText(i)}`)
     )
-    // O que os espaços de 1x1 parecem, para entender o que não foi reconhecido.
+    // O que cada espaço parece, no tamanho de item que melhor encaixa, para entender o que não foi reconhecido.
     const cells = grids.flatMap((g) =>
       Array.from({ length: g.rows * g.cols }, (_, n) => [n % g.cols, Math.floor(n / g.cols)] as const)
         .filter(([c, r]) => cellLook(img, itemRect(g, c, r)).filled)
         .map(([c, r]) => {
-          const hits = rankAt(img, g, c, r, 1, 1, icons.matcher!).slice(0, 3)
-          return `${g.kind} ${c},${r}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
+          const [hits, size] = SHAPES.filter(([w, h]) => c + w <= g.cols && r + h <= g.rows)
+            .map(([w, h]) => [rankAt(img, g, c, r, w, h, icons.matcher!).slice(0, 3), `${w}x${h}`] as const)
+            .reduce((a, b) => ((b[0][0]?.score ?? 0) > (a[0][0]?.score ?? 0) ? b : a))
+          return `${g.kind} ${c},${r} ${size}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
         })
     )
-    await writeFile(output, JSON.stringify({ ok: grids.some((g) => g.kind === 'inventory'), foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
+    await writeFile(output, JSON.stringify({ ok: grids.length > 0, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }

@@ -127,7 +127,7 @@ export interface ScreenLabel {
   best?: boolean
 }
 
-/** Aba de moedas, inventário ou Ritual: valor de cada item e o total, em coordenadas da tela. */
+/** Baú, inventário ou janela de recompensa: valor de cada item e o total, em coordenadas da tela. */
 export interface StashView {
   stacks: { x: number; y: number; width: number; height: number; text: string; ok: boolean; best?: boolean; fontSize?: number }[]
   summary?: StashSummary

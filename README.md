@@ -9,7 +9,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | Comando | O que faz |
 | --- | --- |
 | **Ctrl+D** | Preço do item sob o mouse |
-| **Ctrl+Shift+D** | Preços da tela aberta: inventário, Ritual, aba de moedas do baú ou tela de escolha |
+| **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (aba de moedas ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
 
@@ -42,6 +42,8 @@ Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas
 O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 
 - **Inventário aberto:** valor de cada item reconhecido e o total em Divine embaixo da grade.
+- **Espólios de Guerra:** valor de cada item e uma ★ no mais valioso.
+- **Aba comum do baú (12×12):** valor de cada item reconhecido e o total.
 - **Recompensas do Ritual:** valor de cada recompensa e uma ★ na mais valiosa (o custo em tributo não entra na conta).
 
 Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item sem quantidade legível, ou com desenho quase igual ao de outro (algumas runas e chaves), aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
