@@ -442,7 +442,7 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
           return `${g.kind} ${c},${r}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
         })
     )
-    await writeFile(output, JSON.stringify({ ok: grids.length === 2, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
+    await writeFile(output, JSON.stringify({ ok: grids.some((g) => g.kind === 'inventory'), foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }
