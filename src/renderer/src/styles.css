@@ -68,3 +68,12 @@ body.popup-body { background: transparent; overflow: hidden; }
 .screen-label-name { color: var(--dim); font-size: 11px; }
 .screen-label-none { color: var(--dim); font-size: 13px; font-weight: 600; }
 .screen-label-total { color: var(--text); font-size: 12px; }
+
+/* Aba de moedas do baú: valor por pilha e total em Divine */
+.stash-stack { position: absolute; transform: translateY(-100%); display: flex; justify-content: flex-end; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.stash-stack span { padding: 0 0.25em; background: rgba(16, 13, 9, 0.88); border-radius: 3px; color: var(--gold); }
+.stash-stack-missing span { color: #f0a08c; }
+.stash-total { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.3em 0.5em; background: rgba(16, 13, 9, 0.94); border: 1px solid var(--gold); border-radius: 8px; color: var(--dim); text-align: center; line-height: 1.25; }
+.stash-total b { color: var(--gold); font-size: 2.1em; line-height: 1.15; }
+.stash-total em { color: #f0a08c; font-style: normal; font-size: 0.9em; }
+.stash-total-partial { border-color: #f0a08c; }

@@ -119,8 +119,20 @@ export interface ScreenLabel {
   best?: boolean
 }
 
+/** Aba de moedas do baú: valor de cada pilha e o total, em coordenadas da tela. */
+export interface StashView {
+  stacks: { x: number; y: number; width: number; height: number; text: string; ok: boolean }[]
+  /** Onde desenhar o total. */
+  area: { x: number; y: number; width: number; height: number }
+  total: string
+  exalted: string
+  /** O que ficou fora da soma; vazio = total completo. */
+  missing: string[]
+}
+
 export interface ScreenOverlayData {
   labels: ScreenLabel[]
+  stash?: StashView
   /** Área lida, para a mensagem de "lendo…" ou "nada reconhecido". */
   region?: { x: number; y: number; width: number; height: number }
   status?: string

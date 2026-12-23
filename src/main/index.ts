@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, shell, Tray } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseItemText } from '../shared/itemText'
@@ -7,12 +7,15 @@ import type { ParsedItem } from '../shared/itemText'
 import { findPrice, wholePrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
-import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, TradeResult } from '../shared/types'
+import { missingText, stackText, totalText, valueStash } from '../shared/stashValue'
+import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
+import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
+import { IconStore } from './icons'
 import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
-import { captureAroundCursor, prepareForOcr, ScreenOverlay } from './screen'
+import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
 import { SettingsStore } from './settings'
 import { TradeClient } from './trade/client'
 import { Updater } from './updater'
@@ -134,6 +137,39 @@ function screenPrice(exalted: number): string {
   return exalted < 0.95 ? '< 1 ex' : wholePrice(exalted, prices.state.snapshot?.divineInExalted ?? 0)
 }
 
+// ---- Aba de moedas do baú: quanto dá em Divine ----
+
+const icons = new IconStore(
+  join(app.getPath('userData'), 'prices'),
+  (url, init) => net.fetch(url, init),
+  () => APP_UA
+)
+prices.on('state', ({ snapshot }: { snapshot: PriceSnapshot | null }) => {
+  if (snapshot) void icons.sync(snapshot).catch((err) => console.error('Falha ao baixar os ícones', err))
+})
+
+function stashView(capture: Pick<Capture, 'origin' | 'scale'>, img: ReturnType<typeof toImg>, fit: TabFit, snap: PriceSnapshot): StashView {
+  const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
+  const toScreen = (r: Rect): Rect => ({
+    x: capture.origin.x + r.x / capture.scale,
+    y: capture.origin.y + r.y / capture.scale,
+    width: r.width / capture.scale,
+    height: r.height / capture.scale
+  })
+  const a = TOTAL_AREA
+  return {
+    stacks: report.stacks.map((s) => ({
+      ...toScreen(s.rect),
+      text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : stackText(s),
+      ok: !s.problem
+    })),
+    area: toScreen({ x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
+    total: totalText(report),
+    exalted: `${Math.round(report.exalted).toLocaleString('pt-BR')} ex`,
+    missing: missingText(report)
+  }
+}
+
 async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
   // Esconde etiquetas antigas para elas não entrarem no print (e serem lidas de novo).
@@ -145,9 +181,20 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
     return
   }
+  // A aba de moedas tem desenho próprio; qualquer outra tela segue para o OCR.
+  const img = toImg(capture.full)
+  const fit = findCurrencyTab(img)
+  if (fit) {
+    const snap = prices.state.snapshot
+    await screenOverlay.show(
+      snap ? { labels: [], stash: stashView(capture, img, fit, snap) } : { labels: [], status: 'Ainda sem preços: abra o app e atualize.' },
+      snap ? seconds : 6
+    )
+    return
+  }
   await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
   await trade.ensureData('pt').catch(() => undefined)
-  const lines = await ocr.read(capture.png)
+  const lines = await ocr.read(prepareForOcr(capture.crop))
   const idx = currentIndex()
   const labels: ScreenLabel[] = []
   for (const m of currentMatcher().matchLines(lines)) {
@@ -202,6 +249,46 @@ async function ocrSelfTest(input: string, output: string): Promise<void> {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }
   await ocr.stop().catch(() => undefined)
+  app.exit(0)
+}
+
+/**
+ * Autoteste da aba de moedas com preços e ícones reais (teste manual do CI):
+ * "electron . --stash-selftest <imagem.png> <saida.json> [desenho.png]".
+ */
+async function stashSelfTest(input: string, output: string, shot?: string): Promise<void> {
+  try {
+    await prices.loadFromDisk()
+    const state = await prices.refresh()
+    const snap = state.snapshot
+    if (!snap) throw new Error(state.status.state === 'error' ? state.status.message : 'sem preços')
+    const syncStart = Date.now()
+    await icons.sync(snap)
+    const syncMs = Date.now() - syncStart
+    const started = Date.now()
+    const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
+    const fit = findCurrencyTab(img)
+    if (!fit) throw new Error('aba de moedas não encontrada')
+    const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
+    const ms = Date.now() - started
+    // Confere também os espaços fixos: o ícone de lá tem que ser o do item esperado.
+    const slots = report.stacks.map((s) => ({
+      item: s.item,
+      count: s.count,
+      value: s.problem ?? stackText(s),
+      icons: icons.matcher?.rank(img, s.rect).slice(0, 3).map((h) => `${h.ref.name} ${h.score.toFixed(3)}`)
+    }))
+    if (shot) {
+      const origin = screen.getPrimaryDisplay().bounds
+      await screenOverlay.show({ labels: [], stash: stashView({ origin, scale: 1 }, img, fit, snap) }, 60)
+      await new Promise((r) => setTimeout(r, 800))
+      await writeFile(shot, (await screenOverlay.snapshot()).toPNG())
+    }
+    const out = { ok: true, ms, syncMs, icons: icons.matcher?.size, fit, total: totalText(report), missing: missingText(report), slots }
+    await writeFile(output, JSON.stringify(out, null, 1))
+  } catch (err) {
+    await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
+  }
   app.exit(0)
 }
 
@@ -289,8 +376,13 @@ function registerIpc(): void {
 }
 
 const selfTest = process.argv.indexOf('--ocr-selftest')
+const stashTest = process.argv.indexOf('--stash-selftest')
 if (selfTest >= 0) {
   void app.whenReady().then(() => ocrSelfTest(process.argv[selfTest + 1], process.argv[selfTest + 2]))
+} else if (stashTest >= 0) {
+  const [input, output, shot] = process.argv.slice(stashTest + 1)
+  app.on('window-all-closed', () => undefined)
+  void app.whenReady().then(() => stashSelfTest(input, output, shot))
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

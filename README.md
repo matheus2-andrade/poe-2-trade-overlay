@@ -17,6 +17,15 @@ Com o cliente em português, os nomes copiados são traduzidos para inglês com 
 
 A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
 
+### Quanto a aba de moedas do baú dá em Divine
+
+Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba em Divine.
+
+- Os espaços fixos são identificados pela posição; os 14 de baixo, comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
+- Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
+- A descrição de um item aberta por cima da aba encobre espaços: deixe o mouse fora dos itens.
+- `npx tsx scripts/stash-glyphs.mts` refaz os modelos dos algarismos a partir de `test/fixtures/aba-moedas-pt.png`.
+
 ### Checar atualizações
 
 O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Como o repositório é privado, ele precisa de um token do GitHub só de leitura:

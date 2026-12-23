@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
+import { ICON, IconMatcher } from '../src/shared/iconMatch'
+import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
+import { missingText, stackText, valueStash } from '../src/shared/stashValue'
+import type { PriceEntry } from '../src/shared/types'
+
+function load(file: string): Img {
+  const png = PNG.sync.read(readFileSync(join(__dirname, 'fixtures', file)))
+  return { data: new Uint8Array(png.data), width: png.width, height: png.height, order: 'rgba' }
+}
+
+/** Outra resolução do jogo: o mesmo print ampliado ou reduzido. */
+function resize(img: Img, k: number): Img {
+  const width = Math.round(img.width * k)
+  const height = Math.round(img.height * k)
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4
+      for (const dy of [0.25, 0.75]) {
+        for (const dx of [0.25, 0.75]) {
+          sample(img, (x + dx) / k - 0.5, (y + dy) / k - 0.5).forEach((v, c) => (data[o + c] += v / 4))
+        }
+      }
+      data[o + 3] = 255
+    }
+  }
+  return { data, width, height, order: 'rgba' }
+}
+
+function paint(img: Img, r: Rect, rgb: number[]): Img {
+  const data = new Uint8Array(img.data)
+  for (let y = Math.round(r.y); y < r.y + r.height; y++)
+    for (let x = Math.round(r.x); x < r.x + r.width; x++) data.set([...rgb, 255], (y * img.width + x) * 4)
+  return { ...img, data }
+}
+
+const tab = load('aba-moedas-pt.png')
+const counts = JSON.parse(readFileSync(join(__dirname, 'fixtures/aba-moedas-pt.json'), 'utf8')) as (number | null)[]
+const fit = findCurrencyTab(tab)!
+
+const read = (img: Img): (number | null | string)[] => {
+  const f = findCurrencyTab(img)!
+  return CURRENCY_TAB.map((s) => {
+    const r = slotRect(f, s)
+    const state = slotState(img, r)
+    return state === 'filled' ? (readCount(countPatch(img, r)).value ?? 'não lida') : state === 'empty' ? null : state
+  })
+}
+
+describe('aba de moedas do baú', () => {
+  it('lê todas as pilhas do print do Matheus', () => {
+    expect(read(tab)).toEqual(counts)
+  })
+
+  it.each([0.83, 1.33, 2])('lê em outra resolução (%s×)', (k) => {
+    expect(read(resize(tab, k))).toEqual(counts)
+  })
+
+  it('não confunde outras telas com a aba', () => {
+    expect(findCurrencyTab(load('runas-pt.png'))).toBeNull()
+    expect(findCurrencyTab(load('runas2-pt.png'))).toBeNull()
+  })
+
+  it('número ilegível fica como não lido, nunca vira 1', () => {
+    const r = slotRect(fit, CURRENCY_TAB[0])
+    const dirty = paint(tab, { x: r.x + 14, y: r.y + 4, width: 5, height: 5 }, [230, 230, 230])
+    expect(readCount(countPatch(dirty, r)).value).toBeNull()
+  })
+})
+
+describe('total em Divine', () => {
+  const entry = (name: string, exalted: number): PriceEntry => ({ id: name, name, category: 'Currency', exalted, divine: exalted / 200 })
+  const priced = CURRENCY_TAB.filter((s) => s.item && !s.item.endsWith('Shard')).map((s) => entry(s.item!, 1))
+  const index = new Map([...priced, entry('Desenho 37', 2)].map((e) => [e.name.toLowerCase(), [e]]))
+  index.set('regal orb', [entry('Regal Orb', 10)])
+
+  /** Recorta o próprio espaço como se fosse o ícone. */
+  const iconOf = (i: number): Uint8Array => {
+    const r = slotRect(fit, CURRENCY_TAB[i])
+    const out = new Uint8Array(ICON * ICON * 4)
+    for (let y = 0; y < ICON; y++)
+      for (let x = 0; x < ICON; x++) {
+        const px = r.width / ICON
+        out.set([...sample(tab, r.x + (x + 0.5) * px - 0.5, r.y + (y + 0.5) * px - 0.5), 255], (y * ICON + x) * 4)
+      }
+    return out
+  }
+
+  it('soma só o que leu e avisa o que ficou fora', () => {
+    const icons = new IconMatcher([37, 38].map((i) => ({ ref: entry(`Desenho ${i}`, 2), rgba: iconOf(i) })))
+    const report = valueStash(tab, fit, { index, divineInExalted: 200, icons })
+    const by = (name: string): (typeof report.stacks)[number] => report.stacks.find((s) => s.item === name)!
+    expect(by('Exalted Orb')).toMatchObject({ count: 196, exalted: 196 })
+    // Fragmento sem preço próprio vale 1/10 do orbe.
+    expect(by('Regal Shard').exalted).toBeCloseTo(6)
+    expect(by('Desenho 37')).toMatchObject({ count: 2, exalted: 4 })
+    expect(by('Desenho 38').problem).toBe('price')
+    expect(by('Chance Shard').exalted).toBeCloseTo(0.2)
+    expect(missingText(report)).toEqual(['12 itens não reconhecidos', '1 sem preço'])
+    const sum = report.stacks.reduce((t, s) => t + (s.exalted ?? 0), 0)
+    expect(report.divine).toBeCloseTo(sum / 200)
+  })
+
+  it('separa frascos que só mudam de cor e recusa ícones iguais', () => {
+    const items = (pairs: [string, number][]): (string | undefined)[] => {
+      const icons = new IconMatcher(pairs.map(([name, i]) => ({ ref: entry(name, 1), rgba: iconOf(i) })))
+      const { stacks } = valueStash(tab, fit, { index, divineInExalted: 200, icons })
+      return [47, 48].map((i) => stacks.find((s) => s.rect.x === slotRect(fit, CURRENCY_TAB[i]).x && s.rect.y === slotRect(fit, CURRENCY_TAB[i]).y)?.item)
+    }
+    expect(items([['Ire', 47], ['Guilt', 48]])).toEqual(['Ire', 'Guilt'])
+    expect(items([['Ire', 47], ['Outro Ire', 47]])).toEqual([undefined, undefined])
+  })
+
+  it('espaço encoberto pela descrição de um item entra no aviso', () => {
+    const covered = paint(tab, { ...slotRect(fit, CURRENCY_TAB[16]), width: 200, height: 40 }, [8, 8, 8])
+    const report = valueStash(covered, fit, { index, divineInExalted: 200, icons: null })
+    expect(report.stacks.find((s) => s.item === 'Vaal Orb')?.problem).toBe('hidden')
+    expect(missingText(report).some((t) => t.includes('encoberto'))).toBe(true)
+  })
+
+  it('escreve os valores no formato brasileiro', () => {
+    expect(stackText({ divine: 1.594, exalted: 340 })).toBe('1,59 div')
+    expect(stackText({ divine: 0.1, exalted: 21.4 })).toBe('21 ex')
+    expect(stackText({ divine: 0.001, exalted: 0.4 })).toBe('0,4 ex')
+  })
+})

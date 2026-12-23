@@ -163,7 +163,7 @@ export class PriceService extends EventEmitter {
       // de tudo passa a ser o valor em Divine × a taxa única da tela de Currency.
       const divineInExalted = conv.exaltedPerPrimary / conv.divinePerPrimary
       for (const it of items) {
-        if (it.id === 'exalted' && it.category === 'Currency') it.divine = round4(1 / divineInExalted)
+        if (it.id === 'exalted' && it.category === 'Currency') it.divine = round6(1 / divineInExalted)
         else if (!(it.id === 'divine' && it.category === 'Currency')) it.exalted = roundEx(it.divine * divineInExalted)
       }
 
@@ -187,8 +187,8 @@ export class PriceService extends EventEmitter {
   }
 }
 
-const round4 = (v: number): number => Math.round(v * 10000) / 10000
-const roundEx = (v: number): number => (v >= 100 ? Math.round(v * 10) / 10 : round4(v))
+const round6 = (v: number): number => Math.round(v * 1e6) / 1e6
+const roundEx = (v: number): number => (v >= 100 ? Math.round(v * 10) / 10 : round6(v))
 
 /** O mesmo id pode aparecer em duas categorias; fica o de maior volume. */
 function dedupe(items: PriceEntry[]): PriceEntry[] {
