@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
+import { countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -198,6 +198,55 @@ describe('aba de runas do baú (Aprimoramentos)', () => {
       new IconMatcher(filled.map((_, i) => ({ ref: { id: name(i), name: name(i), category: 'Runes', exalted: 1, divine: 1 }, rgba: iconOf(i) })))
     expect(tabHasItems(runes, f, matcher((i) => filled[i].item!))).toBe(true)
     expect(tabHasItems(runes, f, matcher((i) => `Outro item ${i}`))).toBe(false)
+  })
+})
+
+describe('outras sub-abas de Aprimoramentos', () => {
+  const subs = JSON.parse(readFileSync(join(__dirname, 'fixtures/aprimoramentos-pt.json'), 'utf8')) as Record<string, { file: string; counts: number[] }>
+
+  /** Copia um quadrado de 57×57 (espaço e moldura) de um print para outro. */
+  const copySlot = (from: Img, a: Rect, to: Img, b: Rect): void => {
+    for (let y = -2; y < 55; y++) {
+      const o = ((Math.round(a.y) + y) * from.width + Math.round(a.x) - 2) * 4
+      to.data.set(from.data.subarray(o, o + 57 * 4), ((Math.round(b.y) + y) * to.width + Math.round(b.x) - 2) * 4)
+    }
+  }
+
+  it.each(['ancient', 'soulCore', 'idol'] as TabKind[])('lê todas as pilhas do print do Matheus (%s)', (kind) => {
+    const img = load(subs[kind].file)
+    const f = findStashTab(img)!
+    expect(f.kind).toBe(kind)
+    const got = TABS[kind].slots.map((s) => {
+      const state = slotState(img, slotRect(f, s))
+      return state === 'filled' ? readSlotCount(img, f, s).value : state === 'empty' ? 0 : state
+    })
+    expect(got).toEqual(subs[kind].counts)
+  })
+
+  it('acha a sub-aba com uma pilha só, em qualquer espaço, pelas molduras dos vazios', () => {
+    const idols = load(subs.idol.file)
+    const from = slotRect(findStashTab(idols)!, TABS.idol.slots[1])
+    const empty = load(subs.special.file)
+    expect(findStashTab(empty, 1)).toBeNull()
+    for (const slot of TABS.special.slots) {
+      const img = { ...empty, data: new Uint8Array(empty.data) }
+      copySlot(idols, from, img, { x: 205.5 + slot.x, y: 215 + slot.y, width: 53, height: 53 })
+      const f = findStashTab(img, 1)
+      expect(f?.kind).toBe('special')
+      expect(Math.abs(f!.x - 205.5)).toBeLessThan(2)
+      expect(Math.abs(f!.y - 215)).toBeLessThan(2)
+    }
+  })
+
+  it('runas antigas de desenho idêntico ficam fora da soma', () => {
+    const img = load(subs.ancient.file)
+    const f = findStashTab(img)!
+    const items = TABS.ancient.slots.flatMap((s) => (s.item ? [{ id: s.item, name: s.item, category: 'Runes', exalted: 1, divine: 0 }] : []))
+    const index = new Map(items.map((e) => [e.name.toLowerCase(), [e]]))
+    const report = valueStash(img, f, { index, divineInExalted: 200, icons: null })
+    expect(missingText(report)).toEqual(['1 item não reconhecido'])
+    // Tudo, menos a pilha de 6 Splinters ou Extraction.
+    expect(report.exalted).toBe(subs.ancient.counts.reduce((t, n) => t + n, 0) - 6)
   })
 })
 

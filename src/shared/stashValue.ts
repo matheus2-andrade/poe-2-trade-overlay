@@ -1,4 +1,4 @@
-/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, runas). O que não der para ler ou precificar com
+/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, aprimoramentos). O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
 import type { IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'

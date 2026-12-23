@@ -205,7 +205,7 @@ function markBestLabel(labels: ScreenLabel[]): void {
   for (const l of labels) l.best = l.exalted === top
 }
 
-// ---- Abas especiais do baú (moedas, essências, runas): quanto valem ----
+// ---- Abas especiais do baú (moedas, essências, aprimoramentos): quanto valem ----
 
 const icons = new IconStore(
   join(app.getPath('userData'), 'prices'),
@@ -363,7 +363,7 @@ async function onScreenKey(): Promise<void> {
   // Abas especiais, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
   const snap = prices.state.snapshot
-  const found = findStashTab(img)
+  const found = findStashTab(img, img.height / 1080)
   const fit = found && tabHasItems(img, found, icons.matcher) ? found : null
   const grids = findItemGrids(img, cellFor(img.height))
   if (!snap && (fit || grids.length)) {
@@ -468,7 +468,7 @@ async function ocrSelfTest(input: string, output: string): Promise<void> {
 
 /**
  * Autoteste das abas especiais do baú com preços e ícones reais (teste manual do CI):
- * "electron . --stash-selftest <imagem.png> <saida.json> [desenho.png]".
+ * "electron . --stash-selftest <recorte de tela 1080p.png> <saida.json> [desenho.png]".
  */
 async function stashSelfTest(input: string, output: string, shot?: string): Promise<void> {
   try {
@@ -481,7 +481,7 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     const syncMs = Date.now() - syncStart
     const started = Date.now()
     const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
-    const fit = findStashTab(img)
+    const fit = findStashTab(img, 1)
     if (!fit) throw new Error('nenhuma aba conhecida encontrada')
     if (!tabHasItems(img, fit, icons.matcher)) throw new Error(`os ícones não são os da aba ${fit.kind}`)
     const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
