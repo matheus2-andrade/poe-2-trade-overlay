@@ -5,7 +5,8 @@
 import { join } from 'node:path'
 import { PriceService } from '../src/main/prices/service'
 import { TradeClient } from '../src/main/trade/client'
-import { normKey } from '../src/shared/tradeData'
+import { alignNames } from '../src/shared/alignNames'
+import { normKey, type TradeItemsData } from '../src/shared/tradeData'
 
 const dir = join(process.cwd(), '.cache')
 const ua = (): string => 'poe2-trade-overlay-cli/0.8 (uso pessoal)'
@@ -25,4 +26,23 @@ for (const category of new Set(snap.items.map((i) => i.category))) {
   console.log(`${category}: ${items.length - missing.length}/${items.length} em português`)
   console.log(`   ex.: ${samples.map((n) => `${n} = ${names[normKey(n)]}`).join(' | ')}`)
   if (missing.length) console.log(`   só em inglês: ${missing.join(' | ')}`)
+}
+
+// Bases e gemas que faltam na lista em português: mostra onde o alinhamento muda, para conferir a olho.
+const items = async (host: string): Promise<TradeItemsData> =>
+  (await (await fetch(`https://${host}.pathofexile.com/api/trade2/data/items`, { headers: { 'User-Agent': ua() } })).json()) as TradeItemsData
+const [en, pt] = [await items('www'), await items('br')]
+const bases = (d: TradeItemsData, id: string): string[] =>
+  (d.result.find((g) => g.id === id)?.entries ?? []).filter((e) => !e.flags?.unique).map((e) => e.type)
+for (const { id } of en.result) {
+  const [e, p] = [bases(en, id), bases(pt, id)]
+  if (e.length === p.length) continue
+  const at = alignNames(e, p)
+  console.log(`${id}: ${p.length}/${e.length} bases na lista, ${at.filter((n) => n === null).length} sem par certo`)
+  let shift = 0
+  at.forEach((n, i) => {
+    if (n === null || n - i === shift) return
+    shift = n - i
+    console.log(`   +${shift}: ${[0, 1, 2, 3].filter((k) => at[i + k] != null).map((k) => `${p[i + k]} = ${e[at[i + k]!]}`).join(' | ')}`)
+  })
 }

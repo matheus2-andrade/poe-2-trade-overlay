@@ -1,6 +1,8 @@
 /* Dados estáticos do site de trade (itens, moedas, stats), em inglês e português.
  * Servem para traduzir nomes do cliente em português e para reconhecer os mods. */
 
+import { alignNames } from './alignNames'
+
 export interface TradeItemEntry {
   type: string
   name?: string
@@ -31,7 +33,7 @@ export interface NamePair {
  * - Moedas, runas, fragmentos etc.: pelo id, que é igual nas duas línguas.
  * - Únicos: as listas vêm na mesma ordem nas duas línguas (conferido no diagnóstico),
  *   então o n-ésimo único em português é o n-ésimo em inglês.
- * - Grupos de bases com o mesmo tamanho nas duas línguas também são alinhados.
+ * - Bases e gemas também vêm na mesma ordem, mas às vezes faltam nomes em português (ver alignNames).
  */
 export function namePairs(
   enItems: TradeItemsData,
@@ -61,7 +63,8 @@ export function namePairs(
     }
     const pb = ptGroup.entries.filter((e) => !e.flags?.unique)
     const eb = enGroup.entries.filter((e) => !e.flags?.unique)
-    if (pb.length === eb.length) pb.forEach((p, i) => put(p.type, eb[i].type))
+    const at = alignNames(eb.map((e) => e.type), pb.map((e) => e.type))
+    at.forEach((n, i) => n !== null && put(pb[i].type, eb[n].type))
   }
   return pairs
 }
