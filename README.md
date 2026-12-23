@@ -26,6 +26,17 @@ Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas
 - A descrição de um item aberta por cima da aba encobre espaços: deixe o mouse fora dos itens.
 - `npx tsx scripts/stash-glyphs.mts` refaz os modelos dos algarismos a partir de `test/fixtures/aba-moedas-pt.png`.
 
+### Inventário, Ritual e lucro por mapa
+
+O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
+
+- **Inventário aberto:** valor de cada item reconhecido e o total em Divine embaixo da grade.
+- **Recompensas do Ritual:** valor de cada recompensa e uma ★ na mais valiosa (o custo em tributo não entra na conta).
+
+Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item reconhecido sem quantidade legível aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
+
+Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica em "Lucro por mapa", na janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
+
 ### Checar atualizações
 
 O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Como o repositório é privado, ele precisa de um token do GitHub só de leitura:
@@ -53,6 +64,7 @@ O token fica só no seu PC, em `settings.json`.
 
 - `prices\prices.json`: o JSON único com todos os preços.
 - `prices\http-cache\`: respostas do poe.ninja com ETag.
+- `maps.json`: histórico de lucro por mapa.
 - `settings.json`: liga, intervalo de atualização e contato opcional do User-Agent.
 
 ## Como instalar (sem instalar ferramentas de desenvolvimento)

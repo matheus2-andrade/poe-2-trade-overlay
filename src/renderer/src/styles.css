@@ -17,7 +17,7 @@ header { display: flex; justify-content: space-between; align-items: center; fle
 .title { display: flex; align-items: baseline; gap: 10px; }
 h1 { font-size: 18px; margin: 0; color: var(--gold); font-weight: 600; }
 .phase { color: var(--dim); font-size: 12px; }
-.meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--dim); }
+.meta { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; color: var(--dim); }
 .meta b { color: var(--text); font-weight: 600; }
 button { background: var(--gold); color: #1a1408; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: 0.6; cursor: progress; }
@@ -83,7 +83,7 @@ body.popup-body { background: transparent; overflow: hidden; }
 .stash-total-partial { border-color: #f0a08c; }
 
 /* Lucro por mapa */
-.maps { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.maps { margin: 12px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; }
 .maps-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
 .maps-head b { color: var(--gold); }
 .maps-head button { margin-left: auto; }

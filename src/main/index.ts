@@ -213,8 +213,11 @@ function ritualView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   const report = valueGrid(img, grid, stashPrices(snap))
   markBest(report)
   const stacks = gridStacks(at, grid, report)
-  if (stacks.length) return { stacks }
-  return { stacks, summary: { title: 'Nenhuma recompensa com preço de tabela', compact: true, area: below(at, grid), missing: [] } }
+  // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
+  if (stacks.length && !report.unknownCells) return { stacks }
+  const title = stacks.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela'
+  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem etiqueta`
+  return { stacks, summary: { title, note, compact: true, area: below(at, grid), missing: [] } }
 }
 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {

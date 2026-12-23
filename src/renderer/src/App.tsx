@@ -289,7 +289,7 @@ function Maps(p: { log: MapLog; divine: number; mapKey: string; priceKey: string
                   <td>Mapa {m.number}</td>
                   <td>{fmtDate(m.startedAt)}</td>
                   <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
-                  <td className={`num ${(m.profitExalted ?? 0) < 0 ? 'loss' : 'price'}`}>
+                  <td className={`num ${m.profitExalted === undefined ? 'dim' : m.profitExalted < 0 ? 'loss' : 'price'}`}>
                     {m.profitExalted === undefined ? 'sem leitura no fim' : signed(m.profitExalted, p.divine)}
                     {m.partial && ' (parcial)'}
                   </td>
