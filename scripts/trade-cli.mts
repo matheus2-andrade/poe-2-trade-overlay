@@ -127,7 +127,12 @@ Nível do Item: 73
 { Modificador Implícito }
 Resistência-limite a atordoamento aumentada em 23(20-30)%
 { Modificador Implícito — Patuá }
-Tem 2(1-2) espaços de patuá`
+Tem 2(1-2) espaços de patuá`,
+  `Item Class: Skill Gems
+Rarity: Gem
+Animus Exchange
+--------
+Level: 20 (Max)`
 ]
 for (const text of samples) {
   const item = parseItemText(text)!

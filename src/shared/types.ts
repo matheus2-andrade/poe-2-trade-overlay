@@ -122,6 +122,8 @@ export interface ScreenLabel {
   /** Preço total em Exalted, para destacar a melhor opção. */
   exalted: number
   quantity: number
+  /** Gema cujo preço ainda não foi buscado no trade. */
+  pending?: boolean
   best?: boolean
 }
 

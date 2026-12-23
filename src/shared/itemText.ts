@@ -19,6 +19,8 @@ export interface ParsedItem {
   stackSize: number
   corrupted: boolean
   gemLevel?: number
+  /** Qualidade da gema, em %. */
+  gemQuality?: number
   /** Arma ou armadura (tem dano físico, armadura, evasão ou escudo de energia): mods locais. */
   hasLocalMods: boolean
   /** Língua dos rótulos do cliente. */
@@ -35,6 +37,7 @@ const RARITY_LABEL = /^(Rarity|Raridade):\s*(.+)$/
 const STACK_LABEL = /^(Stack Size|Tamanho d[ao] [Pp]ilha|Tamanho de [Pp]ilha):\s*(.+)$/
 const CORRUPTED = /^(Corrupted|Corrompid[oa])$/
 const LEVEL_LABEL = /^(Level|Nível):\s*(\d+)/
+const QUALITY_LABEL = /^(Quality|Qualidade):\s*\+?(\d+)/
 const SUPERIOR = /^(Superior |Superiores? )/
 
 export function parseItemText(text: string): ParsedItem | null {
@@ -60,6 +63,8 @@ export function parseItemText(text: string): ParsedItem | null {
   const corrupted = lines.some((l) => CORRUPTED.test(l))
   const level = rarity === 'Gem' ? lines.map((l) => LEVEL_LABEL.exec(l)).find(Boolean) : undefined
   const gemLevel = level ? parseInt(level[2], 10) : undefined
+  const quality = rarity === 'Gem' ? lines.map((l) => QUALITY_LABEL.exec(l)).find(Boolean) : undefined
+  const gemQuality = quality ? parseInt(quality[2], 10) : undefined
 
   // Itens com qualidade às vezes vêm como "Superior X".
   if (rarity !== 'Unique' && rarity !== 'Rare') name = name.replace(SUPERIOR, '')
@@ -73,7 +78,7 @@ export function parseItemText(text: string): ParsedItem | null {
     /^(Physical Damage|Dano Físico|Armour|Armadura|Evasion Rating|Evasão|Energy Shield|Escudo de Energia|Chance to Block|Chance de Bloqueio)\b/i.test(l)
   )
 
-  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, hasLocalMods, lang, lines: body }
+  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, gemQuality, hasLocalMods, lang, lines: body }
 }
 
 function toRarity(r: string): Rarity {

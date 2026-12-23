@@ -67,7 +67,10 @@ interface Indexed {
   candidate: NameCandidate
   folded: string
   words: number
+  digits: string
 }
+
+const digits = (words: string[]): string => words.filter((w) => /^\d+$/.test(w)).join(' ')
 
 /** Índice para casar linhas de OCR com uma lista grande de nomes. */
 export class ScreenMatcher {
@@ -81,7 +84,7 @@ export class ScreenMatcher {
       if (folded.length < 5 || seen.has(folded)) continue
       seen.add(folded)
       const words = folded.split(' ')
-      const entry: Indexed = { candidate, folded, words: words.length }
+      const entry: Indexed = { candidate, folded, words: words.length, digits: digits(words) }
       for (const w of new Set(words)) {
         if (w.length < 4) continue
         const list = this.byWord.get(w)
@@ -132,6 +135,8 @@ export class ScreenMatcher {
         for (let start = 0; start + n <= words.length; start++) {
           const score = similarity(words.slice(start, start + n).join(' '), e.folded)
           if (score < minScore) continue
+          // "(Nível 19)" e "(Nível 20)" são itens diferentes: os números têm que ser iguais.
+          if (digits(words.slice(start, start + n)) !== e.digits) continue
           // Empate (ex.: "Runa da Visão" dentro de "Runa da Visão Maior"): fica o nome mais longo.
           const better =
             !best ||

@@ -1,5 +1,7 @@
 import { join } from 'node:path'
+import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
+import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, matchMods, namePairs, portugueseNames, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
 import { buildTradeQuery, summarize } from '../../shared/tradeQuery'
 import type { TradeResult } from '../../shared/types'
@@ -23,6 +25,7 @@ export class TradeClient {
   private readonly http: CachedHttp
   private translation: Map<string, string> | null = null
   private ptNames: Record<string, string> | null = null
+  private gems: NameCandidate[] = []
   private currencyNames = new Map<string, string>()
   private bases: Partial<Record<'en' | 'pt', string[]>> = {}
   private matchers: Partial<Record<'en' | 'pt', StatMatcher[]>> = {}
@@ -70,6 +73,8 @@ export class TradeClient {
       const pairs = namePairs(enItems, ptItems, enStatic, ptStatic)
       this.translation = buildTranslation(pairs)
       this.ptNames = portugueseNames(pairs)
+      const gems = new Set(enItems.result.filter((g) => g.id === 'gem').flatMap((g) => g.entries.map((e) => e.type)))
+      this.gems = [...pairs.filter((p) => gems.has(p.en)).map((p) => ({ display: p.pt, en: p.en })), ...[...gems].map((en) => ({ display: en, en }))]
     }
   }
 
@@ -81,6 +86,11 @@ export class TradeClient {
   /** Nomes em português pelo nome em inglês normalizado, ou null antes de carregar. */
   get portugueseNames(): Record<string, string> | null {
     return this.ptNames
+  }
+
+  /** Gemas de habilidade e de reforço, em português e inglês (vazio antes de carregar). */
+  get gemNames(): NameCandidate[] {
+    return this.gems
   }
 
   /** Nome em inglês de uma moeda pelo id do trade (ex.: "alch" → "Orb of Alchemy"). */
@@ -121,10 +131,11 @@ export class TradeClient {
   }
 
   async search(item: ParsedItem, league: string, toExalted: (amount: number, currency: string) => number | null): Promise<TradeResult> {
+    if (missingGemLevel(item)) return { kind: 'error', message: 'Não li o nível desta gema, e o preço depende dele.' }
     const wait = this.waitSeconds()
     if (wait > 0) return { kind: 'wait', seconds: wait }
     await this.ensureData(item.lang)
-    const mods = item.rarity === 'Unique' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
+    const mods = item.rarity === 'Unique' || item.rarity === 'Gem' ? [] : matchMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
     // Sem mods reconhecidos: raro ainda busca pela base; mágico não tem como.
     if (item.rarity === 'Magic' && !mods.length) return { kind: 'error', message: 'Não reconheci os mods deste item mágico.' }
 

@@ -119,6 +119,10 @@ export class ScreenOverlay {
     this.hideTimer = setTimeout(() => this.hide(), seconds * 1000)
   }
 
+  get visible(): boolean {
+    return this.win?.isVisible() ?? false
+  }
+
   /** Imagem do que está desenhado (para o autoteste). */
   snapshot(): Promise<NativeImage> {
     return this.win!.webContents.capturePage()

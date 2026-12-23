@@ -26,7 +26,7 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
           keys: ['Ctrl', priceKey],
           title: 'Ver o preço de um item',
           description:
-            'Com o mouse sobre o item. Moedas, runas e únicos usam a tabela do poe.ninja; raros, mágicos e os únicos ou bases fora dela são buscados no site de trade.'
+            'Com o mouse sobre o item. Moedas, runas e únicos usam a tabela do poe.ninja; raros, mágicos, gemas e os únicos ou bases fora dela são buscados no site de trade.'
         },
         {
           keys: ['Ctrl', 'Shift', priceKey],
@@ -38,7 +38,8 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
             { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso' },
             { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total da aba' },
             { where: 'Aba de moedas do baú', result: 'valor de cada pilha e total da aba' },
-            { where: 'Telas de escolha', result: 'preço ao lado de cada opção (runas, Expedição), com o mouse perto da lista' }
+            { where: 'Telas de escolha', result: 'preço ao lado de cada opção (runas, Expedição), com o mouse perto da lista' },
+            { where: 'Gemas nas telas de escolha', result: 'uma busca no trade por aperto, no nível escrito na linha: a gema mais perto do mouse primeiro, e as outras apertando de novo' }
           ]
         },
         {

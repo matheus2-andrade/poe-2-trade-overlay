@@ -26,7 +26,8 @@ Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e a
 - moedas, runas, fragmentos, gemas e itens de Ritual, Expedition, Delirium etc.: preço por unidade e total da pilha;
 - únicos: preço da versão normal ou corrompida;
 - raros e mágicos: o app reconhece os mods, faz **uma busca no site de trade da GGG** com itens parecidos (≥85% de cada valor) e mostra o menor preço e a mediana dos 10 mais baratos. O menu da bandeja tem "Abrir última busca do trade" para ver no navegador;
-- únicos sem preço no poe.ninja também vão para o trade.
+- únicos sem preço no poe.ninja também vão para o trade;
+- gemas de habilidade e de reforço: o poe.ninja só tem as não lapidadas e as de linhagem, então o app busca no trade a mesma gema, no **mesmo nível**, com a qualidade dela ou mais. Soquetes extras não entram na comparação.
 
 Com o cliente em português, os nomes copiados são traduzidos para inglês com os dados oficiais do trade (baixados 1x por dia) antes de buscar no poe.ninja. O app respeita os limites de busca que a GGG informa nos headers e avisa quando precisa esperar.
 
@@ -40,6 +41,10 @@ Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas
 - Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
 - A descrição de um item aberta por cima da aba encobre espaços: deixe o mouse fora dos itens.
 - `npx tsx scripts/stash-glyphs.mts` refaz os modelos dos algarismos a partir de `test/fixtures/aba-moedas-pt.png`.
+
+### Gemas nas telas de escolha
+
+Em "Combinações de Formas Rúnicas", **Ctrl+Shift+D** lê também as linhas de gema. O preço vem do trade, no nível escrito na linha, com **uma busca por aperto**: primeiro a gema mais perto do mouse, e as outras mostram "aperte de novo". Cada preço vale por 30 minutos. "Habilidade: X", sem nível, aparece como "depende do nível", e a melhor opção só é destacada quando nenhuma gema está esperando busca.
 
 ### Inventário, Ritual e lucro por mapa
 
