@@ -314,6 +314,12 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
     return
   }
+  // Uma aba do baú cheia leva alguns segundos: avisa antes de começar.
+  if (grids.some((g) => g.kind === 'window')) {
+    await screenOverlay.show({ labels: [], status: 'Lendo os preços…' }, seconds)
+    // Tempo para o aviso ser desenhado: a leitura ocupa o processo principal.
+    await new Promise((r) => setTimeout(r, 60))
+  }
   const views: StashView[] = []
   if (snap) {
     if (fit) views.push(stashView(capture, img, fit, snap))
