@@ -33,8 +33,13 @@ const SHARDS: Record<string, string> = {
   "Artificer's Shard": "Artificer's Orb"
 }
 
-const MIN_ICON = 0.8
-const MIN_ICON_MARGIN = 0.03
+/** Item certo dá de 0,93 para cima; parecido, mas errado, chega a 0,87. */
+const MIN_ICON = 0.9
+/**
+ * A diferença para o ícone tem que ser bem menor que a do segundo colocado. Proporção, e não
+ * distância fixa, porque frascos de cores diferentes (Ire e Guilt) já são 0,96 iguais.
+ */
+const MAX_ICON_RATIO = 0.6
 
 export interface StashPrices {
   index: Map<string, PriceEntry[]>
@@ -83,7 +88,7 @@ function identify(img: Img, rect: Rect, icons: IconMatcher<PriceEntry> | null): 
   const [best, ...rest] = icons?.rank(img, rect) ?? []
   if (!best || best.score < MIN_ICON) return undefined
   const rival = rest.find((h) => h.ref.name !== best.ref.name)
-  return rival && best.score - rival.score < MIN_ICON_MARGIN ? undefined : best.ref.name
+  return rival && 1 - best.score > MAX_ICON_RATIO * (1 - rival.score) ? undefined : best.ref.name
 }
 
 const num = (v: number, digits: number): string =>

@@ -105,6 +105,16 @@ describe('total em Divine', () => {
     expect(report.divine).toBeCloseTo(sum / 200)
   })
 
+  it('separa frascos que só mudam de cor e recusa ícones iguais', () => {
+    const items = (pairs: [string, number][]): (string | undefined)[] => {
+      const icons = new IconMatcher(pairs.map(([name, i]) => ({ ref: entry(name, 1), rgba: iconOf(i) })))
+      const { stacks } = valueStash(tab, fit, { index, divineInExalted: 200, icons })
+      return [47, 48].map((i) => stacks.find((s) => s.rect.x === slotRect(fit, CURRENCY_TAB[i]).x && s.rect.y === slotRect(fit, CURRENCY_TAB[i]).y)?.item)
+    }
+    expect(items([['Ire', 47], ['Guilt', 48]])).toEqual(['Ire', 'Guilt'])
+    expect(items([['Ire', 47], ['Outro Ire', 47]])).toEqual([undefined, undefined])
+  })
+
   it('espaço encoberto pela descrição de um item entra no aviso', () => {
     const covered = paint(tab, { ...slotRect(fit, CURRENCY_TAB[16]), width: 200, height: 40 }, [8, 8, 8])
     const report = valueStash(covered, fit, { index, divineInExalted: 200, icons: null })
