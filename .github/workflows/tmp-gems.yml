@@ -1,0 +1,11 @@
+name: tmp gems
+on:
+  push:
+    branches: [claude/project-thread-2dkftz]
+jobs:
+  gems:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/tmp-gems.mjs

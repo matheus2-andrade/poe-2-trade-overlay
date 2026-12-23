@@ -170,6 +170,9 @@ export interface OverlayApi {
   onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>
+  /** Nomes em português pelo nome em inglês normalizado (normKey); null enquanto não carregam. */
+  getNames(): Promise<Record<string, string> | null>
+  onNames(cb: (names: Record<string, string>) => void): () => void
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   onState(cb: (state: PriceState) => void): () => void

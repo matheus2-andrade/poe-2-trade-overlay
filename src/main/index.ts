@@ -12,7 +12,7 @@ import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../sh
 import { markBest, rankAt, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
-import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
+import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
 import { IconStore } from './icons'
 import { MapStore } from './maps'
@@ -67,6 +67,17 @@ function toExalted(amount: number, currency: string): number | null {
   const name = trade.currencyName(currency)
   const entry = byId ?? (name ? findPrice(currentIndex(), name) : undefined)
   return entry ? amount * entry.exalted : null
+}
+
+/** Carrega os nomes em português e manda para a tabela. Se falhar, tenta de novo na próxima atualização de preços. */
+async function loadNames(): Promise<void> {
+  if (trade.portugueseNames) return
+  try {
+    await trade.ensureData('pt')
+    win?.webContents.send('names:state', trade.portugueseNames)
+  } catch (err) {
+    console.error('Falha ao baixar os nomes em português', err)
+  }
 }
 
 let pressId = 0
@@ -507,6 +518,7 @@ function createTray(): void {
 function registerIpc(): void {
   ipcMain.handle('prices:get', () => prices.state)
   ipcMain.handle('prices:refresh', () => prices.refresh())
+  ipcMain.handle('names:get', () => trade.portugueseNames)
   ipcMain.handle('maps:get', () => maps.value)
   ipcMain.handle('maps:clear', async () => {
     await maps.set({ start: null, maps: [] })
@@ -528,7 +540,10 @@ function registerIpc(): void {
     quitting = true
     updater.install()
   })
-  prices.on('state', (state) => win?.webContents.send('prices:state', state))
+  prices.on('state', (state: PriceState) => {
+    win?.webContents.send('prices:state', state)
+    if (state.status.state === 'idle') void loadNames()
+  })
   updater.on('state', (state) => win?.webContents.send('update:state', state))
 }
 
@@ -558,7 +573,7 @@ if (gridTest >= 0) {
     createWindow()
     prices.schedule(settings.get().refreshMinutes)
     // Dados do trade (tradução e mods) ficam prontos antes do primeiro atalho.
-    void trade.ensureData('pt').catch(() => undefined)
+    void loadNames()
     void trade.ensureData('en').catch(() => undefined)
     try {
       hotkey.start()
