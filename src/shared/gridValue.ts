@@ -13,8 +13,8 @@ export interface GridItem {
   count?: number
   exalted?: number
   divine?: number
-  /** Item reconhecido, mas sem a quantidade: fica fora da soma. */
-  problem?: 'count'
+  /** Fora da soma: quantidade ilegível, ou desenho igual ao de outro item. */
+  problem?: 'count' | 'item'
   best?: boolean
 }
 
@@ -79,6 +79,10 @@ export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridRe
       for (let y = row; y < row + hit.h; y++) for (let x = col; x < col + hit.w; x++) taken[y][x] = true
       const rect = itemRect(grid, col, row, hit.w, hit.h)
       const item: GridItem = { rect, name: hit.ref.name }
+      if (hit.unsure) {
+        items.push({ ...item, problem: 'item' })
+        continue
+      }
       const count = countOf(img, itemRect(grid, col, row), hit.ref.category)
       if (count === null) item.problem = 'count'
       else {
@@ -91,6 +95,20 @@ export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridRe
   }
   const exalted = items.reduce((t, i) => t + (i.exalted ?? 0), 0)
   return { items, exalted, divine: exalted / prices.divineInExalted, unknownCells: taken.flat().filter((t) => !t).length }
+}
+
+/** A partir daqui o desenho é de algum item da tabela, mesmo sem dar para dizer qual. */
+const SAME_ART = 0.9
+
+/**
+ * Número de quatro algarismos, numeral ou enfeite por cima do ícone baixam a nota do item certo
+ * para perto de 0,83. Ainda vale quando nenhum outro item chega perto (errados ficam até 0,6).
+ */
+function clearHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined {
+  const [best, ...rest] = hits
+  if (!best || best.score < 0.82) return undefined
+  const rival = rest.find((h) => h.ref.name !== best.ref.name)
+  return !rival || rival.score < 0.65 ? best : undefined
 }
 
 /** Ícones mais parecidos com o que está em w × h espaços a partir deste. */
@@ -111,6 +129,8 @@ export function rankAt(
 }
 
 interface Found {
+  /** Parecido demais com outro item para escolher. */
+  unsure?: boolean
   ref: PriceEntry
   w: number
   h: number
@@ -128,6 +148,7 @@ function identify(
 ): Found | null {
   if (!icons) return null
   let best: (Found & { score: number }) | null = null
+  let unsure: (Found & { score: number }) | null = null
   for (const [w, h] of SHAPES) {
     if (col + w > grid.cols || row + h > grid.rows) continue
     const cells: CellLook[] = []
@@ -141,10 +162,14 @@ function identify(
     const tints = new Set(cells.flatMap((c) => c.tint ?? []))
     if (!free || tints.size > 1) continue
     const ranked = rankAt(img, grid, col, row, w, h, icons, cells.find((c) => c.bg)?.bg)
-    const hit = sureHit(w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked)
+    const hits = w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked
+    const hit = sureHit(hits) ?? clearHit(hits)
+    if (!hit && ranked[0]?.score >= SAME_ART && ranked[0].score > (unsure?.score ?? 0)) {
+      unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true }
+    }
     if (hit && (!best || hit.score > best.score)) best = { ref: hit.ref, w, h, score: hit.score }
   }
-  return best
+  return best ?? unsure
 }
 
 /** Marca a recompensa mais valiosa, quando há mais de uma com preço. */

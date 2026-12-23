@@ -44,7 +44,7 @@ O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 - **Inventário aberto:** valor de cada item reconhecido e o total em Divine embaixo da grade.
 - **Recompensas do Ritual:** valor de cada recompensa e uma ★ na mais valiosa (o custo em tributo não entra na conta).
 
-Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item reconhecido sem quantidade legível aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
+Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item sem quantidade legível, ou com desenho quase igual ao de outro (algumas runas e chaves), aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
 
 Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 

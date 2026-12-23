@@ -164,6 +164,14 @@ describe('preço por item', () => {
     expect(report.exalted).toBe(0)
   })
 
+  it('dois itens com o mesmo desenho viram "?" e ficam fora da soma', () => {
+    const g = get(grids, 'inventory')
+    const report = value(g, [icon(g, entry('Runa A', 'Runes', 5), 3, 3), icon(g, entry('Runa B', 'Runes', 90), 3, 3)])
+    // As duas runas azuis do print.
+    expect(report.items.map((i) => i.problem)).toEqual(['item', 'item'])
+    expect(report.exalted).toBe(0)
+  })
+
   it('Ritual: estrela só na recompensa mais valiosa', () => {
     const g = get(grids, 'ritual')
     const report = value(g, [
