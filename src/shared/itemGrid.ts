@@ -1,5 +1,5 @@
-/* Acha no print as grades de itens do jogo (inventário e recompensas do Ritual) e separa os
- * espaços ocupados. Como em stashTab.ts, só aritmética de pixels. */
+/* Acha no print as grades de itens do jogo (inventário, recompensas do Ritual e janelas de 12×12,
+ * como os Espólios de Guerra e as abas comuns do baú) e separa os espaços ocupados. Como em stashTab.ts, só aritmética de pixels. */
 import type { Img, Rect } from './stashTab'
 
 /** Lado de um espaço, linha incluída, numa tela de 1080 de altura. A interface cresce com a altura. */
@@ -7,8 +7,9 @@ const CELL_1080 = 52.67
 export const cellFor = (screenHeight: number): number => (CELL_1080 * screenHeight) / 1080
 
 const COLS = 12
-export type GridKind = 'inventory' | 'ritual'
-const ROWS: Record<GridKind, number> = { ritual: 10, inventory: 5 }
+/** `window`: 12×12, a grade dos Espólios de Guerra e das abas comuns do baú. */
+export type GridKind = 'inventory' | 'ritual' | 'window'
+const ROWS: Record<GridKind, number> = { window: 12, ritual: 10, inventory: 5 }
 
 export interface ItemGrid {
   kind: GridKind
@@ -136,10 +137,11 @@ function fitsOf({ v, h, width, height }: Lines, cell: number, kind: GridKind): F
   return fits
 }
 
-/** Os melhores encaixes que não se sobrepõem, disputados entre os dois tipos de grade. */
+/** Os melhores encaixes que não se sobrepõem, disputados entre os tipos de grade. */
 function findAt(lines: Lines, cell: number): ItemGrid[] {
   const { v, h, width, height } = lines
-  const fits = [...fitsOf(lines, cell, 'ritual'), ...fitsOf(lines, cell, 'inventory')].sort((a, b) => b.score - a.score)
+  const kinds = Object.keys(ROWS) as GridKind[]
+  const fits = kinds.flatMap((k) => fitsOf(lines, cell, k)).sort((a, b) => b.score - a.score)
   const out: ItemGrid[] = []
   const area = (g: Lattice): Rect => ({ x: g.x, y: g.y, width: g.cols * g.cell, height: g.rows * g.cell })
   for (const { kind, x, y } of fits) {
@@ -151,7 +153,7 @@ function findAt(lines: Lines, cell: number): ItemGrid[] {
   return out
 }
 
-/** Quase todas as linhas existem e a grade termina ali (uma aba do baú de 12×12 continua para fora). */
+/** Quase todas as linhas existem e a grade termina ali (a de 12×12 continua para fora de um encaixe de 10 ou 5 linhas). */
 function isWhole(lines: Lines, g: Lattice): boolean {
   for (const [axis, n] of [['v', g.cols], ['h', g.rows]] as const) {
     const shares = Array.from({ length: n + 1 }, (_, k) => lineShare(lines, g, axis, k))
@@ -208,6 +210,12 @@ function align(g: Lattice, v: Uint16Array, h: Uint16Array, width: number, height
   const cell = num / den
   return { ...g, cell, x: stat[0].at - stat[0].k * cell, y: stat[1].at - stat[1].k * cell }
 }
+
+/**
+ * As abas comuns do baú também são 12×12, mas ficam encostadas na esquerda da tela; a janela de
+ * escolher uma recompensa (Espólios de Guerra) abre no meio. Numa se soma tudo, na outra só um item é levado.
+ */
+export const isRewardGrid = (g: ItemGrid): boolean => g.kind === 'ritual' || (g.kind === 'window' && g.x > 3 * g.cell)
 
 /** Área de um item de w × h espaços, sem as linhas de fora. */
 export function itemRect(g: ItemGrid, col: number, row: number, w = 1, h = 1): Rect {
