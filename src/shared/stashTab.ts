@@ -276,6 +276,39 @@ export function sample(img: Img, x: number, y: number): [number, number, number]
   return img.order === 'rgba' ? [ch(0), ch(1), ch(2)] : [ch(2), ch(1), ch(0)]
 }
 
+/** Numeral branco no canto de baixo dos orbes melhorados, em unidades do espaço. */
+const TIER = { x0: 30, x1: 51.5, y0: 37.5, y1: 44.5 }
+
+/** 1 = sem numeral, 2 = "II" (Greater), 3 = "III" (Perfect); null = não deu para ter certeza. */
+export function readTier(img: Img, slot: Rect): 1 | 2 | 3 | null {
+  const unit = slot.width / SLOT
+  const step = 0.5
+  /** Pior ponto da coluna `u`, com folga de 1 unidade na altura. */
+  const column = (u: number): number => {
+    let best = 0
+    for (const dy of [-1, -0.5, 0, 0.5, 1]) {
+      let worst = 255
+      for (let v = TIER.y0; v <= TIER.y1 && worst > best; v += step) {
+        worst = Math.min(worst, ...sample(img, slot.x + u * unit, slot.y + (v + dy) * unit))
+      }
+      best = Math.max(best, worst)
+    }
+    return best
+  }
+  let bars = 0
+  let width = 0
+  for (let u = TIER.x0; u <= TIER.x1; u += step) {
+    if (column(u) >= 120) {
+      width += step
+      continue
+    }
+    if (width > 5) return null
+    if (width >= 1) bars++
+    width = 0
+  }
+  return bars === 0 ? 1 : bars === 2 || bars === 3 ? bars : null
+}
+
 export interface CountRead {
   value: number | null
   /** Parecença do pior algarismo com o modelo (0 a 1). */

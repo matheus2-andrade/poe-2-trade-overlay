@@ -1,3 +1,5 @@
+import type { MapLog } from './mapSession'
+
 /** Um item com preço, já normalizado a partir das respostas do poe.ninja. */
 export interface PriceEntry {
   /** Id estável do poe.ninja (ex.: "divine", "the-adorned"). */
@@ -43,6 +45,8 @@ export interface Settings {
   contact: string
   /** Letra do atalho de preço (Ctrl + letra). */
   priceKey: string
+  /** Letra do atalho que marca o começo de um mapa (Ctrl + Shift + letra). */
+  mapKey: string
   /** Segundos que a etiqueta de preço fica na tela. */
   popupSeconds: number
   /** Token do GitHub (só leitura) para baixar atualizações do repositório privado. */
@@ -119,26 +123,38 @@ export interface ScreenLabel {
   best?: boolean
 }
 
-/** Aba de moedas do baú: valor de cada pilha e o total, em coordenadas da tela. */
+/** Aba de moedas, inventário ou Ritual: valor de cada item e o total, em coordenadas da tela. */
 export interface StashView {
-  stacks: { x: number; y: number; width: number; height: number; text: string; ok: boolean }[]
+  stacks: { x: number; y: number; width: number; height: number; text: string; ok: boolean; best?: boolean; fontSize?: number }[]
+  summary?: StashSummary
+}
+
+export interface StashSummary {
+  title: string
+  /** Caixa baixa e larga, para caber embaixo da grade. */
+  compact?: boolean
+  /** Linha de aviso que não é problema de leitura. */
+  note?: string
   /** Onde desenhar o total. */
   area: { x: number; y: number; width: number; height: number }
-  total: string
-  exalted: string
+  total?: string
+  exalted?: string
   /** O que ficou fora da soma; vazio = total completo. */
   missing: string[]
 }
 
 export interface ScreenOverlayData {
   labels: ScreenLabel[]
-  stash?: StashView
+  views?: StashView[]
   /** Área lida, para a mensagem de "lendo…" ou "nada reconhecido". */
   region?: { x: number; y: number; width: number; height: number }
   status?: string
 }
 
 export interface OverlayApi {
+  getMaps(): Promise<MapLog>
+  clearMaps(): Promise<MapLog>
+  onMaps(cb: (log: MapLog) => void): () => void
   onScreen(cb: (data: ScreenOverlayData) => void): () => void
   version(): Promise<string>
   checkUpdates(): Promise<UpdateState>

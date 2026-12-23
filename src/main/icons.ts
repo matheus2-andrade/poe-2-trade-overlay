@@ -3,20 +3,22 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ICON, IconMatcher, type IconTemplate } from '../shared/iconMatch'
 import type { PriceEntry, PriceSnapshot } from '../shared/types'
-import { EXCHANGE_TYPES } from './prices/categories'
 
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>
 
 /** Downloads ao mesmo tempo: poucos, para não pesar no servidor de imagens. */
 const PARALLEL = 4
 
+/** Ícone guardado: largura ÷ altura do original e o desenho reduzido (RGBA em base64). */
+type Saved = [aspect: number, rgba: string]
+
 /**
- * Ícones das moedas do poe.ninja, baixados uma vez e guardados já reduzidos.
- * Servem para reconhecer os espaços livres da aba de moedas.
+ * Ícones do poe.ninja (moedas e únicos), baixados uma vez e guardados já reduzidos.
+ * Servem para reconhecer itens no baú, no inventário e no Ritual.
  */
 export class IconStore {
   private readonly file: string
-  private cache: Map<string, string> | null = null
+  private cache: Map<string, Saved> | null = null
   private running: Promise<void> | null = null
   private builtFor: PriceSnapshot | null = null
   matcher: IconMatcher<PriceEntry> | null = null
@@ -26,7 +28,7 @@ export class IconStore {
     private readonly fetchFn: FetchFn,
     private readonly userAgent: () => string
   ) {
-    this.file = join(dir, `icons-${ICON}.json`)
+    this.file = join(dir, `icons-${ICON}-v2.json`)
   }
 
   /** Baixa o que falta para esta tabela de preços e refaz o reconhecedor. */
@@ -38,7 +40,7 @@ export class IconStore {
 
   private async doSync(snap: PriceSnapshot): Promise<void> {
     const cache = (this.cache ??= await this.load())
-    const wanted = snap.items.filter((i) => i.icon && (EXCHANGE_TYPES as readonly string[]).includes(i.category))
+    const wanted = snap.items.filter((i) => i.icon)
     // Com o que já existe o atalho funciona enquanto o resto baixa.
     if (!this.matcher) this.build(wanted, cache)
 
@@ -72,24 +74,24 @@ export class IconStore {
     this.builtFor = snap
   }
 
-  private build(items: PriceEntry[], cache: Map<string, string>): void {
+  private build(items: PriceEntry[], cache: Map<string, Saved>): void {
     const icons: IconTemplate<PriceEntry>[] = []
     for (const ref of items) {
-      const b64 = cache.get(ref.icon!)
-      if (b64) icons.push({ ref, rgba: new Uint8Array(Buffer.from(b64, 'base64')) })
+      const saved = cache.get(ref.icon!)
+      if (saved) icons.push({ ref, aspect: saved[0], rgba: new Uint8Array(Buffer.from(saved[1], 'base64')) })
     }
     this.matcher = icons.length ? new IconMatcher(icons) : null
   }
 
-  private async load(): Promise<Map<string, string>> {
+  private async load(): Promise<Map<string, Saved>> {
     try {
-      return new Map(Object.entries(JSON.parse(await readFile(this.file, 'utf8')) as Record<string, string>))
+      return new Map(Object.entries(JSON.parse(await readFile(this.file, 'utf8')) as Record<string, Saved>))
     } catch {
       return new Map()
     }
   }
 
-  private async save(cache: Map<string, string>): Promise<void> {
+  private async save(cache: Map<string, Saved>): Promise<void> {
     await mkdir(this.dir, { recursive: true })
     const tmp = `${this.file}.tmp`
     await writeFile(tmp, JSON.stringify(Object.fromEntries(cache)))
@@ -98,7 +100,7 @@ export class IconStore {
 }
 
 /** O nativeImage não abre .webp, então quem decodifica e reduz é o Chromium, numa janela escondida. */
-async function decode(win: BrowserWindow, bytes: Buffer): Promise<string> {
+async function decode(win: BrowserWindow, bytes: Buffer): Promise<Saved> {
   return (await win.webContents.executeJavaScript(`(async () => {
     const bytes = Uint8Array.from(atob('${bytes.toString('base64')}'), (c) => c.charCodeAt(0))
     const bmp = await createImageBitmap(new Blob([bytes]))
@@ -109,6 +111,6 @@ async function decode(win: BrowserWindow, bytes: Buffer): Promise<string> {
     ctx.drawImage(bmp, (${ICON} - w) / 2, (${ICON} - h) / 2, w, h)
     let s = ''
     for (const b of ctx.getImageData(0, 0, ${ICON}, ${ICON}).data) s += String.fromCharCode(b)
-    return btoa(s)
-  })()`)) as string
+    return [bmp.width / bmp.height, btoa(s)]
+  })()`)) as Saved
 }
