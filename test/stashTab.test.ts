@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
+import { countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
 import { missingText, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -40,10 +40,10 @@ function paint(img: Img, r: Rect, rgb: number[]): Img {
 
 const tab = load('aba-moedas-pt.png')
 const counts = JSON.parse(readFileSync(join(__dirname, 'fixtures/aba-moedas-pt.json'), 'utf8')) as (number | null)[]
-const fit = findCurrencyTab(tab)!
+const fit = findStashTab(tab)!
 
 const read = (img: Img): (number | null | string)[] => {
-  const f = findCurrencyTab(img)!
+  const f = findStashTab(img)!
   return CURRENCY_TAB.map((s) => {
     const r = slotRect(f, s)
     const state = slotState(img, r)
@@ -61,14 +61,85 @@ describe('aba de moedas do baú', () => {
   })
 
   it('não confunde outras telas com a aba', () => {
-    expect(findCurrencyTab(load('runas-pt.png'))).toBeNull()
-    expect(findCurrencyTab(load('runas2-pt.png'))).toBeNull()
+    expect(findStashTab(load('runas-pt.png'))).toBeNull()
+    expect(findStashTab(load('runas2-pt.png'))).toBeNull()
   })
 
   it('número ilegível fica como não lido, nunca vira 1', () => {
     const r = slotRect(fit, CURRENCY_TAB[0])
     const dirty = paint(tab, { x: r.x + 14, y: r.y + 4, width: 5, height: 5 }, [230, 230, 230])
     expect(readCount(countPatch(dirty, r)).value).toBeNull()
+  })
+})
+
+describe('aba de essências do baú', () => {
+  const essences = load('aba-essencias-pt.png')
+  const type = (name: string): string => `Essence of ${name}`
+  /** Lesser, normal, Greater e Perfect de cada linha, contadas no print. */
+  const expected: Record<string, number[]> = {
+    'the Body': [0, 0, 4, 0],
+    'the Mind': [0, 1, 3, 1],
+    Enhancement: [2, 2, 6, 1],
+    Flames: [0, 1, 2, 0],
+    Insulation: [2, 1, 5, 0],
+    Ice: [0, 1, 2, 1],
+    Thawing: [0, 1, 1, 0],
+    Electricity: [0, 1, 3, 2],
+    Grounding: [0, 1, 4, 1],
+    Ruin: [0, 0, 2, 1],
+    Command: [1, 0, 2, 1],
+    Abrasion: [1, 0, 6, 1],
+    Sorcery: [2, 1, 4, 1],
+    Haste: [0, 0, 1, 0],
+    Alacrity: [0, 1, 4, 0],
+    Seeking: [1, 2, 2, 0],
+    Battle: [1, 1, 3, 2],
+    'the Infinite': [0, 0, 1, 3],
+    Opulence: [0, 0, 0, 0]
+  }
+  const readEssences = (img: Img): Record<string, unknown> => {
+    const f = findStashTab(img)!
+    expect(f.kind).toBe('essence')
+    const out: Record<string, unknown> = {}
+    ESSENCE_TAB.forEach((s, i) => {
+      const state = slotState(img, slotRect(f, s))
+      if (state !== 'empty') out[s.item ?? `livre ${i}`] = state === 'filled' ? readSlotCount(img, f, s).value : state
+    })
+    return out
+  }
+  const all = Object.fromEntries(
+    Object.entries(expected).flatMap(([name, counts]) =>
+      counts.flatMap((n, i) => (n ? [[['Lesser ', '', 'Greater ', 'Perfect '][i] + type(name), n]] : []))
+    )
+  )
+
+  it('lê todas as pilhas do print do Matheus', () => {
+    expect(readEssences(essences)).toEqual(all)
+  })
+
+  it.each([0.9, 1.33, 2])('lê em outra resolução (%s×)', (k) => {
+    expect(readEssences(resize(essences, k))).toEqual(all)
+  })
+
+  it('aba especial desconhecida não vira aba de moedas', () => {
+    // Só a metade direita: espaços do mesmo tamanho e distância dos da aba de moedas, em outro desenho.
+    const width = 600
+    const from = 360
+    const data = new Uint8Array(width * essences.height * 4)
+    for (let y = 0; y < essences.height; y++) {
+      const o = (y * essences.width + from) * 4
+      data.set(essences.data.subarray(o, o + width * 4), y * width * 4)
+    }
+    expect(findStashTab({ ...essences, data, width })).toBeNull()
+  })
+
+  it('cobra cada essência pelo preço dela', () => {
+    const items = ESSENCE_TAB.flatMap((s, i) => (s.item ? [{ id: s.item, name: s.item, category: 'Essences', exalted: i + 1, divine: 0 }] : []))
+    const index = new Map(items.map((e) => [e.name.toLowerCase(), [e]]))
+    const report = valueStash(essences, findStashTab(essences)!, { index, divineInExalted: 200, icons: null })
+    const price = (name: string): number => items.find((e) => e.name === name)!.exalted
+    expect(missingText(report)).toEqual([])
+    expect(report.exalted).toBe(Object.entries(all).reduce((t, [name, n]) => t + price(name) * n, 0))
   })
 })
 

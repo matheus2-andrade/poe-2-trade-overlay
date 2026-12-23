@@ -1,4 +1,4 @@
-/* Reconhece a aba de moedas do baú num print do jogo e lê a quantidade de cada pilha.
+/* Reconhece as abas de moedas e de essências do baú num print do jogo e lê a quantidade de cada pilha.
  * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
  *
  * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
@@ -22,7 +22,7 @@ export interface Rect {
 export interface TabSlot {
   x: number
   y: number
-  /** Nome em inglês do item, nos espaços fixos. Os 14 de baixo aceitam qualquer moeda. */
+  /** Nome em inglês do item, nos espaços fixos. Os sem nome aceitam qualquer item. */
   item?: string
 }
 
@@ -35,7 +35,7 @@ const tiers = (y: number, name: string): TabSlot[] => [
   { x: 122, y, item: `Perfect ${name}` }
 ]
 
-/** Posição de cada espaço, a partir do primeiro (Orb of Transmutation). */
+/** Posição de cada espaço, a partir do primeiro (Orb of Transmutation). Os 14 de baixo aceitam qualquer moeda. */
 export const CURRENCY_TAB: TabSlot[] = [
   ...tiers(0, 'Orb of Transmutation'),
   ...tiers(67, 'Orb of Augmentation'),
@@ -67,10 +67,50 @@ export const CURRENCY_TAB: TabSlot[] = [
   ...[472, 533].flatMap((y) => [88, 149, 209.5, 270, 331, 392, 452].map((x) => ({ x, y })))
 ]
 
-/** Vão livre da aba (entre o espaço grande e o pergaminho), onde cabe o total sem cobrir nada. */
-export const TOTAL_AREA: Rect = { x: 346, y: 288, width: 186, height: 98 }
+/** Uma linha por essência: Lesser, normal, Greater e Perfect (a moldura dourada da última é mais larga). */
+const essences = (x: number, names: string[]): TabSlot[] =>
+  names.flatMap((name, row) =>
+    ['Lesser ', '', 'Greater ', 'Perfect '].map((tier, i) => ({
+      x: x + [0, 60.2, 120.4, 184.3][i],
+      y: row * 67.5,
+      item: `${tier}Essence of ${name}`
+    }))
+  )
+
+/** Aba de essências, a partir do primeiro espaço (Lesser Essence of the Body). Conferida com os ícones do poe.ninja. */
+export const ESSENCE_TAB: TabSlot[] = [
+  ...essences(0, ['the Body', 'the Mind', 'Enhancement', 'Flames', 'Insulation', 'Ice', 'Thawing', 'Electricity', 'Grounding', 'Ruin']),
+  ...essences(401, ['Command', 'Abrasion', 'Sorcery', 'Haste', 'Alacrity', 'Seeking', 'Battle', 'the Infinite', 'Opulence']),
+  { x: 262.4, y: 472.5, item: 'Essence of Hysteria' },
+  { x: 323.8, y: 472.5, item: 'Essence of Horror' },
+  { x: 262.4, y: 540, item: 'Essence of Delirium' },
+  { x: 323.8, y: 540, item: 'Essence of Insanity' },
+  { x: 262.4, y: 607.5, item: 'Essence of the Abyss' },
+  { x: 323.8, y: 607.5, item: 'Essence of the Breach' },
+  ...[270, 337.5].flatMap((y) => [262.4, 323.8].map((x) => ({ x, y })))
+]
+
+export interface TabLayout {
+  slots: TabSlot[]
+  /** Tamanho dos números em relação aos espaços: o jogo encolhe algumas abas, mas não os números. */
+  text: number
+  /** Vão livre da aba, onde cabe o total sem cobrir nenhum espaço. */
+  total: Rect
+  /** O vão é baixo: o total sai em uma linha, com os avisos embaixo. */
+  compact?: boolean
+}
+
+export const TABS = {
+  // Entre o espaço grande e o pergaminho.
+  currency: { slots: CURRENCY_TAB, text: 1, total: { x: 346, y: 288, width: 186, height: 98 } },
+  // Embaixo da última linha da direita.
+  essence: { slots: ESSENCE_TAB, text: 1 / 0.9, total: { x: 396, y: 606, width: 248, height: 50 }, compact: true }
+} satisfies Record<string, TabLayout>
+
+export type TabKind = keyof typeof TABS
 
 export interface TabFit {
+  kind: TabKind
   /** Canto do primeiro espaço no print, em pixels. */
   x: number
   y: number
@@ -131,32 +171,58 @@ function navySquares(mask: Uint8Array, width: number, height: number): Rect[] {
   return out
 }
 
+/** Largura da área das abas e quanto dela olhar em volta de um encaixe, em unidades. */
+const TAB_WIDTH = 650
+/** Parte dos espaços que a descrição de um item pode encobrir; acima disso, as molduras não são as desta aba. */
+const MAX_HIDDEN = 0.5
+
 /**
- * Procura o desenho da aba de moedas no print. Devolve null quando não é essa aba:
- * outras abas e o inventário também têm quadrados azuis, mas não nestas posições.
+ * Procura no print uma aba de desenho conhecido. Devolve null nas outras: abas especiais têm espaços
+ * do mesmo tamanho e distância, e um encaixe parcial cobraria um item pelo preço de outro.
  */
-export function findCurrencyTab(img: Img): TabFit | null {
+export function findStashTab(img: Img): TabFit | null {
   const squares = navySquares(navyMask(img), img.width, img.height)
+  let best: TabFit | null = null
+  for (const kind of Object.keys(TABS) as TabKind[]) {
+    const fit = fitTab(img, squares, kind)
+    if (fit && (!best || fit.matched > best.matched)) best = fit
+  }
+  return best
+}
+
+function fitTab(img: Img, squares: Rect[], kind: TabKind): TabFit | null {
+  const { slots } = TABS[kind]
+  // Muitos pares levam ao mesmo encaixe, e conferir as molduras é a parte demorada.
+  const checked = new Map<string, boolean>()
+  const framed = (fit: TabFit): boolean => {
+    const key = `${Math.round(fit.x)},${Math.round(fit.y)},${fit.scale.toFixed(2)}`
+    let ok = checked.get(key)
+    if (ok === undefined) {
+      ok = slots.filter((s) => slotState(img, slotRect(fit, s)) === 'hidden').length <= MAX_HIDDEN * slots.length
+      checked.set(key, ok)
+    }
+    return ok
+  }
   let best: { fit: TabFit; share: number } | null = null
   for (const scale of new Set(squares.map((s) => (s.width + s.height) / 2 / SLOT))) {
     const same = squares.filter((s) => Math.abs((s.width + s.height) / 2 / SLOT / scale - 1) < 0.05)
     if (same.length < 4) continue
     const tol = 3 * scale
     for (const a of same) {
-      for (const slot of CURRENCY_TAB) {
+      for (const slot of slots) {
         const ox = a.x - slot.x * scale
         const oy = a.y - slot.y * scale
-        const pairs = pairUp(same, ox, oy, scale, tol)
+        const pairs = pairUp(slots, same, ox, oy, scale, tol)
         if (pairs.length < 4 || (best && pairs.length < best.fit.matched)) continue
-        const fit = refine(pairs) ?? { x: ox, y: oy, scale }
-        // Dentro da área da aba, quase todo quadrado azul tem que cair num espaço conhecido.
+        const at = refine(pairs) ?? { x: ox, y: oy, scale }
+        // Em volta, inclusive à esquerda do primeiro espaço, quase todo quadrado azul tem que cair num espaço conhecido.
         const inside = same.filter(
-          (s) =>
-            s.x >= fit.x - 10 * scale && s.x <= fit.x + 560 * scale && s.y >= fit.y - 10 * scale && s.y <= fit.y + 560 * scale
+          (s) => Math.abs(s.x - at.x) <= TAB_WIDTH * scale && Math.abs(s.y - at.y) <= TAB_WIDTH * scale
         ).length
         const share = pairs.length / Math.max(1, inside)
-        if (share < 0.8) continue
-        if (!best || pairs.length > best.fit.matched || share > best.share) best = { fit: { ...fit, matched: pairs.length }, share }
+        if (share < 0.8 || (best && pairs.length === best.fit.matched && share <= best.share)) continue
+        const fit: TabFit = { kind, ...at, matched: pairs.length }
+        if (framed(fit)) best = { fit, share }
       }
     }
   }
@@ -165,9 +231,9 @@ export function findCurrencyTab(img: Img): TabFit | null {
 
 type Pair = { s: Rect; slot: TabSlot }
 
-function pairUp(squares: Rect[], ox: number, oy: number, scale: number, tol: number): Pair[] {
+function pairUp(slots: TabSlot[], squares: Rect[], ox: number, oy: number, scale: number, tol: number): Pair[] {
   const out: Pair[] = []
-  for (const slot of CURRENCY_TAB) {
+  for (const slot of slots) {
     const s = squares.find((q) => Math.abs(q.x - ox - slot.x * scale) <= tol && Math.abs(q.y - oy - slot.y * scale) <= tol)
     if (s) out.push({ s, slot })
   }
@@ -196,10 +262,21 @@ export function slotRect(fit: TabFit, slot: TabSlot): Rect {
   return { x: fit.x + slot.x * fit.scale, y: fit.y + slot.y * fit.scale, width: SLOT * fit.scale, height: SLOT * fit.scale }
 }
 
+/** Quantidade da pilha neste espaço, no tamanho de número da aba. */
+export function readSlotCount(img: Img, fit: TabFit, slot: TabSlot): CountRead {
+  const r = slotRect(fit, slot)
+  const { text } = TABS[fit.kind]
+  return readCount(countPatch(img, { ...r, width: r.width * text, height: r.height * text }))
+}
+
 export type SlotState = 'filled' | 'empty' | 'hidden'
 
+/** Brilho que só o desenho de um item de verdade alcança. */
+const LIT = 110
+
 /**
- * Ocupado = tem o azul-marinho nos cantos (vazio fica marrom ou preto).
+ * Ocupado = tem o azul-marinho nos cantos (vazio fica marrom ou preto) ou um desenho aceso: o brilho
+ * das essências Perfect cobre o azul, e o desenho apagado do espaço vazio nunca passa de 65.
  * Escondido = fora do print, ou a moldura não aparece dos quatro lados (a descrição de um item
  * por cima, por exemplo): não dá para dizer se tem algo ali.
  */
@@ -236,7 +313,16 @@ export function slotState(img: Img, r: Rect): SlotState {
       if (img.data[o + bi] - Math.max(img.data[o + ri], img.data[o + 1]) >= 10) blue++
     }
   }
-  return blue / n > 0.3 ? 'filled' : 'empty'
+  if (blue / n > 0.3) return 'filled'
+  let lit = 0
+  let all = 0
+  for (let y = Math.ceil(r.y + edge); y < r.y + r.height - edge; y++) {
+    for (let x = Math.ceil(r.x + edge); x < r.x + r.width - edge; x++, all++) {
+      const o = (y * img.width + x) * 4
+      if (Math.max(img.data[o], img.data[o + 1], img.data[o + 2]) > LIT) lit++
+    }
+  }
+  return lit / all > 0.1 ? 'filled' : 'empty'
 }
 
 // ---- Quantidade ----

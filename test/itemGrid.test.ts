@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { markBest, pickTier, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
-import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
+import { countPatch, CURRENCY_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
 import type { PriceEntry } from '../src/shared/types'
 
 function load(file: string): Img {
@@ -104,7 +104,7 @@ describe('grades de itens', () => {
 describe('versões dos orbes', () => {
   it('lê o numeral dos orbes da aba de moedas', () => {
     const tab = load('aba-moedas-pt.png')
-    const fit = findCurrencyTab(tab)!
+    const fit = findStashTab(tab)!
     const tiers = CURRENCY_TAB.slice(0, 15)
       .map((s, i) => ({ r: slotRect(fit, s), want: (i % 3) + 1 }))
       .filter((s) => slotState(tab, s.r) === 'filled')
