@@ -53,6 +53,10 @@ export interface Settings {
   updateToken: string
 }
 
+/** Abas da janela do app, na ordem em que aparecem. */
+export const TABS = ['prices', 'commands', 'maps', 'settings'] as const
+export type TabId = (typeof TABS)[number]
+
 export type UpdateState =
   | { state: 'idle' }
   | { state: 'disabled'; reason: string }
@@ -152,6 +156,8 @@ export interface ScreenOverlayData {
 }
 
 export interface OverlayApi {
+  /** O menu da bandeja pediu uma aba específica. */
+  onOpenTab(cb: (tab: TabId) => void): () => void
   getMaps(): Promise<MapLog>
   clearMaps(): Promise<MapLog>
   onMaps(cb: (log: MapLog) => void): () => void

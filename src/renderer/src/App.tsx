@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
-import { formatPrice } from '../../shared/lookup'
-import { summarize, type MapLog } from '../../shared/mapSession'
-import type { PriceEntry, PriceState, Settings, UpdateState } from '../../shared/types'
+import { useEffect, useState } from 'react'
+import type { MapLog } from '../../shared/mapSession'
+import { TABS, type PriceState, type Settings, type TabId, type UpdateState } from '../../shared/types'
+import { Commands } from './Commands'
+import { categoryName, fmtDate } from './format'
+import { Maps } from './Maps'
+import { DEFAULT_FILTERS, Prices } from './Prices'
+import { SettingsPage } from './SettingsPage'
 
-type SortKey = 'name' | 'category' | 'exalted' | 'volume'
-
-const fmtDate = (iso: string | null | undefined): string =>
-  iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', maps: 'Lucro por mapa', settings: 'Configurações' }
 
 export function App(): React.JSX.Element {
+  const [tab, setTab] = useState<TabId>('prices')
   const [state, setState] = useState<PriceState | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('all')
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'exalted', desc: true })
-  const [showSettings, setShowSettings] = useState(false)
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [version, setVersion] = useState('')
   const [maps, setMaps] = useState<MapLog | null>(null)
-  const [showMaps, setShowMaps] = useState(false)
   const [update, setUpdate] = useState<UpdateState>({ state: 'idle' })
 
   useEffect(() => {
@@ -26,71 +24,34 @@ export function App(): React.JSX.Element {
     void window.overlay.version().then(setVersion)
     void window.overlay.getUpdateState().then(setUpdate)
     void window.overlay.getMaps().then(setMaps)
-    const offMaps = window.overlay.onMaps(setMaps)
-    const offUpdate = window.overlay.onUpdate(setUpdate)
-    const offState = window.overlay.onState(setState)
-    return () => {
-      offUpdate()
-      offMaps()
-      offState()
-    }
+    const off = [
+      window.overlay.onMaps(setMaps),
+      window.overlay.onUpdate(setUpdate),
+      window.overlay.onState(setState),
+      window.overlay.onOpenTab(setTab)
+    ]
+    return () => off.forEach((f) => f())
   }, [])
 
   const snap = state?.snapshot
-  const categories = useMemo(() => [...new Set(snap?.items.map((i) => i.category) ?? [])].sort(), [snap])
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const list = (snap?.items ?? []).filter(
-      (i) => (category === 'all' || i.category === category) && (!q || i.name.toLowerCase().includes(q))
-    )
-    const dir = sort.desc ? -1 : 1
-    const val = (i: PriceEntry): string | number => (sort.key === 'volume' ? (i.volume ?? 0) : i[sort.key])
-    return list.sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0)).slice(0, 500)
-  }, [snap, query, category, sort])
-
-  const toggleSort = (key: SortKey): void =>
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'name' && key !== 'category' }))
-
   const status = state?.status
-  const updating = status?.state === 'updating'
-
   const save = async (patch: Partial<Settings>): Promise<void> => setSettings(await window.overlay.setSettings(patch))
 
   return (
     <div className="app">
       <header>
-        <div className="title">
-          <h1>PoE2 Trade Overlay</h1>
-          <span className="phase">v{version} · Ctrl+{settings?.priceKey ?? 'D'} sobre um item · Ctrl+Shift+{settings?.priceKey ?? 'D'} no inventário, Ritual, aba de moedas ou tela de escolha · Ctrl+Shift+{settings?.mapKey ?? 'M'} começa um mapa</span>
-        </div>
-        <div className="meta">
-          <span>
-            Liga: <b>{snap?.league.name ?? '—'}</b>
-          </span>
-          <span>
-            1 Divine = <b>{snap ? `${snap.divineInExalted} ex` : '—'}</b>
-          </span>
-          <span>
-            Atualizado: <b>{fmtDate(snap?.fetchedAt)}</b>
-          </span>
-          <span>
-            Próxima: <b>{fmtDate(state?.nextRefreshAt)}</b>
-          </span>
-          <button disabled={updating} onClick={() => void window.overlay.refresh()}>
-            {updating ? `Atualizando ${status.done}/${status.total}…` : 'Atualizar agora'}
-          </button>
-          <button className="ghost" onClick={() => setShowMaps((v) => !v)}>
-            Lucro por mapa
-          </button>
-          <button className="ghost" onClick={() => setShowSettings((v) => !v)}>
-            Configurações
-          </button>
-        </div>
+        <h1>PoE2 Trade Overlay</h1>
+        <Tabs tab={tab} setTab={setTab} />
       </header>
 
-      <UpdateBar update={update} />
-
+      {update.state === 'ready' && (
+        <div className="banner action">
+          <span>A versão {update.version} está pronta.</span>
+          <button className="small" onClick={() => void window.overlay.installUpdate()}>
+            Reiniciar e atualizar
+          </button>
+        </div>
+      )}
       {status?.state === 'error' && (
         <div className="banner error">
           Falha ao atualizar ({fmtDate(status.at)}): {status.message}
@@ -101,240 +62,76 @@ export function App(): React.JSX.Element {
         <div className="banner">Sem conexão com o poe.ninja: mostrando o último cache salvo.</div>
       )}
       {snap && snap.failedCategories.length > 0 && (
-        <div className="banner">Categorias que falharam nesta coleta (mantidos os valores anteriores): {snap.failedCategories.join(', ')}</div>
-      )}
-
-      {showSettings && settings && (
-        <section className="settings">
-          <label>
-            Liga
-            <select value={settings.league} onChange={(e) => void save({ league: e.target.value })}>
-              <option value="auto">Automática (liga atual)</option>
-              {state?.leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Atualizar a cada (min, mínimo 30)
-            <input
-              type="number"
-              min={30}
-              step={5}
-              defaultValue={settings.refreshMinutes}
-              onBlur={(e) => void save({ refreshMinutes: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            Atalho de preço (Ctrl + letra)
-            <input
-              type="text"
-              maxLength={1}
-              style={{ width: 60, textTransform: 'uppercase' }}
-              defaultValue={settings.priceKey}
-              onBlur={(e) => void save({ priceKey: e.target.value })}
-            />
-          </label>
-          <label>
-            Atalho de começo de mapa (Ctrl + Shift + letra)
-            <input
-              key={settings.mapKey}
-              type="text"
-              maxLength={1}
-              style={{ width: 60, textTransform: 'uppercase' }}
-              defaultValue={settings.mapKey}
-              onBlur={(e) => void save({ mapKey: e.target.value })}
-            />
-          </label>
-          <label>
-            Etiqueta fica na tela (s)
-            <input
-              type="number"
-              min={2}
-              max={60}
-              defaultValue={settings.popupSeconds}
-              onBlur={(e) => void save({ popupSeconds: Number(e.target.value) })}
-            />
-          </label>
-          <label>
-            Token do GitHub para atualizações (só leitura)
-            <input
-              type="password"
-              placeholder="github_pat_…"
-              defaultValue={settings.updateToken}
-              onBlur={(e) => void save({ updateToken: e.target.value })}
-            />
-          </label>
-          <label>
-            Contato no User-Agent (opcional, o poe.ninja pede)
-            <input
-              type="text"
-              placeholder="ex.: seu Discord ou e-mail"
-              defaultValue={settings.contact}
-              onBlur={(e) => void save({ contact: e.target.value })}
-            />
-          </label>
-        </section>
-      )}
-
-      {showMaps && maps && <Maps log={maps} divine={snap?.divineInExalted ?? 0} mapKey={settings?.mapKey ?? 'M'} priceKey={settings?.priceKey ?? 'D'} />}
-
-      <div className="filters">
-        <input autoFocus placeholder="Buscar item…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="all">Todas as categorias ({snap?.items.length ?? 0})</option>
-          {categories.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {!snap ? (
-        <div className="empty">{updating ? 'Baixando preços do poe.ninja…' : 'Nenhum preço ainda. Clique em “Atualizar agora”.'}</div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th />
-                <th onClick={() => toggleSort('name')}>Item</th>
-                <th onClick={() => toggleSort('category')}>Categoria</th>
-                <th className="num" onClick={() => toggleSort('exalted')}>
-                  Preço
-                </th>
-                <th className="num" onClick={() => toggleSort('exalted')}>
-                  Exalted
-                </th>
-                <th className="num" onClick={() => toggleSort('exalted')}>
-                  Divine
-                </th>
-                <th className="num" onClick={() => toggleSort('volume')}>
-                  Volume
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((i) => (
-                <tr key={`${i.category}|${i.id}|${i.variant ?? ''}`}>
-                  <td className="icon">{i.icon && <img src={i.icon} alt="" loading="lazy" />}</td>
-                  <td>
-                    {i.name}
-                    {i.variant && <span className="variant"> ({i.variant})</span>}
-                  </td>
-                  <td className="cat">{i.category}</td>
-                  <td className="num price">{formatPrice(i)}</td>
-                  <td className="num">{i.exalted.toLocaleString('pt-BR')}</td>
-                  <td className="num">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
-                  <td className="num dim">{i.volume?.toLocaleString('pt-BR') ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="banner">
+          Categorias que falharam nesta coleta (mantidos os valores anteriores): {snap.failedCategories.map(categoryName).join(', ')}
         </div>
       )}
-      <footer>Preços: poe.ninja · App pessoal, não afiliado à Grinding Gear Games.</footer>
+
+      <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'prices' && <Prices state={state} filters={filters} setFilters={setFilters} />}
+        {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} />}
+        {tab === 'maps' && settings && maps && <Maps log={maps} divine={snap?.divineInExalted ?? 0} settings={settings} />}
+        {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
+      </main>
+
+      <footer>
+        <span>Preços: poe.ninja · App pessoal, não afiliado à Grinding Gear Games.</span>
+        <UpdateStatus update={update} version={version} />
+      </footer>
     </div>
   )
 }
 
-/** Valor com sinal: em Divine a partir de 1, senão em Exalted. */
-function signed(exalted: number, divine: number): string {
-  const inDiv = divine > 0 && Math.abs(exalted) >= divine
-  const v = inDiv ? exalted / divine : exalted
-  const text = Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: inDiv ? 2 : 1 })
-  return `${v < 0 ? '−' : '+'}${text} ${inDiv ? 'div' : 'ex'}`
-}
-
-function Maps(p: { log: MapLog; divine: number; mapKey: string; priceKey: string }): React.JSX.Element {
-  const sum = summarize(p.log.maps)
+function Tabs({ tab, setTab }: { tab: TabId; setTab: (t: TabId) => void }): React.JSX.Element {
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]
+    setTab(next)
+    document.getElementById(`tab-${next}`)?.focus()
+  }
   return (
-    <section className="maps">
-      <div className="maps-head">
-        <span>
-          Mapas medidos: <b>{sum.maps}</b>
-        </span>
-        <span>
-          Lucro total: <b>{signed(sum.exalted, p.divine)}</b>
-        </span>
-        {sum.maps > 0 && (
-          <span>
-            Média por mapa: <b>{signed(sum.exalted / sum.maps, p.divine)}</b>
-          </span>
-        )}
-        {sum.minutes >= 1 && (
-          <span>
-            Por hora: <b>{signed((sum.exalted / sum.minutes) * 60, p.divine)}</b>
-          </span>
-        )}
-        {p.log.maps.length > 0 && (
-          <button className="ghost small" onClick={() => confirm('Apagar o histórico de mapas?') && void window.overlay.clearMaps()}>
-            Apagar histórico
-          </button>
-        )}
-      </div>
-      {p.log.maps.length === 0 ? (
-        <p>
-          Com o inventário aberto, aperte Ctrl+Shift+{p.mapKey} ao começar o mapa e Ctrl+Shift+{p.priceKey} no fim, antes de guardar os itens no baú.
-        </p>
-      ) : (
-        <div className="maps-list">
-          <table>
-            <tbody>
-              {p.log.maps.map((m) => (
-                <tr key={m.number}>
-                  <td>Mapa {m.number}</td>
-                  <td>{fmtDate(m.startedAt)}</td>
-                  <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
-                  <td className={`num ${m.profitExalted === undefined ? 'dim' : m.profitExalted < 0 ? 'loss' : 'price'}`}>
-                    {m.profitExalted === undefined ? 'sem leitura no fim' : signed(m.profitExalted, p.divine)}
-                    {m.partial && ' (parcial)'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <div className="tabs" role="tablist" onKeyDown={onKeyDown}>
+      {TABS.map((t) => (
+        <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="panel" tabIndex={t === tab ? 0 : -1} onClick={() => setTab(t)}>
+          {TAB_NAMES[t]}
+        </button>
+      ))}
+    </div>
   )
 }
 
-function UpdateBar({ update }: { update: UpdateState }): React.JSX.Element {
-  const check = (): void => void window.overlay.checkUpdates()
-  let text: string
+function updateText(update: UpdateState): string {
   switch (update.state) {
     case 'checking':
-      text = 'Procurando atualização…'
-      break
+      return 'Procurando atualização…'
     case 'none':
-      text = `App atualizado (conferido às ${new Date(update.checkedAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}).`
-      break
+      return `App atualizado (conferido às ${new Date(update.checkedAt).toLocaleTimeString('pt-BR', { timeStyle: 'short' })})`
     case 'downloading':
-      text = `Baixando a versão ${update.version}… ${update.percent}%`
-      break
-    case 'ready':
-      text = `A versão ${update.version} está pronta.`
-      break
+      return `Baixando a versão ${update.version}… ${update.percent}%`
     case 'disabled':
-      text = update.reason
-      break
+      return update.reason
     case 'error':
-      text = `Não deu para checar atualizações: ${update.message}`
-      break
+      return `Não deu para checar atualizações: ${update.message}`
     default:
-      text = ''
+      return ''
   }
+}
+
+function UpdateStatus({ update, version }: { update: UpdateState; version: string }): React.JSX.Element {
+  const text = updateText(update)
   return (
-    <div className={`updatebar ${update.state}`}>
-      <span>{text}</span>
-      {update.state === 'ready' ? (
-        <button onClick={() => void window.overlay.installUpdate()}>Reiniciar e atualizar</button>
-      ) : (
-        <button className="ghost small" disabled={update.state === 'checking' || update.state === 'downloading'} onClick={check}>
+    <div className="update">
+      <span className={update.state === 'error' ? 'loss' : undefined}>
+        v{version}
+        {text && ` · ${text}`}
+      </span>
+      {update.state !== 'ready' && (
+        <button
+          className="ghost small"
+          disabled={update.state === 'checking' || update.state === 'downloading'}
+          onClick={() => void window.overlay.checkUpdates()}
+        >
           Checar atualizações
         </button>
       )}

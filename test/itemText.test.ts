@@ -83,7 +83,7 @@ describe('priceCheck', () => {
   })
   it('runa com pilha grande', () => {
     const r = priceCheck(idx, parseItemText(rune)!)
-    expect(r).toMatchObject({ kind: 'priced', unit: '0.5 ex', total: '2.1 div' })
+    expect(r).toMatchObject({ kind: 'priced', unit: '0,5 ex', total: '2,1 div' })
   })
 })
 
