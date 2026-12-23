@@ -8,14 +8,6 @@ export function fmtWhen(iso: string | null | undefined): string {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('pt-BR', { timeStyle: 'short' }) : fmtDate(iso)
 }
 
-/** Para buscar sem depender de maiúsculas, acentos ou do tipo de apóstrofo. */
-export const searchable = (s: string): string =>
-  s
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/’/g, "'")
-    .toLowerCase()
-
 const CATEGORIES: Record<string, string> = {
   Currency: 'Moedas',
   Fragments: 'Fragmentos',

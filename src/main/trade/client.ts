@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import type { ParsedItem } from '../../shared/itemText'
-import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, matchMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
+import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, matchMods, namePairs, portugueseNames, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
 import { buildTradeQuery, summarize } from '../../shared/tradeQuery'
 import type { TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
@@ -22,6 +22,7 @@ type PostFn = (
 export class TradeClient {
   private readonly http: CachedHttp
   private translation: Map<string, string> | null = null
+  private ptNames: Record<string, string> | null = null
   private currencyNames = new Map<string, string>()
   private bases: Partial<Record<'en' | 'pt', string[]>> = {}
   private matchers: Partial<Record<'en' | 'pt', StatMatcher[]>> = {}
@@ -66,13 +67,20 @@ export class TradeClient {
         enStaticData,
         await get<TradeStaticData>(`${host('pt')}/api/trade2/data/static`)
       ]
-      this.translation = buildTranslation(enItems, ptItems, enStatic, ptStatic)
+      const pairs = namePairs(enItems, ptItems, enStatic, ptStatic)
+      this.translation = buildTranslation(pairs)
+      this.ptNames = portugueseNames(pairs)
     }
   }
 
   /** Dicionário português → inglês (chaves já normalizadas), ou null antes de carregar. */
   get translationMap(): Map<string, string> | null {
     return this.translation
+  }
+
+  /** Nomes em português pelo nome em inglês normalizado, ou null antes de carregar. */
+  get portugueseNames(): Record<string, string> | null {
+    return this.ptNames
   }
 
   /** Nome em inglês de uma moeda pelo id do trade (ex.: "alch" → "Orb of Alchemy"). */

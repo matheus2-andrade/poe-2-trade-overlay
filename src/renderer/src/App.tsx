@@ -12,6 +12,7 @@ const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comando
 export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabId>('prices')
   const [state, setState] = useState<PriceState | null>(null)
+  const [names, setNames] = useState<Record<string, string> | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [version, setVersion] = useState('')
@@ -20,6 +21,7 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     void window.overlay.getState().then(setState)
+    void window.overlay.getNames().then((n) => n && setNames(n))
     void window.overlay.getSettings().then(setSettings)
     void window.overlay.version().then(setVersion)
     void window.overlay.getUpdateState().then(setUpdate)
@@ -28,6 +30,7 @@ export function App(): React.JSX.Element {
       window.overlay.onMaps(setMaps),
       window.overlay.onUpdate(setUpdate),
       window.overlay.onState(setState),
+      window.overlay.onNames(setNames),
       window.overlay.onOpenTab(setTab)
     ]
     return () => off.forEach((f) => f())
@@ -68,7 +71,7 @@ export function App(): React.JSX.Element {
       )}
 
       <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'prices' && <Prices state={state} filters={filters} setFilters={setFilters} />}
+        {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
         {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} />}
         {tab === 'maps' && settings && maps && <Maps log={maps} divine={snap?.divineInExalted ?? 0} settings={settings} />}
         {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}

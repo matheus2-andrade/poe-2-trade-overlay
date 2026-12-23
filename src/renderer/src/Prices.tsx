@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { formatPrice } from '../../shared/lookup'
+import { nameFilter } from '../../shared/nameSearch'
+import { normKey } from '../../shared/tradeData'
 import type { PriceEntry, PriceState } from '../../shared/types'
-import { categoryName, fmtWhen, searchable } from './format'
+import { categoryName, fmtWhen } from './format'
 
 type SortKey = 'name' | 'category' | 'exalted' | 'volume'
 const LIMIT = 500
@@ -15,12 +17,14 @@ export const DEFAULT_FILTERS: PriceFilters = { query: '', category: 'all', sort:
 
 interface Props {
   state: PriceState | null
+  /** Nomes em português pelo nome em inglês normalizado; null enquanto não carregam. */
+  names: Record<string, string> | null
   /** Ficam no App para a busca continuar lá ao voltar de outra aba. */
   filters: PriceFilters
   setFilters: React.Dispatch<React.SetStateAction<PriceFilters>>
 }
 
-export function Prices({ state, filters, setFilters }: Props): React.JSX.Element {
+export function Prices({ state, names, filters, setFilters }: Props): React.JSX.Element {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set())
   const { query, category, sort } = filters
   const patch = (p: Partial<PriceFilters>): void => setFilters((f) => ({ ...f, ...p }))
@@ -34,8 +38,8 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
   )
 
   const found = useMemo(() => {
-    const q = searchable(query.trim())
-    const list = (snap?.items ?? []).filter((i) => (category === 'all' || i.category === category) && (!q || searchable(i.name).includes(q)))
+    const matches = nameFilter(query)
+    const list = (snap?.items ?? []).filter((i) => (category === 'all' || i.category === category) && matches(i.name, names?.[normKey(i.name)]))
     const dir = sort.desc ? -1 : 1
     const val = (i: PriceEntry): string | number =>
       sort.key === 'volume' ? (i.volume ?? 0) : sort.key === 'category' ? categoryName(i.category) : i[sort.key]
@@ -44,7 +48,7 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
       const y = val(b)
       return dir * (typeof x === 'string' ? x.localeCompare(String(y), 'pt-BR') : x - Number(y))
     })
-  }, [snap, query, category, sort])
+  }, [snap, names, query, category, sort])
 
   const toggleSort = (key: SortKey): void =>
     patch({ sort: sort.key === key ? { key, desc: !sort.desc } : { key, desc: key !== 'name' && key !== 'category' } })
@@ -81,8 +85,8 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
         <input
           autoFocus
           type="search"
-          aria-label="Buscar item pelo nome em inglês"
-          placeholder="Buscar item pelo nome em inglês…"
+          aria-label="Buscar item pelo nome em português ou inglês"
+          placeholder="Buscar item pelo nome em português ou inglês…"
           value={query}
           onChange={(e) => patch({ query: e.target.value })}
         />
@@ -105,6 +109,7 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
             <button className="ghost" onClick={() => patch({ query: '', category: 'all' })}>
               Limpar filtros
             </button>
+            {!names && <p className="hint">Os nomes em português ainda não carregaram; por enquanto, a busca só acha em inglês.</p>}
           </div>
         </div>
       ) : (
@@ -132,6 +137,7 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
                   <td>
                     {i.name}
                     {i.variant && <span className="variant"> ({i.variant})</span>}
+                    <PortugueseName en={i.name} pt={names?.[normKey(i.name)]} />
                   </td>
                   <td className="cat">{categoryName(i.category)}</td>
                   <td className="num price">{formatPrice(i)}</td>
@@ -151,4 +157,9 @@ export function Prices({ state, filters, setFilters }: Props): React.JSX.Element
       )}
     </>
   )
+}
+
+/** Nome em português embaixo do nome em inglês, quando existe e é diferente. */
+function PortugueseName({ en, pt }: { en: string; pt?: string }): React.JSX.Element | null {
+  return pt && normKey(pt) !== normKey(en) ? <div className="pt-name">{pt}</div> : null
 }

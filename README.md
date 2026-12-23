@@ -65,7 +65,7 @@ O token fica só no seu PC, em `settings.json`.
 - Monta um **JSON único** (`prices.json`) com nome, categoria, ícone e preço em Exalted e Divine de cada item.
 - Atualiza sozinho a cada 30 min (mínimo) e **funciona offline** com o último cache.
 - Se uma categoria falhar, mantém os preços anteriores dela e avisa.
-- Janela com a tabela de preços (busca, filtro por categoria, ordenação) e ícone na bandeja do Windows.
+- Janela com a tabela de preços (busca pelo nome em português ou inglês, filtro por categoria, ordenação) e ícone na bandeja do Windows.
 
 
 

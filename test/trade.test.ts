@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
 import { buildIndex, wholePrice } from '../src/shared/lookup'
 import { priceCheck } from '../src/shared/priceCheck'
-import { buildStatMatchers, buildTranslation, findBaseType, matchMods } from '../src/shared/tradeData'
+import { buildStatMatchers, buildTranslation, findBaseType, matchMods, namePairs } from '../src/shared/tradeData'
 import { buildTradeQuery, summarize } from '../src/shared/tradeQuery'
 
 const enItems = {
@@ -51,7 +51,7 @@ const stats = {
 }
 
 describe('tradução', () => {
-  const t = buildTranslation(enItems, ptItems, enStatic, ptStatic)
+  const t = buildTranslation(namePairs(enItems, ptItems, enStatic, ptStatic))
   it('traduz únicos, bases e moedas', () => {
     expect(t.get('catafrato de podridão titânica')).toBe('Titanrot Cataphract')
     expect(t.get('couraça maraketh')).toBe('Maraketh Cuirass')
