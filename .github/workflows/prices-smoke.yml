@@ -17,6 +17,9 @@ jobs:
       - run: npm ci --ignore-scripts
         shell: bash
       - run: npm run prices:cli -- "Divine Orb" "Exalted Orb" "Chaos Orb" "Mirror of Kalandra"
+      # Quantos itens da tabela têm nome em português (e quais ficam só em inglês).
+      - run: npx tsx scripts/names-coverage.mts
+        continue-on-error: true
       - run: npx tsx scripts/trade-cli.mts
         continue-on-error: true
       - run: npx tsx scripts/ocr-cli.mts

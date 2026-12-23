@@ -20,22 +20,28 @@ export interface TradeStatsData {
 export const normKey = (s: string): string =>
   s.toLowerCase().normalize('NFC').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim()
 
+/** Um nome nas duas línguas, com a grafia do site de trade. */
+export interface NamePair {
+  pt: string
+  en: string
+}
+
 /**
- * Monta o dicionário português → inglês.
+ * Junta os nomes em português e inglês.
  * - Moedas, runas, fragmentos etc.: pelo id, que é igual nas duas línguas.
  * - Únicos: as listas vêm na mesma ordem nas duas línguas (conferido no diagnóstico),
  *   então o n-ésimo único em português é o n-ésimo em inglês.
  * - Grupos de bases com o mesmo tamanho nas duas línguas também são alinhados.
  */
-export function buildTranslation(
+export function namePairs(
   enItems: TradeItemsData,
   ptItems: TradeItemsData,
   enStatic: TradeStaticData,
   ptStatic: TradeStaticData
-): Map<string, string> {
-  const map = new Map<string, string>()
+): NamePair[] {
+  const pairs: NamePair[] = []
   const put = (pt: string | undefined, en: string | undefined): void => {
-    if (pt && en && !map.has(normKey(pt))) map.set(normKey(pt), en)
+    if (pt && en) pairs.push({ pt, en })
   }
 
   const enById = new Map<string, string>()
@@ -57,7 +63,21 @@ export function buildTranslation(
     const eb = enGroup.entries.filter((e) => !e.flags?.unique)
     if (pb.length === eb.length) pb.forEach((p, i) => put(p.type, eb[i].type))
   }
+  return pairs
+}
+
+/** Dicionário português → inglês, com as chaves normalizadas. */
+export function buildTranslation(pairs: NamePair[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const { pt, en } of pairs) if (!map.has(normKey(pt))) map.set(normKey(pt), en)
   return map
+}
+
+/** Caminho contrário, para a tabela: nome em inglês (normalizado) → nome em português. */
+export function portugueseNames(pairs: NamePair[]): Record<string, string> {
+  const names = new Map<string, string>()
+  for (const { pt, en } of pairs) if (!names.has(normKey(en))) names.set(normKey(en), pt)
+  return Object.fromEntries(names)
 }
 
 /** Normaliza texto de mod: acentos em NFC, espaços especiais viram espaço comum. */
