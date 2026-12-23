@@ -48,6 +48,33 @@ describe('grades de itens', () => {
     expect(map(big, get(found, 'ritual'))).toEqual(RITUAL)
   })
 
+  it('acha o inventário lotado, onde os itens cobrem quase todas as linhas', () => {
+    const full = load('inventario-cheio-pt.png')
+    for (const k of [1, 4 / 3]) {
+      const img = k === 1 ? full : resize(full, k)
+      const found = findItemGrids(img, cellFor(1080 * k))
+      expect(found.map((g) => g.kind)).toEqual(['inventory'])
+      expect(map(img, found[0])).toEqual(['############', '############', '###########.', '###########.', '###########.'])
+      const count = (c: number, r: number): number | null => readCount(countPatch(img, itemRect(found[0], c, r))).value
+      expect([count(0, 0), count(3, 0), count(3, 1), count(6, 2), count(8, 3), count(3, 4)]).toEqual([20, 1000, 8, 4, 186, 7])
+      expect(readTier(img, itemRect(found[0], 4, 3))).toBe(2)
+    }
+  })
+
+  it('não confunde uma aba do baú de 12×12 com o inventário ou o Ritual', () => {
+    // Grade vazia desenhada com as cores do jogo.
+    const cell = cellFor(1080)
+    const width = 760
+    const data = new Uint8Array(width * width * 4).fill(4)
+    for (let k = 0; k <= 12; k++)
+      for (let t = 40; t < 40 + 12 * cell; t++) {
+        const at = Math.round(40 + k * cell)
+        data.set([64, 51, 29, 255], (Math.floor(t) * width + at) * 4)
+        data.set([64, 51, 29, 255], (at * width + Math.floor(t)) * 4)
+      }
+    expect(findItemGrids({ data, width, height: width, order: 'rgba' }, cell)).toEqual([])
+  })
+
   it('não inventa grade em outras telas', () => {
     for (const f of ['aba-moedas-pt.png', 'runas-pt.png', 'runas2-pt.png']) expect(findItemGrids(load(f), cellFor(1080))).toEqual([])
   })
@@ -134,6 +161,14 @@ describe('preço por item', () => {
     const g = get(grids, 'inventory')
     const report = value(g, [icon(g, entry('Anel como moeda', 'Currency', 5), 0, 2)])
     expect(report.items.find((i) => i.rect.y === itemRect(g, 0, 2).y)).toMatchObject({ problem: 'count' })
+    expect(report.exalted).toBe(0)
+  })
+
+  it('dois itens com o mesmo desenho viram "?" e ficam fora da soma', () => {
+    const g = get(grids, 'inventory')
+    const report = value(g, [icon(g, entry('Runa A', 'Runes', 5), 3, 3), icon(g, entry('Runa B', 'Runes', 90), 3, 3)])
+    // As duas runas azuis do print.
+    expect(report.items.map((i) => i.problem)).toEqual(['item', 'item'])
     expect(report.exalted).toBe(0)
   })
 

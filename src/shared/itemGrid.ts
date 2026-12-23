@@ -3,12 +3,12 @@
 import type { Img, Rect } from './stashTab'
 
 /** Lado de um espaço, linha incluída, numa tela de 1080 de altura. A interface cresce com a altura. */
-const CELL_1080 = 52.6
+const CELL_1080 = 52.67
 export const cellFor = (screenHeight: number): number => (CELL_1080 * screenHeight) / 1080
 
 const COLS = 12
 export type GridKind = 'inventory' | 'ritual'
-const kindOf = (rows: number): GridKind | null => (rows === 5 ? 'inventory' : rows === 10 ? 'ritual' : null)
+const ROWS: Record<GridKind, number> = { ritual: 10, inventory: 5 }
 
 export interface ItemGrid {
   kind: GridKind
@@ -22,8 +22,14 @@ export interface ItemGrid {
 
 /** Quanto a linha da grade é mais clara que os dois lados dela. */
 const MIN_CONTRAST = 9
-/** Parte de cada lado do espaço em que a linha precisa aparecer. */
-const MIN_EDGE = 0.55
+/**
+ * Parte de todas as linhas da grade que precisa aparecer. Inventário lotado dá cerca de 0,7, porque
+ * os itens cobrem as linhas; telas sem grade não passam de 0,4.
+ */
+const MIN_SCORE = 0.45
+/** Uma linha "existe" quando aparece ao menos nesta parte; quase todas têm que existir. */
+const MIN_LINE = 0.25
+const MIN_LINES = 0.8
 
 /**
  * A linha é dourada; o menor entre vermelho e verde some com o fundo azul, verde ou vermelho dos itens.
@@ -58,126 +64,111 @@ function lineSums(img: Img, cell: number): { v: Uint16Array; h: Uint16Array } {
   return { v, h }
 }
 
+interface Lines {
+  v: Uint16Array
+  h: Uint16Array
+  width: number
+  height: number
+}
+
+/** Quanto aparece de cada linha da grade; `k` de -1 a cols/rows + 1 olha também uma linha para fora. */
+function lineShare({ v, h, width, height }: Lines, g: Lattice, axis: 'v' | 'h', k: number): number {
+  const vertical = axis === 'v'
+  const at = Math.round((vertical ? g.x : g.y) + k * g.cell)
+  const a = Math.max(0, Math.round(vertical ? g.y : g.x))
+  const b = Math.min(vertical ? height : width, Math.round((vertical ? g.y : g.x) + (vertical ? g.rows : g.cols) * g.cell))
+  let best = 0
+  for (let p = at - 1; p <= at + 1; p++) {
+    if (p < 0 || p >= (vertical ? width : height)) continue
+    const on = vertical ? v[b * width + p] - v[a * width + p] : h[p * (width + 1) + b] - h[p * (width + 1) + a]
+    best = Math.max(best, on / (b - a))
+  }
+  return best
+}
+
 /** Grades de 12 colunas do print. `cell` vem da altura da tela (cellFor). */
 export function findItemGrids(img: Img, cell: number): ItemGrid[] {
-  const { width, height } = img
-  const { v, h } = lineSums(img, cell)
-  const a = Math.round(cell * 0.12)
-  const len = Math.round(cell * 0.76)
-  const c = Math.round(cell)
-
-  /** O pior dos quatro lados do espaço que começa em (x, y): 1 = linha inteira. */
-  const cellness = (x: number, y: number): number => {
-    if (x < 0 || y < 0 || x + c >= width || y + c >= height) return 0
-    const vert = (px: number): number => v[(y + a + len) * width + px] - v[(y + a) * width + px]
-    const horz = (py: number): number => h[py * (width + 1) + x + a + len] - h[py * (width + 1) + x + a]
-    const top = horz(y)
-    if (top < MIN_EDGE * len) return 0
-    return Math.min(top, horz(y + c), vert(x), vert(x + c)) / len
+  const lines: Lines = { ...lineSums(img, cell), width: img.width, height: img.height }
+  // A escala da interface pode fugir um pouco da conta; as outras só são tentadas se a exata falhar.
+  for (const k of [1, 0.99, 1.01]) {
+    const grids = findAt(lines, cell * k)
+    if (grids.length) return grids
   }
-  /** Melhor posição em volta do ponto esperado. */
-  const snap = (x: number, y: number): { x: number; y: number; score: number } => {
-    let best = { x, y, score: 0 }
-    for (let dy = -2; dy <= 2; dy++)
-      for (let dx = -2; dx <= 2; dx++) {
-        const score = cellness(x + dx, y + dy) - 0.01 * (Math.abs(dx) + Math.abs(dy))
-        if (score > best.score) best = { x: x + dx, y: y + dy, score }
-      }
-    return best
-  }
+  return []
+}
 
-  const used = new Uint8Array(width * height)
-  const grids: ItemGrid[] = []
-  for (let y0 = 0; y0 + c < height; y0++) {
-    for (let x0 = 0; x0 + c < width; x0++) {
-      if (used[y0 * width + x0] || cellness(x0, y0) < 0.75) continue
-      // Segue de espaço em espaço enquanto houver linhas em volta.
-      const found = new Map<string, { i: number; j: number; x: number; y: number }>()
-      const first = snap(x0, y0)
-      const queue = [{ i: 0, j: 0, x: first.x, y: first.y }]
-      found.set('0,0', queue[0])
-      while (queue.length) {
-        const p = queue.pop()!
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const i = p.i + di
-          const j = p.j + dj
-          const key = `${i},${j}`
-          if (found.has(key) || Math.abs(i) > 30 || Math.abs(j) > 30) continue
-          const s = snap(Math.round(p.x + di * cell), Math.round(p.y + dj * cell))
-          if (s.score < MIN_EDGE) continue
-          const next = { i, j, x: s.x, y: s.y }
-          found.set(key, next)
-          queue.push(next)
-        }
-      }
-      const cells = [...found.values()]
-      for (const p of cells)
-        for (let y = Math.max(0, p.y - 3); y <= Math.min(height - 1, p.y + 3); y++)
-          used.fill(1, y * width + Math.max(0, p.x - 3), y * width + Math.min(width, p.x + 4))
-      const g = fitGrid(cells, cell, (box) => extend(box, v, h, width, height))
-      if (g && !grids.some((o) => Math.abs(o.x - g.x) < cell && Math.abs(o.y - g.y) < cell)) grids.push(g)
+interface Fit {
+  kind: GridKind
+  x: number
+  y: number
+  score: number
+}
+
+/**
+ * Encaixa a grade inteira em cada ponto do print. Olhar a grade
+ * toda, e não espaço por espaço, é o que funciona com o inventário lotado: lá quase nenhum espaço
+ * tem as quatro linhas à vista.
+ */
+function fitsOf({ v, h, width, height }: Lines, cell: number, kind: GridKind): Fit[] {
+  const rows = ROWS[kind]
+  const w = Math.round(COLS * cell)
+  const tall = Math.round(rows * cell)
+  const dx = Array.from({ length: COLS + 1 }, (_, k) => Math.round(k * cell))
+  const dy = Array.from({ length: rows + 1 }, (_, k) => Math.round(k * cell))
+  const near = 6
+  const fits: Fit[] = []
+  for (let y = 0; y + tall < height; y++) {
+    for (let x = 0; x + w < width; x++) {
+      let vert = 0
+      for (const d of dx) vert += v[(y + tall) * width + x + d] - v[y * width + x + d]
+      vert /= dx.length * tall
+      if (vert < MIN_SCORE) continue
+      let horz = 0
+      for (const d of dy) horz += h[(y + d) * (width + 1) + x + w] - h[(y + d) * (width + 1) + x]
+      horz /= dy.length * w
+      if (horz < MIN_SCORE) continue
+      const score = vert + horz
+      const i = fits.findIndex((f) => Math.abs(f.x - x) <= near && Math.abs(f.y - y) <= near)
+      if (i < 0) fits.push({ kind, x, y, score })
+      else if (score > fits[i].score) fits[i] = { kind, x, y, score }
     }
   }
-  return grids
+  return fits
+}
+
+/** Os melhores encaixes que não se sobrepõem, disputados entre os dois tipos de grade. */
+function findAt(lines: Lines, cell: number): ItemGrid[] {
+  const { v, h, width, height } = lines
+  const fits = [...fitsOf(lines, cell, 'ritual'), ...fitsOf(lines, cell, 'inventory')].sort((a, b) => b.score - a.score)
+  const out: ItemGrid[] = []
+  const area = (g: Lattice): Rect => ({ x: g.x, y: g.y, width: g.cols * g.cell, height: g.rows * g.cell })
+  for (const { kind, x, y } of fits) {
+    const g: Lattice = { x, y, cell, cols: COLS, rows: ROWS[kind] }
+    // O mesmo lugar deslocado de uma ou mais colunas também encaixa em parte; vale só o melhor.
+    if (out.some((o) => overlap(area(o), area(g)) > cell * cell) || !isWhole(lines, g)) continue
+    out.push({ kind, ...align(align(g, v, h, width, height, 3), v, h, width, height, 2) })
+  }
+  return out
+}
+
+/** Quase todas as linhas existem e a grade termina ali (uma aba do baú de 12×12 continua para fora). */
+function isWhole(lines: Lines, g: Lattice): boolean {
+  for (const [axis, n] of [['v', g.cols], ['h', g.rows]] as const) {
+    const shares = Array.from({ length: n + 1 }, (_, k) => lineShare(lines, g, axis, k))
+    if (shares.filter((s) => s >= MIN_LINE).length < MIN_LINES * shares.length) return false
+    const mean = shares.reduce((t, s) => t + s, 0) / shares.length
+    if (Math.max(lineShare(lines, g, axis, -1), lineShare(lines, g, axis, n + 1)) > 0.8 * mean) return false
+  }
+  return true
+}
+
+function overlap(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return w > 0 && h > 0 ? w * h : 0
 }
 
 type Lattice = Omit<ItemGrid, 'kind'>
-
-/**
- * Itens grandes cobrem as linhas dos próprios espaços, então a busca espaço a espaço para neles.
- * Aqui a grade cresce por coluna ou linha inteira, enquanto a próxima linha dela existir no print.
- */
-function extend(g: Lattice, v: Uint16Array, h: Uint16Array, width: number, height: number): Lattice {
-  const share = (at: number, from: number, to: number, vertical: boolean): number => {
-    const a = Math.round(from)
-    const b = Math.round(to)
-    const limit = vertical ? [width, height] : [height, width]
-    let best = 0
-    for (let p = Math.round(at) - 2; p <= Math.round(at) + 2; p++) {
-      if (p < 0 || p >= limit[0] || a < 0 || b > limit[1]) continue
-      const on = vertical ? v[b * width + p] - v[a * width + p] : h[p * (width + 1) + b] - h[p * (width + 1) + a]
-      best = Math.max(best, on / (b - a))
-    }
-    return best
-  }
-  /** Linha vertical (ou horizontal) número `k` da grade, contando da primeira. */
-  const vLine = (o: Lattice, k: number): number => share(o.x + k * o.cell, o.y, o.y + o.rows * o.cell, true)
-  const hLine = (o: Lattice, k: number): number => share(o.y + k * o.cell, o.x, o.x + o.cols * o.cell, false)
-  const mean = (n: number, f: (k: number) => number): number => Array.from({ length: n }, (_, k) => f(k)).reduce((t, x) => t + x, 0) / n
-  const out = { ...g }
-  const left = (): void => void ((out.x -= out.cell), out.cols++)
-  const up = (): void => void ((out.y -= out.cell), out.rows++)
-  while (out.cols <= COLS && out.rows <= COLS) {
-    if (vLine(out, -1) >= MIN_EDGE) left()
-    else if (vLine(out, out.cols + 1) >= MIN_EDGE) out.cols++
-    else if (hLine(out, -1) >= MIN_EDGE) up()
-    else if (hLine(out, out.rows + 1) >= MIN_EDGE) out.rows++
-    else break
-  }
-  // A borda de fora pode se misturar com a moldura da janela. Se só falta uma coluna (ou linha),
-  // ela fica do lado onde as linhas que a atravessam continuam.
-  if (out.cols === COLS - 1) {
-    const across = (x: number): number =>
-      mean(out.rows + 1, (k) => share(out.y + k * out.cell, x + 0.1 * out.cell, x + 0.9 * out.cell, false))
-    const l = across(out.x - out.cell) + vLine(out, -1)
-    const r = across(out.x + out.cols * out.cell) + vLine(out, out.cols + 1)
-    if (Math.max(l, r) >= MIN_EDGE) {
-      if (l > r) left()
-      else out.cols++
-    }
-  }
-  if (kindOf(out.rows + 1)) {
-    const across = (y: number): number =>
-      mean(out.cols + 1, (k) => share(out.x + k * out.cell, y + 0.1 * out.cell, y + 0.9 * out.cell, true))
-    const u = across(out.y - out.cell) + hLine(out, -1)
-    const d = across(out.y + out.rows * out.cell) + hLine(out, out.rows + 1)
-    if (Math.max(u, d) >= MIN_EDGE) {
-      if (u > d) up()
-      else out.rows++
-    }
-  }
-  return align(align(out, v, h, width, height, 4), v, h, width, height, 2)
-}
 
 /** Ajuste final: cada linha da grade no seu melhor ponto e uma reta por todas elas. */
 function align(g: Lattice, v: Uint16Array, h: Uint16Array, width: number, height: number, reach: number): Lattice {
@@ -216,35 +207,6 @@ function align(g: Lattice, v: Uint16Array, h: Uint16Array, width: number, height
     }
   const cell = num / den
   return { ...g, cell, x: stat[0].at - stat[0].k * cell, y: stat[1].at - stat[1].k * cell }
-}
-
-function fitGrid(
-  cells: { i: number; j: number; x: number; y: number }[],
-  cell: number,
-  grow: (g: Lattice) => Lattice
-): ItemGrid | null {
-  if (cells.length < 6) return null
-  const i0 = Math.min(...cells.map((p) => p.i))
-  const j0 = Math.min(...cells.map((p) => p.j))
-  const cols = Math.max(...cells.map((p) => p.i)) - i0 + 1
-  const rows = Math.max(...cells.map((p) => p.j)) - j0 + 1
-  // Mínimos quadrados: o lado do espaço quase nunca é um número inteiro de pixels.
-  const n = cells.length
-  const mi = cells.reduce((t, p) => t + p.i, 0) / n
-  const mj = cells.reduce((t, p) => t + p.j, 0) / n
-  const mx = cells.reduce((t, p) => t + p.x, 0) / n
-  const my = cells.reduce((t, p) => t + p.y, 0) / n
-  let num = 0
-  let den = 0
-  for (const p of cells) {
-    num += (p.i - mi) * (p.x - mx) + (p.j - mj) * (p.y - my)
-    den += (p.i - mi) ** 2 + (p.j - mj) ** 2
-  }
-  const k = den ? num / den : cell
-  if (Math.abs(k / cell - 1) > 0.04) return null
-  const g = grow({ x: mx - (mi - i0) * k, y: my - (mj - j0) * k, cell: k, cols, rows })
-  const kind = kindOf(g.rows)
-  return g.cols === COLS && kind ? { kind, ...g } : null
 }
 
 /** Área de um item de w × h espaços, sem as linhas de fora. */

@@ -225,14 +225,15 @@ function ritualView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   markBest(report)
   const stacks = gridStacks(at, grid, report)
   // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
-  if (stacks.length && !report.unknownCells) return { stacks }
+  if (stacks.length && !report.unknownCells && !report.items.some((i) => i.problem)) return { stacks }
   const title = stacks.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela'
   const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem etiqueta`
   return { stacks, summary: { title, note, compact: true, area: below(at, grid), missing: [] } }
 }
 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {
-  const unread = report.items.filter((i) => i.problem).length
+  const unread = report.items.filter((i) => i.problem === 'count').length
+  const unsure = report.items.filter((i) => i.problem === 'item').length
   const others = report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
   return {
     stacks: gridStacks(at, grid, report),
@@ -243,7 +244,10 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
       total: totalText(report),
       exalted: wholeEx(report.exalted),
       note: [mapLine, others].filter(Boolean).join(' · ') || undefined,
-      missing: unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []
+      missing: [
+        ...(unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []),
+        ...(unsure ? [unsure === 1 ? '1 item parecido demais com outro' : `${unsure} itens parecidos demais com outros`] : [])
+      ]
     }
   }
 }
@@ -442,7 +446,7 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
           return `${g.kind} ${c},${r}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
         })
     )
-    await writeFile(output, JSON.stringify({ ok: grids.length === 2, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
+    await writeFile(output, JSON.stringify({ ok: grids.some((g) => g.kind === 'inventory'), foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }

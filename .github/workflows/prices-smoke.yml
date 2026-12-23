@@ -36,9 +36,11 @@ jobs:
       - name: Inventário e Ritual (preços e ícones reais)
         shell: bash
         run: |
-          npx electron . --grid-selftest test/fixtures/ritual-inventario-pt.png grid-selftest.json
-          cat grid-selftest.json
-          node -e "const r = require('./grid-selftest.json'); if (!r.ok) process.exit(1)"
+          for f in ritual-inventario-pt inventario-cheio-pt; do
+            npx electron . --grid-selftest test/fixtures/$f.png grid-selftest.json
+            cat grid-selftest.json
+            node -e "const r = require('./grid-selftest.json'); if (!r.ok) process.exit(1)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
