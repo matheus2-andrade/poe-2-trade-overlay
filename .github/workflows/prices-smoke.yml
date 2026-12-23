@@ -30,7 +30,7 @@ jobs:
         run: |
           node node_modules/electron/install.js
           npx electron-vite build
-          for f in aba-moedas-pt aba-essencias-pt aba-runas-pt; do
+          for f in aba-moedas-pt aba-essencias-pt aba-runas-pt aba-runas-antigas-pt aba-nucleos-pt aba-idolos-pt; do
             npx electron . --stash-selftest test/fixtures/$f.png stash-selftest-$f.json stash-selftest-$f.png
             cat stash-selftest-$f.json
             node -e "const r = require('./stash-selftest-$f.json'); if (!r.ok) process.exit(1)"
