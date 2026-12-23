@@ -74,16 +74,6 @@ export class IconStore {
     this.builtFor = snap
   }
 
-  /** Proporções dos ícones por categoria (só diagnóstico). */
-  aspects(): string {
-    const n = new Map<string, number>()
-    for (const i of this.builtFor?.items ?? []) {
-      const a = i.icon && this.cache?.get(i.icon)?.[0]
-      if (a) n.set(`${i.category} ${a.toFixed(2)}`, (n.get(`${i.category} ${a.toFixed(2)}`) ?? 0) + 1)
-    }
-    return [...n].map(([k, v]) => `${k}: ${v}`).sort().join('\n')
-  }
-
   private build(items: PriceEntry[], cache: Map<string, Saved>): void {
     const icons: IconTemplate<PriceEntry>[] = []
     for (const ref of items) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatPrice } from '../../shared/lookup'
+import { summarize, type MapLog } from '../../shared/mapSession'
 import type { PriceEntry, PriceState, Settings, UpdateState } from '../../shared/types'
 
 type SortKey = 'name' | 'category' | 'exalted' | 'volume'
@@ -15,6 +16,8 @@ export function App(): React.JSX.Element {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'exalted', desc: true })
   const [showSettings, setShowSettings] = useState(false)
   const [version, setVersion] = useState('')
+  const [maps, setMaps] = useState<MapLog | null>(null)
+  const [showMaps, setShowMaps] = useState(false)
   const [update, setUpdate] = useState<UpdateState>({ state: 'idle' })
 
   useEffect(() => {
@@ -22,10 +25,13 @@ export function App(): React.JSX.Element {
     void window.overlay.getSettings().then(setSettings)
     void window.overlay.version().then(setVersion)
     void window.overlay.getUpdateState().then(setUpdate)
+    void window.overlay.getMaps().then(setMaps)
+    const offMaps = window.overlay.onMaps(setMaps)
     const offUpdate = window.overlay.onUpdate(setUpdate)
     const offState = window.overlay.onState(setState)
     return () => {
       offUpdate()
+      offMaps()
       offState()
     }
   }, [])
@@ -56,7 +62,7 @@ export function App(): React.JSX.Element {
       <header>
         <div className="title">
           <h1>PoE2 Trade Overlay</h1>
-          <span className="phase">v{version} · Ctrl+{settings?.priceKey ?? 'D'} sobre um item · Ctrl+Shift+{settings?.priceKey ?? 'D'} numa tela de escolha ou na aba de moedas</span>
+          <span className="phase">v{version} · Ctrl+{settings?.priceKey ?? 'D'} sobre um item · Ctrl+Shift+{settings?.priceKey ?? 'D'} no inventário, Ritual, aba de moedas ou tela de escolha · Ctrl+Shift+{settings?.mapKey ?? 'M'} começa um mapa</span>
         </div>
         <div className="meta">
           <span>
@@ -73,6 +79,9 @@ export function App(): React.JSX.Element {
           </span>
           <button disabled={updating} onClick={() => void window.overlay.refresh()}>
             {updating ? `Atualizando ${status.done}/${status.total}…` : 'Atualizar agora'}
+          </button>
+          <button className="ghost" onClick={() => setShowMaps((v) => !v)}>
+            Lucro por mapa
           </button>
           <button className="ghost" onClick={() => setShowSettings((v) => !v)}>
             Configurações
@@ -129,6 +138,17 @@ export function App(): React.JSX.Element {
             />
           </label>
           <label>
+            Atalho de começo de mapa (Ctrl + Shift + letra)
+            <input
+              key={settings.mapKey}
+              type="text"
+              maxLength={1}
+              style={{ width: 60, textTransform: 'uppercase' }}
+              defaultValue={settings.mapKey}
+              onBlur={(e) => void save({ mapKey: e.target.value })}
+            />
+          </label>
+          <label>
             Etiqueta fica na tela (s)
             <input
               type="number"
@@ -158,6 +178,8 @@ export function App(): React.JSX.Element {
           </label>
         </section>
       )}
+
+      {showMaps && maps && <Maps log={maps} divine={snap?.divineInExalted ?? 0} mapKey={settings?.mapKey ?? 'M'} priceKey={settings?.priceKey ?? 'D'} />}
 
       <div className="filters">
         <input autoFocus placeholder="Buscar item…" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -216,6 +238,68 @@ export function App(): React.JSX.Element {
       )}
       <footer>Preços: poe.ninja · App pessoal, não afiliado à Grinding Gear Games.</footer>
     </div>
+  )
+}
+
+/** Valor com sinal: em Divine a partir de 1, senão em Exalted. */
+function signed(exalted: number, divine: number): string {
+  const inDiv = divine > 0 && Math.abs(exalted) >= divine
+  const v = inDiv ? exalted / divine : exalted
+  const text = Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: inDiv ? 2 : 1 })
+  return `${v < 0 ? '−' : '+'}${text} ${inDiv ? 'div' : 'ex'}`
+}
+
+function Maps(p: { log: MapLog; divine: number; mapKey: string; priceKey: string }): React.JSX.Element {
+  const sum = summarize(p.log.maps)
+  return (
+    <section className="maps">
+      <div className="maps-head">
+        <span>
+          Mapas medidos: <b>{sum.maps}</b>
+        </span>
+        <span>
+          Lucro total: <b>{signed(sum.exalted, p.divine)}</b>
+        </span>
+        {sum.maps > 0 && (
+          <span>
+            Média por mapa: <b>{signed(sum.exalted / sum.maps, p.divine)}</b>
+          </span>
+        )}
+        {sum.minutes >= 1 && (
+          <span>
+            Por hora: <b>{signed((sum.exalted / sum.minutes) * 60, p.divine)}</b>
+          </span>
+        )}
+        {p.log.maps.length > 0 && (
+          <button className="ghost small" onClick={() => confirm('Apagar o histórico de mapas?') && void window.overlay.clearMaps()}>
+            Apagar histórico
+          </button>
+        )}
+      </div>
+      {p.log.maps.length === 0 ? (
+        <p>
+          Com o inventário aberto, aperte Ctrl+Shift+{p.mapKey} ao começar o mapa e Ctrl+Shift+{p.priceKey} no fim, antes de guardar os itens no baú.
+        </p>
+      ) : (
+        <div className="maps-list">
+          <table>
+            <tbody>
+              {p.log.maps.map((m) => (
+                <tr key={m.number}>
+                  <td>Mapa {m.number}</td>
+                  <td>{fmtDate(m.startedAt)}</td>
+                  <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
+                  <td className={`num ${(m.profitExalted ?? 0) < 0 ? 'loss' : 'price'}`}>
+                    {m.profitExalted === undefined ? 'sem leitura no fim' : signed(m.profitExalted, p.divine)}
+                    {m.partial && ' (parcial)'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 

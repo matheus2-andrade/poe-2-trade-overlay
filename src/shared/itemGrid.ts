@@ -93,7 +93,8 @@ export function findItemGrids(img: Img, cell: number): ItemGrid[] {
       if (used[y0 * width + x0] || cellness(x0, y0) < 0.75) continue
       // Segue de espaço em espaço enquanto houver linhas em volta.
       const found = new Map<string, { i: number; j: number; x: number; y: number }>()
-      const queue = [{ i: 0, j: 0, ...snap(x0, y0) }]
+      const first = snap(x0, y0)
+      const queue = [{ i: 0, j: 0, x: first.x, y: first.y }]
       found.set('0,0', queue[0])
       while (queue.length) {
         const p = queue.pop()!

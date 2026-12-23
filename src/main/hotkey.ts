@@ -14,7 +14,9 @@ export class PriceHotkey {
     private readonly key: () => string,
     private readonly onItemText: (text: string) => void,
     private readonly onEscape: () => void,
-    private readonly onScreen: () => Promise<void>
+    private readonly onScreen: () => Promise<void>,
+    private readonly mapKey: () => string,
+    private readonly onMapStart: () => Promise<void>
   ) {}
 
   start(): void {
@@ -24,9 +26,13 @@ export class PriceHotkey {
         this.onEscape()
         return
       }
-      const letter = this.key() as keyof typeof UiohookKey
-      if (!e.ctrlKey || e.altKey || e.keycode !== UiohookKey[letter]) return
-      if (e.shiftKey) void this.triggerScreen()
+      if (!e.ctrlKey || e.altKey) return
+      if (e.shiftKey && e.keycode === UiohookKey[this.mapKey() as keyof typeof UiohookKey]) {
+        void this.triggerScreen(this.onMapStart)
+        return
+      }
+      if (e.keycode !== UiohookKey[this.key() as keyof typeof UiohookKey]) return
+      if (e.shiftKey) void this.triggerScreen(this.onScreen)
       else void this.trigger()
     })
     uIOhook.start()
@@ -38,12 +44,12 @@ export class PriceHotkey {
     this.started = false
   }
 
-  /** Ctrl+Shift+letra: um print da região do mouse por aperto (telas de escolha). */
-  private async triggerScreen(): Promise<void> {
+  /** Ctrl+Shift+letra: um print por aperto. */
+  private async triggerScreen(read: () => Promise<void>): Promise<void> {
     if (this.busy) return
     this.busy = true
     try {
-      await this.onScreen()
+      await read()
     } catch (err) {
       console.error('Falha ao ler a tela', err)
     } finally {

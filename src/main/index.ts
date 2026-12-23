@@ -7,13 +7,15 @@ import type { ParsedItem } from '../shared/itemText'
 import { findPrice, wholePrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
-import { missingText, stackText, totalText, valueStash } from '../shared/stashValue'
-import { cellFor, cellLook, findItemGrids, itemRect } from '../shared/itemGrid'
-import { SHAPES, valueGrid } from '../shared/gridValue'
+import { missingText, stackText, totalText, valueStash, type StashPrices } from '../shared/stashValue'
+import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../shared/itemGrid'
+import { markBest, rankAt, valueGrid, type GridReport } from '../shared/gridValue'
+import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
 import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
 import { IconStore } from './icons'
+import { MapStore } from './maps'
 import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
@@ -150,26 +152,118 @@ prices.on('state', ({ snapshot }: { snapshot: PriceSnapshot | null }) => {
   if (snapshot) void icons.sync(snapshot).catch((err) => console.error('Falha ao baixar os ícones', err))
 })
 
-function stashView(capture: Pick<Capture, 'origin' | 'scale'>, img: ReturnType<typeof toImg>, fit: TabFit, snap: PriceSnapshot): StashView {
-  const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
-  const toScreen = (r: Rect): Rect => ({
-    x: capture.origin.x + r.x / capture.scale,
-    y: capture.origin.y + r.y / capture.scale,
-    width: r.width / capture.scale,
-    height: r.height / capture.scale
-  })
+type Place = Pick<Capture, 'origin' | 'scale'>
+type Shot = ReturnType<typeof toImg>
+
+const toScreen = (at: Place, r: Rect): Rect => ({
+  x: at.origin.x + r.x / at.scale,
+  y: at.origin.y + r.y / at.scale,
+  width: r.width / at.scale,
+  height: r.height / at.scale
+})
+
+function stashPrices(snap: PriceSnapshot): StashPrices {
+  return { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher }
+}
+
+const wholeEx = (v: number): string => `${Math.round(v).toLocaleString('pt-BR')} ex`
+
+function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): StashView {
+  const report = valueStash(img, fit, stashPrices(snap))
   const a = TOTAL_AREA
+  const missing = missingText(report)
   return {
     stacks: report.stacks.map((s) => ({
-      ...toScreen(s.rect),
+      ...toScreen(at, s.rect),
       text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : stackText(s),
       ok: !s.problem
     })),
-    area: toScreen({ x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
-    total: totalText(report),
-    exalted: `${Math.round(report.exalted).toLocaleString('pt-BR')} ex`,
-    missing: missingText(report)
+    summary: {
+      title: missing.length ? 'Total parcial da aba' : 'Total da aba',
+      area: toScreen(at, { x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
+      total: totalText(report),
+      exalted: wholeEx(report.exalted),
+      missing
+    }
   }
+}
+
+// ---- Inventário, Ritual e lucro por mapa ----
+
+const maps = new MapStore(join(app.getPath('userData'), 'maps.json'), (log) => win?.webContents.send('maps:state', log))
+const unitPrice = (name: string): number | undefined => findPrice(currentIndex(), name)?.exalted
+
+function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
+  return report.items.map((i) => ({
+    ...toScreen(at, i.rect),
+    text: i.problem ? '?' : stackText(i),
+    ok: !i.problem,
+    best: i.best,
+    fontSize: (grid.cell / at.scale) * 0.21
+  }))
+}
+
+/** Faixa logo abaixo da grade, à direita (à esquerda fica o ouro do inventário). */
+function below(at: Place, grid: ItemGrid): Rect {
+  const c = grid.cell
+  return toScreen(at, { x: grid.x + 2.6 * c, y: grid.y + (grid.rows + 0.16) * c, width: 9.3 * c, height: 0.8 * c })
+}
+
+function ritualView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): StashView {
+  const report = valueGrid(img, grid, stashPrices(snap))
+  markBest(report)
+  const stacks = gridStacks(at, grid, report)
+  if (stacks.length) return { stacks }
+  return { stacks, summary: { title: 'Nenhuma recompensa com preço de tabela', compact: true, area: below(at, grid), missing: [] } }
+}
+
+function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {
+  const unread = report.items.filter((i) => i.problem).length
+  const others = report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
+  return {
+    stacks: gridStacks(at, grid, report),
+    summary: {
+      title,
+      compact: true,
+      area: below(at, grid),
+      total: totalText(report),
+      exalted: wholeEx(report.exalted),
+      note: [mapLine, others].filter(Boolean).join(' · ') || undefined,
+      missing: unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []
+    }
+  }
+}
+
+/** Inventário lido com Ctrl+Shift+D: mostra o total e o lucro desde o começo do mapa. */
+function readInventoryView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): StashView {
+  const report = valueGrid(img, grid, stashPrices(snap))
+  const during = readDuringMap(maps.value, readInventory(report, new Date().toISOString()), unitPrice, snap.divineInExalted)
+  let line: string | undefined
+  if (during) {
+    void maps.set(during.log).catch((err) => console.error('Falha ao salvar os mapas', err))
+    const v = Math.abs(during.exalted)
+    line = `Mapa ${during.log.maps[0].number}: ${during.exalted < 0 ? '−' : '+'}${stackText({ exalted: v, divine: v / snap.divineInExalted })}${during.partial ? ' (parcial)' : ''}`
+  }
+  return inventoryView(at, grid, report, 'Inventário', line)
+}
+
+/** Ctrl+Shift+M: o inventário deste print vira o começo de um mapa novo. */
+async function onMapKey(): Promise<void> {
+  popup.hide()
+  screenOverlay.hide()
+  await new Promise((r) => setTimeout(r, 80))
+  const capture = await captureAroundCursor()
+  const snap = prices.state.snapshot
+  const fail = (status: string): Promise<void> => screenOverlay.show({ labels: [], status }, 6)
+  if (!capture) return fail('Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)')
+  if (!snap || !icons.matcher) return fail('Ainda sem preços ou ícones: espere um pouco e tente de novo.')
+  const img = toImg(capture.full)
+  const grid = findItemGrids(img, cellFor(img.height)).find((g) => g.kind === 'inventory')
+  if (!grid) return fail('Abra o inventário, com o mouse fora dos itens, para marcar o começo do mapa.')
+  const report = valueGrid(img, grid, stashPrices(snap))
+  const log = startMap(maps.value, readInventory(report, new Date().toISOString()))
+  await maps.set(log)
+  await screenOverlay.show({ labels: [], views: [inventoryView(capture, grid, report, `Mapa ${log.maps[0].number} começou com`)] }, 6)
 }
 
 async function onScreenKey(): Promise<void> {
@@ -183,18 +277,26 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
     return
   }
-  // A aba de moedas tem desenho próprio; qualquer outra tela segue para o OCR.
+  // Aba de moedas, inventário e Ritual têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
+  const snap = prices.state.snapshot
   const fit = findCurrencyTab(img)
-  if (fit) {
-    const snap = prices.state.snapshot
-    await screenOverlay.show(
-      snap ? { labels: [], stash: stashView(capture, img, fit, snap) } : { labels: [], status: 'Ainda sem preços: abra o app e atualize.' },
-      snap ? seconds : 6
-    )
+  const grids = findItemGrids(img, cellFor(img.height))
+  if (!snap && (fit || grids.length)) {
+    await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
     return
   }
-  await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
+  const views: StashView[] = []
+  if (snap) {
+    if (fit) views.push(stashView(capture, img, fit, snap))
+    for (const g of grids) views.push(g.kind === 'ritual' ? ritualView(capture, img, g, snap) : readInventoryView(capture, img, g, snap))
+  }
+  if (views.length) await screenOverlay.show({ labels: [], views }, seconds)
+  // Só o inventário aberto e o mouse longe dele: pode haver uma tela de escolha do lado.
+  const bag = grids.find((g) => g.kind === 'inventory')
+  const mouseX = (capture.cursor.x - capture.origin.x) * capture.scale
+  if (fit || grids.some((g) => g.kind === 'ritual') || (bag && mouseX > bag.x - bag.cell)) return
+  if (!views.length) await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
   await trade.ensureData('pt').catch(() => undefined)
   const lines = await ocr.read(prepareForOcr(capture.crop))
   const idx = currentIndex()
@@ -219,9 +321,10 @@ async function onScreenKey(): Promise<void> {
     const top = Math.max(...labels.map((l) => l.exalted))
     if (top > 0) for (const l of labels) l.best = l.exalted === top
   }
+  if (!labels.length && views.length) return
   await screenOverlay.show(
     labels.length
-      ? { labels }
+      ? { labels, views }
       : { labels, region: capture.region, status: 'Nenhum item com preço reconhecido perto do mouse.' },
     labels.length ? seconds : 5
   )
@@ -234,7 +337,9 @@ const hotkey = new PriceHotkey(
     popup.hide()
     screenOverlay.hide()
   },
-  onScreenKey
+  onScreenKey,
+  () => settings.get().mapKey,
+  onMapKey
 )
 
 /**
@@ -282,7 +387,7 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     }))
     if (shot) {
       const origin = screen.getPrimaryDisplay().bounds
-      await screenOverlay.show({ labels: [], stash: stashView({ origin, scale: 1 }, img, fit, snap) }, 60)
+      await screenOverlay.show({ labels: [], views: [stashView({ origin, scale: 1 }, img, fit, snap)] }, 60)
       await new Promise((r) => setTimeout(r, 800))
       await writeFile(shot, (await screenOverlay.snapshot()).toPNG())
     }
@@ -296,7 +401,7 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
 
 /**
  * Autoteste do inventário e do Ritual com preços e ícones reais (teste manual do CI):
- * "electron . --grid-selftest <imagem.png> <saida.json> [desenho.png]".
+ * "electron . --grid-selftest <recorte de tela 1080p.png> <saida.json>".
  */
 async function gridSelfTest(input: string, output: string): Promise<void> {
   try {
@@ -307,23 +412,25 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
     const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
     const started = Date.now()
     const grids = findItemGrids(img, cellFor(1080))
-    const found = Date.now() - started
-    const out = grids.map((grid) => ({ grid, report: valueGrid(img, grid, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher }) }))
+    const foundMs = Date.now() - started
+    const at: Place = { origin: { x: 0, y: 0 }, scale: 1 }
+    const views = grids.map((g) => (g.kind === 'ritual' ? ritualView(at, img, g, snap) : readInventoryView(at, img, g, snap)))
     const ms = Date.now() - started
-    const debug = grids.map((g) => g.kind + ' ' + Array.from({ length: g.rows * 7 }, (_, n) => {
-      const col = n % 7, row = Math.floor(n / 7)
-      const look = cellLook(img, itemRect(g, col, row))
-      if (!look.filled) return ''
-      return SHAPES.filter(([w, h]) => col + w <= g.cols && row + h <= g.rows).map(([w, h]) => {
-        const item = itemRect(g, col, row, w, h)
-        const side = Math.max(item.width, item.height)
-        const area = { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }
-        return `\n${col},${row} ${w}x${h} ` + icons.matcher!.rank(img, { area, item, bg: look.bg, aspect: w / h }).slice(0, 3).map((x) => `${x.ref.name} ${x.score.toFixed(3)}`).join(' | ')
-      }).join('')
-    }).join(''))
-    await writeFile(output, JSON.stringify({ ok: true, found, ms, icons: icons.matcher?.size, out }, null, 1) + debug.join('\n') + '\n' + icons.aspects())
+    const items = grids.flatMap((g) =>
+      valueGrid(img, g, stashPrices(snap)).items.map((i) => `${g.kind}: ${i.count ?? '?'}x ${i.name} = ${i.problem ?? stackText(i)}`)
+    )
+    // O que os espaços de 1x1 parecem, para entender o que não foi reconhecido.
+    const cells = grids.flatMap((g) =>
+      Array.from({ length: g.rows * g.cols }, (_, n) => [n % g.cols, Math.floor(n / g.cols)] as const)
+        .filter(([c, r]) => cellLook(img, itemRect(g, c, r)).filled)
+        .map(([c, r]) => {
+          const hits = rankAt(img, g, c, r, 1, 1, icons.matcher!).slice(0, 3)
+          return `${g.kind} ${c},${r}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
+        })
+    )
+    await writeFile(output, JSON.stringify({ ok: grids.length === 2, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
-    await writeFile(output, String(err instanceof Error ? err.stack : err))
+    await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }
   app.exit(0)
 }
@@ -391,6 +498,11 @@ function createTray(): void {
 function registerIpc(): void {
   ipcMain.handle('prices:get', () => prices.state)
   ipcMain.handle('prices:refresh', () => prices.refresh())
+  ipcMain.handle('maps:get', () => maps.value)
+  ipcMain.handle('maps:clear', async () => {
+    await maps.set({ start: null, maps: [] })
+    return maps.value
+  })
   ipcMain.handle('settings:get', () => settings.get())
   ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
     const before = settings.get()
@@ -415,6 +527,7 @@ const selfTest = process.argv.indexOf('--ocr-selftest')
 const gridTest = process.argv.indexOf('--grid-selftest')
 const stashTest = process.argv.indexOf('--stash-selftest')
 if (gridTest >= 0) {
+  app.on('window-all-closed', () => undefined)
   void app.whenReady().then(() => gridSelfTest(process.argv[gridTest + 1], process.argv[gridTest + 2]))
 } else if (selfTest >= 0) {
   void app.whenReady().then(() => ocrSelfTest(process.argv[selfTest + 1], process.argv[selfTest + 2]))
@@ -430,6 +543,7 @@ if (gridTest >= 0) {
     app.setAppUserModelId('io.github.matheus2-andrade.poe2-trade-overlay')
     await settings.load()
     await prices.loadFromDisk()
+    await maps.load()
     registerIpc()
     createTray()
     createWindow()

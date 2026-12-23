@@ -108,7 +108,7 @@ export function stackText(s: Pick<StashStack, 'divine' | 'exalted'>): string {
   return ex < 0.05 ? '< 0,1 ex' : `${num(ex, 1)} ex`
 }
 
-export const totalText = (r: StashReport): string => `${num(r.divine, r.divine >= 1000 ? 0 : 2)} div`
+export const totalText = (r: Pick<StashReport, 'divine'>): string => `${num(r.divine, r.divine >= 1000 ? 0 : 2)} div`
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 

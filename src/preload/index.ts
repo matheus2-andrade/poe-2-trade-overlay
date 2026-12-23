@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { MapLog } from '../shared/mapSession'
 import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, UpdateState } from '../shared/types'
 
 function listen<T>(channel: string, cb: (v: T) => void): () => void {
@@ -8,6 +9,9 @@ function listen<T>(channel: string, cb: (v: T) => void): () => void {
 }
 
 const api: OverlayApi = {
+  getMaps: () => ipcRenderer.invoke('maps:get'),
+  clearMaps: () => ipcRenderer.invoke('maps:clear'),
+  onMaps: (cb) => listen<MapLog>('maps:state', cb),
   getState: () => ipcRenderer.invoke('prices:get'),
   refresh: () => ipcRenderer.invoke('prices:refresh'),
   getSettings: () => ipcRenderer.invoke('settings:get'),

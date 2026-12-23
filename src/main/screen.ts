@@ -13,6 +13,8 @@ export interface Capture {
   /** A tela inteira, para achar a aba de moedas, e onde ela começa (DIP). */
   full: NativeImage
   origin: { x: number; y: number }
+  /** Onde estava o mouse (DIP). */
+  cursor: { x: number; y: number }
   /** Retângulo capturado, em coordenadas da tela (DIP). */
   region: Rectangle
   /** Pixels da imagem por DIP (escala do Windows). */
@@ -59,7 +61,7 @@ export async function captureAroundCursor(): Promise<Capture | null> {
     width: Math.round(region.width * sx),
     height: Math.round(region.height * sy)
   })
-  return { crop, full: source.thumbnail, origin: { x: b.x, y: b.y }, region, scale: sx }
+  return { crop, full: source.thumbnail, origin: { x: b.x, y: b.y }, cursor, region, scale: sx }
 }
 
 /** Janela transparente do tamanho da tela, que só desenha as etiquetas de preço. */
@@ -107,11 +109,10 @@ export class ScreenOverlay {
       ...data,
       region: data.region && { ...data.region, x: data.region.x - b.x, y: data.region.y - b.y },
       labels: data.labels.map((l) => ({ ...l, x: l.x - b.x, y: l.y - b.y })),
-      stash: data.stash && {
-        ...data.stash,
-        area: { ...data.stash.area, x: data.stash.area.x - b.x, y: data.stash.area.y - b.y },
-        stacks: data.stash.stacks.map((s) => ({ ...s, x: s.x - b.x, y: s.y - b.y }))
-      }
+      views: data.views?.map((v) => ({
+        summary: v.summary && { ...v.summary, area: { ...v.summary.area, x: v.summary.area.x - b.x, y: v.summary.area.y - b.y } },
+        stacks: v.stacks.map((s) => ({ ...s, x: s.x - b.x, y: s.y - b.y }))
+      }))
     })
     win.showInactive()
     if (this.hideTimer) clearTimeout(this.hideTimer)

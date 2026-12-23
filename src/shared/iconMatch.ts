@@ -4,7 +4,7 @@ import { sample, type Img, type Rect } from './stashTab'
 /** Lado do ícone guardado, em pixels. */
 export const ICON = 32
 /** Cor de fundo do espaço ocupado. */
-const NAVY = [3, 3, 29]
+const NAVY: [number, number, number] = [3, 3, 29]
 /** Canto onde fica a quantidade, que não existe no ícone (em pixels do ícone). */
 const COUNT_W = 16
 const COUNT_H = 11
@@ -25,6 +25,8 @@ export interface IconArea {
   item?: Rect
   /** Cor de fundo do espaço, quando não é o azul da aba de moedas. */
   bg?: [number, number, number]
+  /** Tamanho do enfeite laranja que o Ritual põe em dois cantos do item (em cima à esquerda, embaixo à direita). */
+  corner?: number
   /** Só ícones com esta proporção. */
   aspect?: number
 }
@@ -65,7 +67,7 @@ function vector(rgba: Uint8Array, v: Variant, step: number): Float32Array {
 const BG_NOISE = 14
 
 /** Recorte do espaço no print, no mesmo formato (média de 2×2 amostras). */
-function slotVector(img: Img, { area: slot, item, bg }: IconArea, step: number): Float32Array {
+function slotVector(img: Img, { area: slot, item, bg, corner = 0 }: IconArea, step: number): Float32Array {
   const out: number[] = []
   const px = slot.width / ICON
   for (let y = 0; y < ICON; y += step) {
@@ -78,7 +80,12 @@ function slotVector(img: Img, { area: slot, item, bg }: IconArea, step: number):
           const sy = slot.y + (y + oy) * px - 0.5
           const outside = item && (sx < item.x || sy < item.y || sx > item.x + item.width || sy > item.y + item.height)
           let c = outside ? NAVY : sample(img, sx, sy)
-          if (!outside && bg && Math.max(...bg.map((v, i) => Math.abs(c[i] - v))) < BG_NOISE) c = NAVY as [number, number, number]
+          if (!outside && item && corner) {
+            const first = sx < item.x + corner && sy < item.y + corner
+            const last = sx > item.x + item.width - corner && sy > item.y + item.height - corner
+            if ((first || last) && c[0] > 45 && c[0] > 1.35 * c[1] && c[1] >= c[2]) c = NAVY
+          }
+          if (!outside && bg && Math.max(...bg.map((v, i) => Math.abs(c[i] - v))) < BG_NOISE) c = NAVY
           for (let i = 0; i < 3; i++) sum[i] += c[i] / 4
         }
       }
@@ -99,6 +106,9 @@ function dot(a: Float32Array, b: Float32Array): number {
   for (let i = 0; i < a.length; i++) t += a[i] * b[i]
   return t
 }
+
+/** O item certo, mesmo um pouco deslocado, passa folgado disto na comparação grossa. */
+const MIN_ROUGH = 0.65
 
 export class IconMatcher<T> {
   private readonly coarse: Float32Array[]
@@ -128,10 +138,11 @@ export class IconMatcher<T> {
       .filter((c) => c.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, keep)
-    // Nada nem de longe parecido: não vale a comparação fina.
-    if (!top.length || top[0].score < 0.5) return top.map(({ i, score }) => ({ ref: this.icons[i].ref, score }))
+    // Nada nem de longe parecido: não vale a comparação fina, que é a parte demorada.
+    if (!top.length || top[0].score < MIN_ROUGH) return top.map(({ i, score }) => ({ ref: this.icons[i].ref, score }))
     const fine = slotVector(img, where, 1)
     return top
+      .filter((c) => c.score > top[0].score - 0.25)
       .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i).map((v) => dot(v, fine))) }))
       .sort((a, b) => b.score - a.score)
   }

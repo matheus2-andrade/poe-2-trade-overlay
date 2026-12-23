@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   refreshMinutes: 30,
   contact: '',
   priceKey: 'D',
+  mapKey: 'M',
   popupSeconds: 8,
   updateToken: ''
 }
@@ -38,11 +39,16 @@ export class SettingsStore {
 }
 
 function sanitize(s: Settings): Settings {
+  const letter = (v: unknown, fallback: string): string => (typeof v === 'string' && /^[A-Z]$/i.test(v) ? v.toUpperCase() : fallback)
+  const priceKey = letter(s.priceKey, 'D')
+  const mapKey = letter(s.mapKey, 'M')
   return {
     league: typeof s.league === 'string' && s.league ? s.league : 'auto',
     refreshMinutes: Math.max(MIN_REFRESH_MINUTES, Number(s.refreshMinutes) || MIN_REFRESH_MINUTES),
     contact: typeof s.contact === 'string' ? s.contact.slice(0, 120) : '',
-    priceKey: typeof s.priceKey === 'string' && /^[A-Z]$/i.test(s.priceKey) ? s.priceKey.toUpperCase() : 'D',
+    priceKey,
+    // Os dois usam Ctrl + Shift: a mesma letra não pode servir para ambos.
+    mapKey: mapKey !== priceKey ? mapKey : priceKey === 'M' ? 'N' : 'M',
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
     updateToken: typeof s.updateToken === 'string' ? s.updateToken.trim() : ''
   }

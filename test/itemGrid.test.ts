@@ -1,0 +1,154 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
+import { markBest, pickTier, valueGrid } from '../src/shared/gridValue'
+import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
+import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../src/shared/itemGrid'
+import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
+import type { PriceEntry } from '../src/shared/types'
+
+function load(file: string): Img {
+  const png = PNG.sync.read(readFileSync(join(__dirname, 'fixtures', file)))
+  return { data: new Uint8Array(png.data), width: png.width, height: png.height, order: 'rgba' }
+}
+
+function resize(img: Img, k: number): Img {
+  const width = Math.round(img.width * k)
+  const height = Math.round(img.height * k)
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) data.set([...sample(img, (x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5), 255], (y * width + x) * 4)
+  return { data, width, height, order: 'rgba' }
+}
+
+// Print de 1920×1080 com o Ritual e o inventário abertos, recortado.
+const shot = load('ritual-inventario-pt.png')
+const grids = findItemGrids(shot, cellFor(1080))
+const get = (list: ItemGrid[], kind: ItemGrid['kind']): ItemGrid => list.find((g) => g.kind === kind)!
+const map = (img: Img, g: ItemGrid): string[] =>
+  Array.from({ length: g.rows }, (_, r) =>
+    Array.from({ length: g.cols }, (_, c) => (cellLook(img, itemRect(g, c, r)).filled ? '#' : '.')).join('')
+  )
+
+const BAG = ['######......', '######......', '#######.....', '####.##.....', '####.##.....']
+const RITUAL = [...Array<string>(6).fill('###.........'), '####........', '###.........', '##..........', '##..........']
+
+describe('grades de itens', () => {
+  it('acha o Ritual e o inventário e os espaços ocupados', () => {
+    expect(grids).toHaveLength(2)
+    expect(map(shot, get(grids, 'inventory'))).toEqual(BAG)
+    expect(map(shot, get(grids, 'ritual'))).toEqual(RITUAL)
+  })
+
+  it('acha também numa tela 1440p', () => {
+    const big = resize(shot, 4 / 3)
+    const found = findItemGrids(big, cellFor(1440))
+    expect(map(big, get(found, 'inventory'))).toEqual(BAG)
+    expect(map(big, get(found, 'ritual'))).toEqual(RITUAL)
+  })
+
+  it('não inventa grade em outras telas', () => {
+    for (const f of ['aba-moedas-pt.png', 'runas-pt.png', 'runas2-pt.png']) expect(findItemGrids(load(f), cellFor(1080))).toEqual([])
+  })
+
+  it('lê as quantidades das pilhas do inventário', () => {
+    const g = get(grids, 'inventory')
+    const at = (c: number, r: number): number | null => readCount(countPatch(shot, itemRect(g, c, r))).value
+    expect([at(0, 0), at(1, 0), at(2, 0), at(3, 0)]).toEqual([18, 2, 1, 1])
+    expect([at(0, 1), at(1, 1), at(2, 1), at(3, 1)]).toEqual([20, 1, 99, 1])
+    expect([at(1, 2), at(3, 2), at(4, 2), at(3, 3), at(2, 4), at(3, 4)]).toEqual([1, 1, 1, 1, 2, 2])
+    // Anel, joia e gema não têm número.
+    expect([at(0, 2), at(0, 3), at(0, 4), at(1, 4)]).toEqual([null, null, null, null])
+  })
+})
+
+describe('versões dos orbes', () => {
+  it('lê o numeral dos orbes da aba de moedas', () => {
+    const tab = load('aba-moedas-pt.png')
+    const fit = findCurrencyTab(tab)!
+    const tiers = CURRENCY_TAB.slice(0, 15)
+      .map((s, i) => ({ r: slotRect(fit, s), want: (i % 3) + 1 }))
+      .filter((s) => slotState(tab, s.r) === 'filled')
+    expect(tiers).toHaveLength(12)
+    for (const k of [1, 4 / 3]) {
+      const img = k === 1 ? tab : resize(tab, k)
+      const read = tiers.map(({ r }) => readTier(img, { x: r.x * k, y: r.y * k, width: r.width * k, height: r.height * k }))
+      expect(read).toEqual(tiers.map((t) => t.want))
+    }
+  })
+
+  it('orbes do inventário do print são da versão comum', () => {
+    const g = get(grids, 'inventory')
+    expect([[3, 0], [0, 1], [3, 1]].map(([c, r]) => readTier(shot, itemRect(g, c, r)))).toEqual([1, 1, 1])
+  })
+
+  it('usa o numeral para escolher entre desenhos iguais', () => {
+    const hits = ['Exalted Orb', 'Perfect Exalted Orb', 'Greater Exalted Orb', 'Regal Orb'].map((name) => ({ ref: { name } as PriceEntry, score: 0.95 }))
+    expect(pickTier(hits, () => 2).map((h) => h.ref.name)).toEqual(['Greater Exalted Orb', 'Regal Orb'])
+    expect(pickTier(hits, () => null)).toEqual([])
+  })
+})
+
+describe('preço por item', () => {
+  const entry = (name: string, category: string, exalted: number): PriceEntry => ({ id: name, name, category, exalted, divine: exalted / 100 })
+  /** O próprio desenho do print como ícone, no lugar onde o app o procura. */
+  const icon = (g: ItemGrid, ref: PriceEntry, c: number, r: number, w = 1, h = 1): IconTemplate<PriceEntry> => {
+    const item = itemRect(g, c, r, w, h)
+    const side = Math.max(item.width, item.height)
+    const x0 = item.x + (item.width - side) / 2
+    const y0 = item.y + (item.height - side) / 2
+    const bg = cellLook(shot, itemRect(g, c, r)).bg!
+    const rgba = new Uint8Array(ICON * ICON * 4)
+    for (let y = 0; y < ICON; y++)
+      for (let x = 0; x < ICON; x++) {
+        const px = x0 + ((x + 0.5) * side) / ICON - 0.5
+        const py = y0 + ((y + 0.5) * side) / ICON - 0.5
+        const inside = px >= item.x && py >= item.y && px <= item.x + item.width && py <= item.y + item.height
+        const rgb = sample(shot, px, py)
+        const empty = Math.max(...rgb.map((v, i) => Math.abs(v - bg[i]))) < 14
+        rgba.set([...rgb, inside && !empty ? 255 : 0], (y * ICON + x) * 4)
+      }
+    return { ref, rgba, aspect: w / h }
+  }
+  const value = (g: ItemGrid, list: IconTemplate<PriceEntry>[]) =>
+    valueGrid(shot, g, { index: new Map(), divineInExalted: 100, icons: new IconMatcher(list) })
+
+  it('soma moedas pela quantidade e únicos por 1; o resto fica de fora', () => {
+    const g = get(grids, 'inventory')
+    const report = value(g, [
+      icon(g, entry('Alquimia', 'Currency', 2), 0, 0),
+      icon(g, entry('Fragmento', 'Currency', 1), 2, 1),
+      icon(g, entry('Capuz', 'UniqueArmours', 50), 4, 0, 2, 2)
+    ])
+    expect(report.items.map((i) => [i.name, i.count, i.exalted])).toEqual([
+      ['Alquimia', 18, 36],
+      ['Capuz', 1, 50],
+      ['Fragmento', 99, 99]
+    ])
+    expect(report.divine).toBeCloseTo(1.85)
+    expect(report.unknownCells).toBe(31 - 6)
+  })
+
+  it('moeda sem número legível não vira 1', () => {
+    const g = get(grids, 'inventory')
+    const report = value(g, [icon(g, entry('Anel como moeda', 'Currency', 5), 0, 2)])
+    expect(report.items.find((i) => i.rect.y === itemRect(g, 0, 2).y)).toMatchObject({ problem: 'count' })
+    expect(report.exalted).toBe(0)
+  })
+
+  it('Ritual: estrela só na recompensa mais valiosa', () => {
+    const g = get(grids, 'ritual')
+    const report = value(g, [
+      icon(g, entry('Presságio', 'Ritual', 30), 2, 7),
+      icon(g, entry('Peitoral', 'UniqueArmours', 80), 1, 0, 2, 3),
+      icon(g, entry('Arco', 'UniqueWeapons', 10), 0, 6, 2, 4)
+    ])
+    markBest(report)
+    expect(report.items.map((i) => [i.name, i.best ?? false])).toEqual([
+      ['Peitoral', true],
+      ['Arco', false],
+      ['Presságio', false]
+    ])
+  })
+})
