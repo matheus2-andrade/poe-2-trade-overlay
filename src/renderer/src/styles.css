@@ -60,6 +60,7 @@ td.icon { width: 44px; height: 37px; }
 td.icon img { width: 28px; height: 28px; object-fit: contain; display: block; }
 .empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--dim); }
 .hint { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.empty .hint { margin-top: 12px; }
 .more { padding: 12px 8px; text-align: center; }
 footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 16px; padding: 6px 16px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); }
 .update { display: flex; align-items: center; gap: 10px; margin-left: auto; }

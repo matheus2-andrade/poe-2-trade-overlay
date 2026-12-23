@@ -6,7 +6,7 @@
 /** Acima disso as listas são diferentes demais para confiar na ordem. */
 const MAX_MISSING = 30
 /** Vantagem mínima sobre a segunda melhor opção; abaixo disso o nome fica sem tradução. */
-const MARGIN = 4
+const MARGIN = 3
 
 interface Clues {
   words: Set<string>
