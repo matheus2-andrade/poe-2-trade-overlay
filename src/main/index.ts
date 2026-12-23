@@ -1,13 +1,14 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
 import { parseItemText } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
 import { findPrice } from '../shared/lookup'
 import { gamePrice, inUnit, ratesOf, stackText, totalText, type Rates } from '../shared/money'
 import { priceCheck } from '../shared/priceCheck'
-import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
+import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
@@ -106,11 +107,13 @@ async function onItemText(text: string): Promise<void> {
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
     rates: currentRates()
   }
-  // Raros e mágicos sempre; únicos e itens brancos quando o poe.ninja não tem preço.
-  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal'))
+  // Raros e mágicos sempre; únicos, gemas e itens brancos quando o poe.ninja não tem preço.
+  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal' || item.rarity === 'Gem'))
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
-  const t = await searchTrade(item, snap?.league.id ?? 'Standard')
+  // Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas.
+  const gem = item.rarity === 'Gem' ? trade.translate(item.name) : undefined
+  const t = await searchTrade(gem ? { ...item, name: gem, lang: 'en' } : item, snap?.league.id ?? 'Standard')
   if (id === pressId) popup.update({ ...base, trade: t })
 }
 
@@ -151,6 +154,55 @@ function currentMatcher(): ScreenMatcher {
     matcherFor = { snap, tr }
   }
   return matcher
+}
+
+// ---- Gemas das telas de escolha: preço do site de trade ----
+
+let gemMatcherFor: NameCandidate[] | null = null
+let gemMatcher = new ScreenMatcher([])
+function currentGemMatcher(): ScreenMatcher {
+  if (trade.gemNames !== gemMatcherFor) {
+    gemMatcher = new ScreenMatcher(trade.gemNames)
+    gemMatcherFor = trade.gemNames
+  }
+  return gemMatcher
+}
+
+/** Buscas de gema por aperto: cabe no limite do trade (5 a cada 10 s), com uma de folga. */
+const GEMS_PER_PRESS = 4
+/** Quanto tempo vale um preço de gema já buscado, para repetir o atalho sem gastar outra busca. */
+const GEM_TTL = 30 * 60_000
+/** Preço em Exalted por liga, gema e nível; null = nenhum anúncio. */
+const gemPrices = new Map<string, { exalted: number | null; at: number }>()
+const gemKey = (g: GemMatch): string => `${prices.state.snapshot?.league.id}|${g.match.candidate.en}|${g.level ?? ''}`
+
+function gemLabel(g: GemMatch): Pick<ScreenLabel, 'name' | 'price' | 'exalted' | 'quantity' | 'pending'> {
+  const base = { name: g.match.candidate.en + (g.level ? ` (nível ${g.level})` : ''), exalted: 0, quantity: 1 }
+  if (g.kind === 'skill' && !g.level) return { ...base, price: 'depende do nível' }
+  const known = gemPrices.get(gemKey(g))
+  if (!known || Date.now() - known.at > GEM_TTL) return { ...base, price: 'aperte de novo', pending: true }
+  if (known.exalted === null) return { ...base, price: 'sem anúncio' }
+  return { ...base, price: gamePrice(known.exalted, currentRates()), exalted: known.exalted }
+}
+
+/** Uma busca no trade. Devolve o texto da etiqueta quando não deu para saber o preço. */
+async function searchGem(g: GemMatch): Promise<string | null> {
+  const league = prices.state.snapshot?.league.id ?? 'Standard'
+  const key = gemKey(g)
+  const r = await searchTrade(rewardGem(g.match.candidate.en, g.level), league)
+  if (r.kind === 'wait') return `espere ${r.seconds}s`
+  // Com anúncios só em moedas sem cotação, "sem anúncio" seria falso.
+  if (r.kind !== 'listings' || (r.total > 0 && r.suggested === null)) return 'falha no trade'
+  gemPrices.set(key, { exalted: r.suggested, at: Date.now() })
+  return null
+}
+
+function markBestLabel(labels: ScreenLabel[]): void {
+  for (const l of labels) l.best = false
+  // Com gema ainda sem preço, a melhor opção pode ser justamente ela.
+  if (labels.some((l) => l.pending) || labels.filter((l) => l.exalted > 0).length < 2) return
+  const top = Math.max(...labels.map((l) => l.exalted))
+  for (const l of labels) l.best = l.exalted === top
 }
 
 // ---- Aba de moedas do baú: quanto vale ----
@@ -337,14 +389,21 @@ async function onScreenKey(): Promise<void> {
   const lines = await ocr.read(prepareForOcr(capture.crop))
   const idx = currentIndex()
   const labels: ScreenLabel[] = []
-  for (const m of currentMatcher().matchLines(lines)) {
+  // Logo depois do nome lido (não do fim da linha do OCR, que pode pegar a tela ao lado).
+  const place = ({ x1, y0, y1 }: Box): Pick<ScreenLabel, 'x' | 'y' | 'height'> => ({
+    x: capture.region.x + x1 / capture.scale + 8,
+    y: capture.region.y + y0 / capture.scale,
+    height: (y1 - y0) / capture.scale
+  })
+  const gems = lines
+    .map((l) => matchGemLine(l, currentGemMatcher()))
+    .filter((g): g is GemMatch => g !== null)
+    .map((gem) => ({ gem, label: { ...place(gem.match.bbox), ...gemLabel(gem) } as ScreenLabel }))
+  labels.push(...gems.map((g) => g.label))
+  for (const m of currentMatcher().matchLines(lines.filter((l) => !isGemLine(l)))) {
     const entry = findPrice(idx, m.candidate.en)
-    // Logo depois do nome lido (não do fim da linha do OCR, que pode pegar a tela ao lado).
-    const { x1, y0, y1 } = m.bbox
     labels.push({
-      x: capture.region.x + x1 / capture.scale + 8,
-      y: capture.region.y + y0 / capture.scale,
-      height: (y1 - y0) / capture.scale,
+      ...place(m.bbox),
       name: m.candidate.en,
       // Preço da unidade em destaque: o OCR às vezes lê "1" como "7" na quantidade.
       price: entry ? gamePrice(entry.exalted, currentRates()) : 'sem preço',
@@ -353,10 +412,11 @@ async function onScreenKey(): Promise<void> {
       quantity: m.quantity
     })
   }
-  if (labels.filter((l) => l.exalted > 0).length > 1) {
-    const top = Math.max(...labels.map((l) => l.exalted))
-    if (top > 0) for (const l of labels) l.best = l.exalted === top
-  }
+  // As gemas ainda sem preço mais perto do mouse. As que passarem do limite ficam para o próximo aperto.
+  const mouse = (l: ScreenLabel): number => Math.abs(l.y + l.height / 2 - capture.cursor.y)
+  const next = gems.filter((g) => g.label.pending).sort((a, b) => mouse(a.label) - mouse(b.label)).slice(0, GEMS_PER_PRESS)
+  for (const g of next) g.label.price = 'buscando…'
+  markBestLabel(labels)
   if (!labels.length && views.length) return
   await screenOverlay.show(
     labels.length
@@ -364,6 +424,15 @@ async function onScreenKey(): Promise<void> {
       : { labels, region: capture.region, status: 'Nenhum item com preço reconhecido perto do mouse.' },
     labels.length ? seconds : 5
   )
+  for (const g of next) {
+    const failure = await searchGem(g.gem)
+    if (failure) g.label.price = failure
+    else Object.assign(g.label, { pending: false }, gemLabel(g.gem))
+    markBestLabel(labels)
+    // Se o jogador já escondeu as etiquetas com Esc, para de buscar; o que já veio fica guardado.
+    if (!screenOverlay.visible) return
+    await screenOverlay.show({ labels, views }, seconds)
+  }
 }
 
 const hotkey = new PriceHotkey(

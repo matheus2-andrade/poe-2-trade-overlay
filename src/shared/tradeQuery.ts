@@ -1,7 +1,7 @@
 import type { ParsedItem } from './itemText'
 import type { MatchedMod } from './tradeData'
 
-/** Monta a busca do site de trade para um item (raro, mágico ou único sem preço no poe.ninja). */
+/** Monta a busca do site de trade para um item (raro, mágico, gema ou único sem preço no poe.ninja). */
 export function buildTradeQuery(
   item: ParsedItem,
   allMods: MatchedMod[],
@@ -17,6 +17,18 @@ export function buildTradeQuery(
     query.name = item.name
     if (item.baseType) query.type = item.baseType
     query.filters = { misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } } }
+  } else if (item.rarity === 'Gem') {
+    query.type = item.name
+    query.filters = {
+      ...(item.gemQuality ? { type_filters: { filters: { quality: { min: item.gemQuality } } } } : {}),
+      misc_filters: {
+        filters: {
+          // O nível exato: a mesma gema em outro nível tem outro preço.
+          ...(item.gemLevel ? { gem_level: { min: item.gemLevel, max: item.gemLevel } } : {}),
+          corrupted: { option: item.corrupted ? 'true' : 'false' }
+        }
+      }
+    }
   } else {
     // Raro: base + mods parecidos. Mágico: o nome junta afixos e base, então vai só pelos mods.
     const base = opts.baseType ?? (item.rarity === 'Rare' ? item.baseType : item.rarity === 'Normal' ? item.name : undefined)

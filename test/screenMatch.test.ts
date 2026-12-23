@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { createWorker } from 'tesseract.js'
 import { describe, expect, it } from 'vitest'
+import { isGemLine, matchGemLine, missingGemLevel, rewardGem } from '../src/shared/gems'
+import { parseItemText } from '../src/shared/itemText'
+import { buildTradeQuery } from '../src/shared/tradeQuery'
 import { binarize, foldText, ScreenMatcher, type NameCandidate, type OcrLine } from '../src/shared/screenMatch'
 
 const runes: NameCandidate[] = [
@@ -76,6 +79,59 @@ describe('reconhecimento de nomes lidos por OCR', () => {
   })
 })
 
+const gems = new ScreenMatcher(
+  [
+    ['Céu em Queda', 'Skyfall'],
+    ['Cascata Triskelion', 'Triskelion Cascade'],
+    ['Alívio Rúnico', 'Runic Reprieve'],
+    ['Fluxos Energéticos', 'Leylines'],
+    ['Troca de Ânimo', 'Animus Exchange'],
+    ['Runas Curativas', 'Healing Runes']
+  ].map(([display, en]) => ({ display, en }))
+)
+
+describe('gemas', () => {
+  it('separa o nível do nome, sem virar quantidade', () => {
+    const g = matchGemLine(line('” Nível da Habilidade 20: cêu em Queda óN'), gems)
+    expect([g?.match.candidate.en, g?.kind, g?.level, g?.match.quantity]).toEqual(['Skyfall', 'skill', 20, 1])
+  })
+
+  it('sem nível legível, não inventa um', () => {
+    expect(matchGemLine(line('Habilidade: Céu em Queda'), gems)).toMatchObject({ kind: 'skill', level: undefined })
+    expect(matchGemLine(line('Nível da Habilidade 2O: Céu em Queda'), gems)?.level).toBeUndefined()
+    expect(matchGemLine(line('Nível da Habilidade 80: Céu em Queda'), gems)?.level).toBeUndefined()
+  })
+
+  it('gema não lapidada segue na tabela de preços, sempre no nível certo', () => {
+    const uncut = [18, 19, 20].map((n) => ({ display: `Gema de Habilidade Não Lapidada (Nível ${n})`, en: `Uncut Skill Gem (Level ${n})` }))
+    const m = new ScreenMatcher(uncut)
+    for (const n of [18, 19, 20]) {
+      const l = line(`1 Gema de Habilidade Não Lapidada (Nível ${n})`)
+      expect(isGemLine(l)).toBe(false)
+      expect(m.matchLine(l)?.candidate.en).toBe(`Uncut Skill Gem (Level ${n})`)
+    }
+    expect(m.matchLine(line('1 Gema de Habilidade Não Lapidada (Nível 17)'))).toBeNull()
+  })
+
+  it('busca no trade só o mesmo nível', () => {
+    expect(buildTradeQuery(rewardGem('Skyfall', 20), []).query).toEqual({
+      status: { option: 'securable' },
+      type: 'Skyfall',
+      filters: { misc_filters: { filters: { gem_level: { min: 20, max: 20 }, corrupted: { option: 'false' } } } }
+    })
+    const copied = parseItemText('Classe do Item: Gemas de Habilidade\nRaridade: Gema\nCéu em Queda\n--------\nNível: 19\nQualidade: +20% (augmented)\n--------\nCorrompido')!
+    expect(buildTradeQuery(copied, []).query).toMatchObject({
+      filters: { type_filters: { filters: { quality: { min: 20 } } }, misc_filters: { filters: { gem_level: { min: 19, max: 19 }, corrupted: { option: 'true' } } } }
+    })
+  })
+
+  it('só gema de reforço pode ser buscada sem nível', () => {
+    expect(missingGemLevel({ ...rewardGem('Skyfall'), itemClass: 'Gemas de Habilidade' })).toBe(true)
+    expect(missingGemLevel(rewardGem('Skyfall', 20))).toBe(false)
+    expect(missingGemLevel({ ...rewardGem('Healing Runes'), itemClass: 'Support Gems' })).toBe(false)
+  })
+})
+
 async function ocrFixture(file: string): Promise<OcrLine[]> {
   const png = PNG.sync.read(readFileSync(join(__dirname, 'fixtures', file)))
   const out = new PNG({ width: png.width, height: png.height })
@@ -118,5 +174,19 @@ describe('OCR de verdade nos prints do Matheus', () => {
       expect(m.bbox.x1).toBeLessThan(530)
       expect(Math.abs((m.bbox.y0 + m.bbox.y1) / 2 - rows[i])).toBeLessThan(12)
     })
+  }, 60_000)
+
+  it('lê as gemas da tela de formas rúnicas, com o nível', async () => {
+    const found = (await ocrFixture('gemas-pt.png')).map((l) => matchGemLine(l, gems)).filter((g) => g !== null)
+    expect(found.map((g) => [g.match.candidate.en, g.kind, g.level])).toEqual([
+      ['Skyfall', 'skill', 20],
+      ['Triskelion Cascade', 'skill', 20],
+      ['Runic Reprieve', 'skill', 20],
+      ['Leylines', 'skill', 20],
+      ['Animus Exchange', 'skill', 20],
+      ['Healing Runes', 'support', undefined],
+      ['Skyfall', 'skill', undefined]
+    ])
+    for (const g of found) expect(Math.abs(g.match.bbox.x1 - 514)).toBeLessThan(15)
   }, 60_000)
 })

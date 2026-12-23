@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import type { PopupData, TradeResult } from '../../shared/types'
 
-function TradeBlock({ trade, rates }: { trade: TradeResult; rates: Rates }): React.JSX.Element {
+function TradeBlock({ trade, rates, gem }: { trade: TradeResult; rates: Rates; gem?: string }): React.JSX.Element {
   const fmt = (ex: number): string => gamePrice(ex, rates)
   switch (trade.kind) {
     case 'searching':
@@ -36,6 +36,7 @@ function TradeBlock({ trade, rates }: { trade: TradeResult; rates: Rates }): Rea
                 : `só ${trade.exact.total} ${trade.exact.total === 1 ? 'anúncio' : 'anúncios'}${trade.exact.min !== null ? `, a partir de ${fmt(trade.exact.min)}` : ''}. Pouco para confiar no preço.`}
             </div>
           )}
+          {gem && <div className="popup-note">Compara {gem}. Soquetes extras não entram na conta.</div>}
           <div className="popup-sub">Bandeja › “Abrir última busca do trade” para ver no site</div>
         </>
       )
@@ -55,6 +56,13 @@ export function Popup(): React.JSX.Element | null {
   if (!data) return null
   const r = data.result
   const item = r.item
+
+  const gem =
+    item.rarity === 'Gem'
+      ? [item.gemLevel ? `só gemas de nível ${item.gemLevel}` : 'a mesma gema', item.gemQuality ? `com ${item.gemQuality}% de qualidade ou mais` : '']
+          .filter(Boolean)
+          .join(' ')
+      : undefined
 
   return (
     <div className="popup">
@@ -78,7 +86,7 @@ export function Popup(): React.JSX.Element | null {
         </>
       )}
       {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
-      {data.trade && <TradeBlock trade={data.trade} rates={data.rates} />}
+      {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
       <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
     </div>
   )

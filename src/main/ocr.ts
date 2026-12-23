@@ -1,6 +1,10 @@
 import { join } from 'node:path'
 import { createWorker, type Worker } from 'tesseract.js'
+import { isGemLine } from '../shared/gems'
 import type { OcrLine } from '../shared/screenMatch'
+
+/** Confiança mínima de uma linha que começa com "Habilidade:", "Reforço:" etc. */
+const GEM_CONFIDENCE = 20
 
 export interface OcrPaths {
   /** Pasta com por.traineddata.gz (vai junto com o app). */
@@ -43,8 +47,10 @@ export class Ocr {
     for (const b of data.blocks ?? []) {
       for (const p of b.paragraphs) {
         for (const l of p.lines) {
-          if (l.confidence < minConfidence || !l.text.trim()) continue
-          lines.push({ text: l.text.trim(), bbox: l.bbox, words: l.words.map((w) => ({ text: w.text, bbox: w.bbox })) })
+          if (!l.text.trim()) continue
+          const line: OcrLine = { text: l.text.trim(), bbox: l.bbox, words: l.words.map((w) => ({ text: w.text, bbox: w.bbox })) }
+          // Os ícones das runas na mesma linha derrubam a confiança, mesmo com o nome da gema bem lido.
+          if (l.confidence >= minConfidence || (l.confidence >= GEM_CONFIDENCE && isGemLine(line))) lines.push(line)
         }
       }
     }
