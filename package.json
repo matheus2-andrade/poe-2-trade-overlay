@@ -1,7 +1,7 @@
 {
   "name": "poe2-trade-overlay",
   "productName": "PoE2 Trade Overlay",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Overlay pessoal de preços para Path of Exile 2 (preços do poe.ninja com cache local).",
   "private": true,
   "main": "./out/main/index.js",

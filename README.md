@@ -9,7 +9,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | Comando | O que faz |
 | --- | --- |
 | **Ctrl+D** | Preço do item sob o mouse |
-| **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (aba de moedas ou comum) ou tela de escolha |
+| **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
 
@@ -33,12 +33,13 @@ Com o cliente em português, os nomes copiados são traduzidos para inglês com 
 
 A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
 
-### Quanto vale a aba de moedas do baú
+### Quanto valem as abas de moedas e de essências do baú
 
-Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
+Abra a aba de moedas ou a de essências do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
 
-- Os espaços fixos são identificados pela posição; os 14 de baixo, comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
+- Os espaços fixos são identificados pela posição; os livres (14 na de moedas, 4 na de essências), comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
 - Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
+- As outras abas especiais (Fragmentos, Delirium, Ritual, Expedição) ainda não são lidas: o app não mostra valores nelas.
 - A descrição de um item aberta por cima da aba encobre espaços: deixe o mouse fora dos itens.
 - `npx tsx scripts/stash-glyphs.mts` refaz os modelos dos algarismos a partir de `test/fixtures/aba-moedas-pt.png`.
 

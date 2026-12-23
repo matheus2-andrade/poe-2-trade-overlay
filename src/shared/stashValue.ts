@@ -1,8 +1,8 @@
-/* Soma em Divine o que está na aba de moedas. O que não der para ler ou precificar com
+/* Soma em Divine o que está na aba de moedas ou de essências. O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
 import type { IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'
-import { countPatch, CURRENCY_TAB, readCount, slotRect, slotState, type Img, type Rect, type TabFit } from './stashTab'
+import { readSlotCount, slotRect, slotState, TABS, type Img, type Rect, type TabFit } from './stashTab'
 import type { PriceEntry } from './types'
 
 export type StackProblem = 'hidden' | 'count' | 'item' | 'price'
@@ -50,7 +50,7 @@ export interface StashPrices {
 
 export function valueStash(img: Img, fit: TabFit, prices: StashPrices): StashReport {
   const stacks: StashStack[] = []
-  for (const slot of CURRENCY_TAB) {
+  for (const slot of TABS[fit.kind].slots) {
     const rect = slotRect(fit, slot)
     const state = slotState(img, rect)
     if (state === 'empty') continue
@@ -59,7 +59,7 @@ export function valueStash(img: Img, fit: TabFit, prices: StashPrices): StashRep
       continue
     }
     const item = slot.item ?? identify(img, rect, prices.icons)
-    const count = readCount(countPatch(img, rect)).value
+    const count = readSlotCount(img, fit, slot).value
     const unit = item === undefined ? undefined : unitPrice(prices.index, item)
     const stack: StashStack = { rect, item, count: count ?? undefined }
     if (!item) stack.problem = 'item'

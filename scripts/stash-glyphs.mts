@@ -2,7 +2,7 @@
  * print de referência com as quantidades conferidas a olho. Uso: npx tsx scripts/stash-glyphs.mts */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
-import { COUNT_AREA, countPatch, CURRENCY_TAB, DPU, findCurrencyTab, slotRect, type Img } from '../src/shared/stashTab'
+import { COUNT_AREA, countPatch, CURRENCY_TAB, DPU, findStashTab, slotRect, type Img } from '../src/shared/stashTab'
 import type { Glyph } from '../src/shared/stashGlyphs'
 
 const W = COUNT_AREA.width * DPU
@@ -43,7 +43,7 @@ function inkBoxes(patch: Float32Array): { x0: number; x1: number; y0: number; y1
 }
 
 export function buildGlyphs(img: Img, counts: (number | null)[], skip = -1, log = false): Glyph[] {
-  const fit = findCurrencyTab(img)!
+  const fit = findStashTab(img)!
   const seenBy = new Map<string, { patch: Float32Array; x0: number; width: number }[]>()
   CURRENCY_TAB.forEach((slot, i) => {
     if (counts[i] === null || i === skip) return

@@ -13,7 +13,7 @@ import { missingText, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
-import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
+import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
 import { IconStore } from './icons'
@@ -205,7 +205,7 @@ function markBestLabel(labels: ScreenLabel[]): void {
   for (const l of labels) l.best = l.exalted === top
 }
 
-// ---- Aba de moedas do baú: quanto vale ----
+// ---- Abas de moedas e de essências do baú: quanto valem ----
 
 const icons = new IconStore(
   join(app.getPath('userData'), 'prices'),
@@ -236,7 +236,7 @@ const alsoInEx = (v: number): string | undefined =>
 
 function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): StashView {
   const report = valueStash(img, fit, stashPrices(snap))
-  const a = TOTAL_AREA
+  const { total: a, compact }: TabLayout = TABS[fit.kind]
   const missing = missingText(report)
   return {
     stacks: report.stacks.map((s) => ({
@@ -246,6 +246,7 @@ function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): Stas
     })),
     summary: {
       title: missing.length ? 'Total parcial da aba' : 'Total da aba',
+      compact,
       area: toScreen(at, { x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
       total: totalText(report.exalted, currentRates()),
       exalted: alsoInEx(report.exalted),
@@ -359,10 +360,10 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
     return
   }
-  // Aba de moedas, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
+  // Abas de moedas e de essências, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
   const snap = prices.state.snapshot
-  const fit = findCurrencyTab(img)
+  const fit = findStashTab(img)
   const grids = findItemGrids(img, cellFor(img.height))
   if (!snap && (fit || grids.length)) {
     await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
@@ -465,7 +466,7 @@ async function ocrSelfTest(input: string, output: string): Promise<void> {
 }
 
 /**
- * Autoteste da aba de moedas com preços e ícones reais (teste manual do CI):
+ * Autoteste das abas de moedas e de essências com preços e ícones reais (teste manual do CI):
  * "electron . --stash-selftest <imagem.png> <saida.json> [desenho.png]".
  */
 async function stashSelfTest(input: string, output: string, shot?: string): Promise<void> {
@@ -479,8 +480,8 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     const syncMs = Date.now() - syncStart
     const started = Date.now()
     const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
-    const fit = findCurrencyTab(img)
-    if (!fit) throw new Error('aba de moedas não encontrada')
+    const fit = findStashTab(img)
+    if (!fit) throw new Error('nenhuma aba conhecida encontrada')
     const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
     const ms = Date.now() - started
     // Confere também os espaços fixos: o ícone de lá tem que ser o do item esperado.
