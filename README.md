@@ -44,7 +44,7 @@ Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas
 
 ### Gemas nas telas de escolha
 
-Em "Combinações de Formas Rúnicas", **Ctrl+Shift+D** lê também as linhas de gema. O preço vem do trade, no nível escrito na linha, com **uma busca por aperto**: primeiro a gema mais perto do mouse, e as outras mostram "aperte de novo". Cada preço vale por 30 minutos. "Habilidade: X", sem nível, aparece como "depende do nível", e a melhor opção só é destacada quando nenhuma gema está esperando busca.
+Em "Combinações de Formas Rúnicas", **Ctrl+Shift+D** lê também as linhas de gema. O preço vem do trade, no nível escrito na linha, com **até 4 buscas por aperto**: primeiro as gemas mais perto do mouse, e as outras mostram "aperte de novo". Cada preço vale por 30 minutos. "Habilidade: X", sem nível, aparece como "depende do nível", e a melhor opção só é destacada quando nenhuma gema está esperando busca.
 
 ### Inventário, Ritual e lucro por mapa
 
@@ -114,4 +114,4 @@ npm run dist:win     # gera o instalador (no CI roda em windows-latest)
 
 - Leitura de tela ou área de transferência só por aperto manual de atalho (fases 2 e 3).
 - Nada de ler memória ou arquivos do jogo.
-- O site de trade só é consultado num aperto do atalho (uma busca + uma leitura dos anúncios), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.
+- O site de trade só é consultado num aperto do atalho (uma busca + uma leitura dos anúncios por item; até 4 gemas nas telas de escolha), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.

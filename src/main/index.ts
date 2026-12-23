@@ -168,6 +168,8 @@ function currentGemMatcher(): ScreenMatcher {
   return gemMatcher
 }
 
+/** Buscas de gema por aperto: cabe no limite do trade (5 a cada 10 s), com uma de folga. */
+const GEMS_PER_PRESS = 4
 /** Quanto tempo vale um preço de gema já buscado, para repetir o atalho sem gastar outra busca. */
 const GEM_TTL = 30 * 60_000
 /** Preço em Exalted por liga, gema e nível; null = nenhum anúncio. */
@@ -410,10 +412,10 @@ async function onScreenKey(): Promise<void> {
       quantity: m.quantity
     })
   }
-  // Uma busca por aperto: a gema ainda sem preço mais perto do mouse. As outras ficam para os próximos.
+  // As gemas ainda sem preço mais perto do mouse. As que passarem do limite ficam para o próximo aperto.
   const mouse = (l: ScreenLabel): number => Math.abs(l.y + l.height / 2 - capture.cursor.y)
-  const next = gems.filter((g) => g.label.pending).sort((a, b) => mouse(a.label) - mouse(b.label))[0]
-  if (next) next.label.price = 'buscando…'
+  const next = gems.filter((g) => g.label.pending).sort((a, b) => mouse(a.label) - mouse(b.label)).slice(0, GEMS_PER_PRESS)
+  for (const g of next) g.label.price = 'buscando…'
   markBestLabel(labels)
   if (!labels.length && views.length) return
   await screenOverlay.show(
@@ -422,13 +424,15 @@ async function onScreenKey(): Promise<void> {
       : { labels, region: capture.region, status: 'Nenhum item com preço reconhecido perto do mouse.' },
     labels.length ? seconds : 5
   )
-  if (!next) return
-  const failure = await searchGem(next.gem)
-  for (const g of gems) Object.assign(g.label, { pending: false }, gemLabel(g.gem))
-  if (failure) next.label.price = failure
-  markBestLabel(labels)
-  // Se o jogador já escondeu as etiquetas com Esc, o preço fica guardado para o próximo aperto.
-  if (screenOverlay.visible) await screenOverlay.show({ labels, views }, seconds)
+  for (const g of next) {
+    const failure = await searchGem(g.gem)
+    if (failure) g.label.price = failure
+    else Object.assign(g.label, { pending: false }, gemLabel(g.gem))
+    markBestLabel(labels)
+    // Se o jogador já escondeu as etiquetas com Esc, para de buscar; o que já veio fica guardado.
+    if (!screenOverlay.visible) return
+    await screenOverlay.show({ labels, views }, seconds)
+  }
 }
 
 const hotkey = new PriceHotkey(
