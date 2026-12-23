@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { buildIndex, findPrice, formatPrice } from '../src/shared/lookup'
+import { buildIndex, findPrice } from '../src/shared/lookup'
 import { CachedHttp, type FetchFn } from '../src/main/prices/http'
 import { conversionFromCore, normalizeExchange, normalizeStash, parseLeagues } from '../src/main/prices/normalize'
 import { PriceService } from '../src/main/prices/service'
@@ -79,7 +79,7 @@ describe('normalize', () => {
 })
 
 describe('lookup', () => {
-  it('acha por nome e formata', () => {
+  it('acha por nome', () => {
     const idx = buildIndex({
       version: 1,
       league: { id: 'x', name: 'x' },
@@ -89,9 +89,7 @@ describe('lookup', () => {
       items: [{ id: 'mirror', name: 'Mirror of Kalandra', category: 'Currency', exalted: 48000, divine: 120 }]
     })
     const p = findPrice(idx, '  mirror of KALANDRA ')!
-    expect(formatPrice(p)).toBe('120 div')
-    expect(formatPrice({ exalted: 3.5, divine: 0.00875 })).toBe('3,5 ex')
-    expect(formatPrice({ exalted: 1, divine: 0.0025 }, 20)).toBe('20 ex')
+    expect(p.id).toBe('mirror')
   })
 })
 

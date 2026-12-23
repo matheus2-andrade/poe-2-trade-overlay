@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
 import { priceCheck } from '../src/shared/priceCheck'
 import { buildIndex } from '../src/shared/lookup'
+import { ratesOf } from '../src/shared/money'
 import type { PriceSnapshot } from '../src/shared/types'
 
 const divine = `Item Class: Stackable Currency
@@ -71,19 +72,19 @@ describe('parseItemText', () => {
 describe('priceCheck', () => {
   const idx = buildIndex(snap)
   it('calcula unidade e total da pilha', () => {
-    const r = priceCheck(idx, parseItemText(divine)!)
+    const r = priceCheck(idx, parseItemText(divine)!, ratesOf(snap))
     expect(r).toMatchObject({ kind: 'priced', unit: '1 div', total: '3 div' })
   })
   it('escolhe a variante corrompida do único', () => {
-    const r = priceCheck(idx, parseItemText(unique)!)
+    const r = priceCheck(idx, parseItemText(unique)!, ratesOf(snap))
     expect(r.kind === 'priced' && r.entry.id).toBe('t2')
   })
   it('raro fica para verificar no trade', () => {
-    expect(priceCheck(idx, parseItemText(rare)!).kind).toBe('rare')
+    expect(priceCheck(idx, parseItemText(rare)!, ratesOf(snap)).kind).toBe('rare')
   })
   it('runa com pilha grande', () => {
-    const r = priceCheck(idx, parseItemText(rune)!)
-    expect(r).toMatchObject({ kind: 'priced', unit: '0,5 ex', total: '2,1 div' })
+    const r = priceCheck(idx, parseItemText(rune)!, ratesOf(snap))
+    expect(r).toMatchObject({ kind: 'priced', unit: '0,5 ex', total: '2,06 div' })
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
-import { buildIndex, wholePrice } from '../src/shared/lookup'
+import { buildIndex } from '../src/shared/lookup'
 import { priceCheck } from '../src/shared/priceCheck'
 import { buildStatMatchers, buildTranslation, findBaseType, matchMods, namePairs } from '../src/shared/tradeData'
 import { buildTradeQuery, summarize } from '../src/shared/tradeQuery'
@@ -73,7 +73,7 @@ Catafrato de Podridão Titânica
 Couraça Maraketh
 --------
 Armadura: 958`)!
-    const r = priceCheck(idx, item, (n) => t.get(n.toLowerCase()))
+    const r = priceCheck(idx, item, { divineInExalted: 300 }, (n) => t.get(n.toLowerCase()))
     expect(r.kind === 'priced' && r.entry.name).toBe('Titanrot Cataphract')
   })
 })
@@ -310,17 +310,7 @@ Dano Físico: 40-67`)!.hasLocalMods).toBe(true)
   })
 })
 
-describe('preço inteiro', () => {
-  it('arredonda para Exalted ou Divine inteiros', () => {
-    expect(wholePrice(0.927, 300)).toBe('1 ex')
-    expect(wholePrice(0.2, 300)).toBe('1 ex')
-    expect(wholePrice(14.6, 300)).toBe('15 ex')
-    expect(wholePrice(450, 300)).toBe('450 ex')
-    expect(wholePrice(950, 300)).toBe('3 div')
-  })
-})
-
-describe('busca com todos os mods e equivalente em chaos', () => {
+describe('busca com todos os mods', () => {
   it('allMods exige todos os mods com valor mínimo', async () => {
     const { buildTradeQuery: build } = await import('../src/shared/tradeQuery')
     const item = { rarity: 'Rare', baseType: 'Prismatic Ring', name: 'X', corrupted: false } as any
@@ -329,14 +319,5 @@ describe('busca com todos os mods e equivalente em chaos', () => {
     expect(q.query.stats[0].value.min).toBe(5)
     expect(q.query.stats[0].filters[0].value.min).toBe(85)
     expect((build(item, mods as any) as any).query.stats[0].value.min).toBe(4)
-  })
-
-  it('mostra chaos só entre 1 chaos e 2 divines', async () => {
-    const { chaosHint } = await import('../src/shared/lookup')
-    expect(chaosHint(1, 13.3, 331)).toBeNull()
-    expect(chaosHint(13, 13.3, 331)).toBe('≈ 1 chaos')
-    expect(chaosHint(40, 13.3, 331)).toBe('≈ 3 chaos')
-    expect(chaosHint(20, 13.3, 331)).toBe('≈ 1,5 chaos')
-    expect(chaosHint(700, 13.3, 331)).toBeNull()
   })
 })

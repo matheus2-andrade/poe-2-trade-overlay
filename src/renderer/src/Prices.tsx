@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { formatPrice } from '../../shared/lookup'
+import { formatPrice, ratesOf } from '../../shared/money'
 import { nameFilter } from '../../shared/nameSearch'
 import { normKey } from '../../shared/tradeData'
 import type { PriceEntry, PriceState } from '../../shared/types'
@@ -29,6 +29,7 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
   const { query, category, sort } = filters
   const patch = (p: Partial<PriceFilters>): void => setFilters((f) => ({ ...f, ...p }))
   const snap = state?.snapshot
+  const rates = useMemo(() => ratesOf(snap), [snap])
   const status = state?.status
   const updating = status?.state === 'updating'
 
@@ -74,6 +75,11 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
         <span>
           1 Divine = <b>{snap ? `${snap.divineInExalted.toLocaleString('pt-BR')} ex` : '—'}</b>
         </span>
+        {rates.chaosInExalted && (
+          <span>
+            1 Caos = <b>{rates.chaosInExalted.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ex</b>
+          </span>
+        )}
         <span title={`Próxima atualização: ${fmtWhen(state?.nextRefreshAt)}`}>
           Atualizado: <b>{fmtWhen(snap?.fetchedAt)}</b>
         </span>
@@ -140,7 +146,7 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
                     <PortugueseName en={i.name} pt={names?.[normKey(i.name)]} />
                   </td>
                   <td className="cat">{categoryName(i.category)}</td>
-                  <td className="num price">{formatPrice(i)}</td>
+                  <td className="num price">{formatPrice(i.exalted, rates)}</td>
                   <td className="num">{i.exalted.toLocaleString('pt-BR')}</td>
                   <td className="num">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
                   <td className="num dim">{i.volume?.toLocaleString('pt-BR') ?? '—'}</td>

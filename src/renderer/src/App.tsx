@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { MapLog } from '../../shared/mapSession'
+import { ratesOf } from '../../shared/money'
 import { TABS, type PriceState, type Settings, type TabId, type UpdateState } from '../../shared/types'
 import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
@@ -73,7 +74,7 @@ export function App(): React.JSX.Element {
       <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
         {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} />}
-        {tab === 'maps' && settings && maps && <Maps log={maps} divine={snap?.divineInExalted ?? 0} settings={settings} />}
+        {tab === 'maps' && settings && maps && <Maps log={maps} rates={ratesOf(snap)} settings={settings} />}
         {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
       </main>
 

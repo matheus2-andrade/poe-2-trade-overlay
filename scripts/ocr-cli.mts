@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { createWorker } from 'tesseract.js'
-import { buildIndex, findPrice, formatPrice } from '../src/shared/lookup'
+import { buildIndex, findPrice } from '../src/shared/lookup'
+import { formatPrice, ratesOf } from '../src/shared/money'
 import { binarize, ScreenMatcher, type NameCandidate, type OcrLine } from '../src/shared/screenMatch'
 import type { PriceSnapshot } from '../src/shared/types'
 import { TradeClient } from '../src/main/trade/client'
@@ -38,6 +39,6 @@ console.log(`casamento: ${Date.now() - t} ms`)
 for (const l of lines) {
   const m = found.find((f) => f.line === l)
   const entry = m && findPrice(index, m.candidate.en)
-  console.log(JSON.stringify(l.text), '→', m ? `${m.quantity}x ${m.candidate.display} = ${m.candidate.en} [${m.score}] ${entry ? formatPrice(entry, m.quantity) : 'sem preço'}` : '—')
+  console.log(JSON.stringify(l.text), '→', m ? `${m.quantity}x ${m.candidate.display} = ${m.candidate.en} [${m.score}] ${entry ? formatPrice(entry.exalted * m.quantity, ratesOf(snap)) : 'sem preço'}` : '—')
 }
 await worker.terminate()

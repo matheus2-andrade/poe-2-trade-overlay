@@ -96,20 +96,6 @@ export function sureHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | unde
   return rival && 1 - best.score > MAX_ICON_RATIO * (1 - rival.score) ? undefined : best
 }
 
-const num = (v: number, digits: number): string =>
-  v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-
-/** Valor curto para caber no espaço: "1,59 div", "12 ex", "0,4 ex". */
-export function stackText(s: Pick<StashStack, 'divine' | 'exalted'>): string {
-  const div = s.divine ?? 0
-  const ex = s.exalted ?? 0
-  if (div >= 1) return `${num(div, div >= 100 ? 0 : div >= 10 ? 1 : 2)} div`
-  if (ex >= 10) return `${num(ex, 0)} ex`
-  return ex < 0.05 ? '< 0,1 ex' : `${num(ex, 1)} ex`
-}
-
-export const totalText = (r: Pick<StashReport, 'divine'>): string => `${num(r.divine, r.divine >= 1000 ? 0 : 2)} div`
-
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 /** Avisos do que ficou fora da soma, um por linha; vazio = total completo. */

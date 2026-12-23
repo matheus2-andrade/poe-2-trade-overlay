@@ -1,5 +1,6 @@
-import { findPrice, formatPrice, normName } from './lookup'
+import { findPrice, normName } from './lookup'
 import type { ParsedItem } from './itemText'
+import { formatPrice, type Rates } from './money'
 import type { PriceEntry } from './types'
 
 export type PriceCheckResult =
@@ -23,7 +24,7 @@ function nameCandidates(item: ParsedItem, translate?: Translate): string[] {
 }
 
 /** Cruza o item copiado com a tabela de preços do poe.ninja. */
-export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem, translate?: Translate): PriceCheckResult {
+export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem, rates: Rates, translate?: Translate): PriceCheckResult {
   if (item.rarity === 'Rare' || item.rarity === 'Magic') return { kind: 'rare', item }
 
   let entry: PriceEntry | undefined
@@ -48,7 +49,7 @@ export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem, t
     kind: 'priced',
     item,
     entry,
-    unit: formatPrice(entry),
-    total: item.stackSize > 1 ? formatPrice(entry, item.stackSize) : null
+    unit: formatPrice(entry.exalted, rates),
+    total: item.stackSize > 1 ? formatPrice(entry.exalted * item.stackSize, rates) : null
   }
 }
