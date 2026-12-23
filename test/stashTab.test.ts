@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
-import { missingText, valueStash } from '../src/shared/stashValue'
+import { countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
+import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
 function load(file: string): Img {
@@ -140,6 +140,56 @@ describe('aba de essências do baú', () => {
     const price = (name: string): number => items.find((e) => e.name === name)!.exalted
     expect(missingText(report)).toEqual([])
     expect(report.exalted).toBe(Object.entries(all).reduce((t, [name, n]) => t + price(name) * n, 0))
+  })
+})
+
+describe('aba de runas do baú (Aprimoramentos)', () => {
+  const runes = load('aba-runas-pt.png')
+  /** Na ordem de RUNE_TAB, contadas no print; 0 = vazio. */
+  const expected = [
+    4, 4, 22, 11, 3, 25, 1, 1, 29,
+    3, 3, 17, 3, 0, 10, 1, 2, 20,
+    0, 2, 16, 2, 0, 7, 1, 0, 13,
+    1, 1, 8, 1, 1, 9, 0, 0, 6,
+    0, 0, 1, 0, 0, 1,
+    0, 0, 0, 0, 1, 0, 0,
+    0, 1, 4, 1, 1, 0, 0, 0, 2,
+    0, 0, 0, 2, 2, 0, 0, 1, 0
+  ]
+  const readRunes = (img: Img): unknown[] => {
+    const f = findStashTab(img)!
+    expect(f.kind).toBe('rune')
+    return RUNE_TAB.map((s) => {
+      const state = slotState(img, slotRect(f, s))
+      return state === 'filled' ? readSlotCount(img, f, s).value : state === 'empty' ? 0 : state
+    })
+  }
+
+  it('lê todas as pilhas do print do Matheus', () => {
+    expect(readRunes(runes)).toEqual(expected)
+  })
+
+  it.each([0.9, 1.33])('lê em outra resolução (%s×)', (k) => {
+    expect(readRunes(resize(runes, k))).toEqual(expected)
+  })
+
+  it('recusa a aba quando os desenhos são de outros itens', () => {
+    const f = findStashTab(runes)!
+    const filled = RUNE_TAB.filter((_, i) => expected[i] > 0)
+    const iconOf = (i: number): Uint8Array => {
+      const r = slotRect(f, filled[i])
+      const out = new Uint8Array(ICON * ICON * 4)
+      for (let y = 0; y < ICON; y++)
+        for (let x = 0; x < ICON; x++) {
+          const px = r.width / ICON
+          out.set([...sample(runes, r.x + (x + 0.5) * px - 0.5, r.y + (y + 0.5) * px - 0.5), 255], (y * ICON + x) * 4)
+        }
+      return out
+    }
+    const matcher = (name: (i: number) => string): IconMatcher<PriceEntry> =>
+      new IconMatcher(filled.map((_, i) => ({ ref: { id: name(i), name: name(i), category: 'Runes', exalted: 1, divine: 1 }, rgba: iconOf(i) })))
+    expect(tabHasItems(runes, f, matcher((i) => filled[i].item!))).toBe(true)
+    expect(tabHasItems(runes, f, matcher((i) => `Outro item ${i}`))).toBe(false)
   })
 })
 

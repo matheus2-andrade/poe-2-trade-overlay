@@ -1,4 +1,4 @@
-/* Reconhece as abas de moedas e de essências do baú num print do jogo e lê a quantidade de cada pilha.
+/* Reconhece as abas de moedas, de essências e de runas (Aprimoramentos) do baú num print do jogo e lê a quantidade de cada pilha.
  * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
  *
  * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
@@ -90,7 +90,38 @@ export const ESSENCE_TAB: TabSlot[] = [
   ...[270, 337.5].flatMap((y) => [262.4, 323.8].map((x) => ({ x, y })))
 ]
 
+/** Uma runa em três níveis: Lesser, normal e Greater. */
+const runes = (x: number, y: number, name: string): TabSlot[] => [
+  { x, y, item: `Lesser ${name} Rune` },
+  { x: x + 61, y, item: `${name} Rune` },
+  { x: x + 121.5, y, item: `Greater ${name} Rune` }
+]
+
+/** Primeira sub-aba dos Aprimoramentos, a partir da Lesser Desert Rune. Conferida com os ícones do poe.ninja. */
+export const RUNE_TAB: TabSlot[] = [
+  ...[
+    ['Desert', 'Glacial', 'Storm'],
+    ['Iron', 'Body', 'Mind'],
+    ['Rebirth', 'Inspiration', 'Stone'],
+    ['Robust', 'Adept', 'Resolve']
+  ].flatMap((names, row) => names.flatMap((name, i) => runes([0, 209, 419][i], row * 67.5, name))),
+  ...runes(105, 270, 'Ward'),
+  ...runes(314, 270, 'Charging'),
+  ...[
+    ['Greater Rune of Leadership', 'Greater Rune of Tithing', 'Greater Rune of Alacrity', 'Greater Rune of Nobility', '', '',
+      "Farrul's Rune of the Hunt", "Thane Myrk's Rune of Summer", "Lady Hestra's Rune of Winter"],
+    ["Thane Leld's Rune of Spring", "Fenumus' Rune of Agony", "Thane Girt's Rune of Wildness", "Hedgewitch Assandra's Rune of Wisdom",
+      "Saqawal's Rune of the Sky", "The Greatwolf's Rune of Willpower", "Craiceann's Rune of Recovery", "Craiceann's Rune of Warding",
+      "Countess Seske's Rune of Archery"],
+    ["Saqawal's Rune of Erosion", "Saqawal's Rune of Memory", "The Greatwolf's Rune of Claws", "Courtesan Mannan's Rune of Cruelty",
+      "Thane Grannell's Rune of Mastery", "Fenumus' Rune of Spinning", "Fenumus' Rune of Draining", "Farrul's Rune of Grace",
+      "Farrul's Rune of the Chase"]
+  ].flatMap((names, row) => names.flatMap((item, i) => (item ? [{ x: i * 67.5, y: 351 + row * 67.5, item }] : [])))
+]
+
 export interface TabLayout {
+  /** Uma das telas de dentro da aba: o total é só dela. */
+  sub?: boolean
   slots: TabSlot[]
   /** Tamanho dos números em relação aos espaços: o jogo encolhe algumas abas, mas não os números. */
   text: number
@@ -104,7 +135,9 @@ export const TABS = {
   // Entre o espaço grande e o pergaminho.
   currency: { slots: CURRENCY_TAB, text: 1, total: { x: 346, y: 288, width: 186, height: 98 } },
   // Embaixo da última linha da direita.
-  essence: { slots: ESSENCE_TAB, text: 1 / 0.9, total: { x: 396, y: 606, width: 248, height: 50 }, compact: true }
+  essence: { slots: ESSENCE_TAB, text: 1 / 0.9, total: { x: 396, y: 606, width: 248, height: 50 }, compact: true },
+  // Fora da aba, à direita do botão Melhorar: dentro dela não há vão que caiba os avisos.
+  rune: { sub: true, slots: RUNE_TAB, text: 1, total: { x: 372, y: 565, width: 236, height: 50 }, compact: true }
 } satisfies Record<string, TabLayout>
 
 export type TabKind = keyof typeof TABS
