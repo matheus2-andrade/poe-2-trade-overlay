@@ -1,0 +1,384 @@
+/* Reconhece a aba de moedas do baú num print do jogo e lê a quantidade de cada pilha.
+ * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
+ *
+ * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
+ * Outras resoluções só mudam a escala. */
+import { GLYPHS, type Glyph } from './stashGlyphs'
+
+export interface Img {
+  data: Uint8Array | Uint8Array<ArrayBufferLike>
+  width: number
+  height: number
+  order: 'rgba' | 'bgra'
+}
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface TabSlot {
+  x: number
+  y: number
+  /** Nome em inglês do item, nos espaços fixos. Os 14 de baixo aceitam qualquer moeda. */
+  item?: string
+}
+
+/** Lado da parte de dentro de um espaço. */
+export const SLOT = 53
+
+const tiers = (y: number, name: string): TabSlot[] => [
+  { x: 0, y, item: name },
+  { x: 61, y, item: `Greater ${name}` },
+  { x: 122, y, item: `Perfect ${name}` }
+]
+
+/** Posição de cada espaço, a partir do primeiro (Orb of Transmutation). */
+export const CURRENCY_TAB: TabSlot[] = [
+  ...tiers(0, 'Orb of Transmutation'),
+  ...tiers(67, 'Orb of Augmentation'),
+  ...tiers(135, 'Regal Orb'),
+  ...tiers(202, 'Exalted Orb'),
+  ...tiers(270, 'Chaos Orb'),
+  { x: 202.5, y: 0, item: 'Orb of Alchemy' },
+  { x: 270, y: 0, item: 'Vaal Orb' },
+  { x: 337.5, y: 0, item: 'Orb of Annulment' },
+  { x: 202.5, y: 67, item: 'Orb of Chance' },
+  { x: 270, y: 67, item: 'Fracturing Orb' },
+  { x: 337.5, y: 67, item: 'Divine Orb' },
+  { x: 236, y: 135, item: 'Mirror of Kalandra' },
+  { x: 304, y: 135, item: "Hinekora's Lock" },
+  { x: 418.5, y: 0, item: "Lesser Jeweller's Orb" },
+  { x: 479, y: 0, item: "Greater Jeweller's Orb" },
+  { x: 540, y: 0, item: "Perfect Jeweller's Orb" },
+  { x: 540, y: 67, item: "Artificer's Orb" },
+  { x: 405, y: 155, item: "Arcanist's Etcher" },
+  { x: 472.5, y: 155, item: "Armourer's Scrap" },
+  { x: 540, y: 155, item: "Blacksmith's Whetstone" },
+  { x: 472.5, y: 222.5, item: "Glassblower's Bauble" },
+  { x: 540, y: 222.5, item: "Gemcutter's Prism" },
+  { x: 540, y: 310, item: 'Scroll of Wisdom' },
+  { x: 168.5, y: 398, item: 'Transmutation Shard' },
+  { x: 236, y: 398, item: 'Regal Shard' },
+  { x: 303.5, y: 398, item: 'Chance Shard' },
+  { x: 371, y: 398, item: "Artificer's Shard" },
+  ...[472, 533].flatMap((y) => [88, 149, 209.5, 270, 331, 392, 452].map((x) => ({ x, y })))
+]
+
+/** Vão livre da aba (entre o espaço grande e o pergaminho), onde cabe o total sem cobrir nada. */
+export const TOTAL_AREA: Rect = { x: 346, y: 288, width: 186, height: 98 }
+
+export interface TabFit {
+  /** Canto do primeiro espaço no print, em pixels. */
+  x: number
+  y: number
+  /** Pixels do print por unidade. */
+  scale: number
+  matched: number
+}
+
+/** Azul-marinho que o jogo põe atrás dos itens: só existe em espaço ocupado. */
+function navyMask(img: Img): Uint8Array {
+  const { data, width, height } = img
+  const [r, b] = img.order === 'rgba' ? [0, 2] : [2, 0]
+  const out = new Uint8Array(width * height)
+  for (let i = 0, o = 0; i < out.length; i++, o += 4) {
+    const m = Math.max(data[o + r], data[o + 1])
+    const blue = data[o + b]
+    if (m < 26 && blue < 70 && blue - m >= 12) out[i] = 1
+  }
+  return out
+}
+
+/** Retângulos das manchas de azul-marinho mais ou menos quadradas. */
+function navySquares(mask: Uint8Array, width: number, height: number): Rect[] {
+  const seen = new Uint8Array(mask.length)
+  const stack: number[] = []
+  const out: Rect[] = []
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || seen[start]) continue
+    let x0 = width
+    let x1 = 0
+    let y0 = height
+    let y1 = 0
+    seen[start] = 1
+    stack.push(start)
+    const visit = (p: number): void => {
+      if (mask[p] && !seen[p]) {
+        seen[p] = 1
+        stack.push(p)
+      }
+    }
+    while (stack.length) {
+      const p = stack.pop()!
+      const x = p % width
+      const y = (p - x) / width
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+      if (x > 0) visit(p - 1)
+      if (x < width - 1) visit(p + 1)
+      if (y > 0) visit(p - width)
+      if (y < height - 1) visit(p + width)
+    }
+    const w = x1 - x0 + 1
+    const h = y1 - y0 + 1
+    if (w >= 28 && h >= 28 && Math.abs(w - h) <= Math.max(2, 0.05 * w)) out.push({ x: x0, y: y0, width: w, height: h })
+  }
+  return out
+}
+
+/**
+ * Procura o desenho da aba de moedas no print. Devolve null quando não é essa aba:
+ * outras abas e o inventário também têm quadrados azuis, mas não nestas posições.
+ */
+export function findCurrencyTab(img: Img): TabFit | null {
+  const squares = navySquares(navyMask(img), img.width, img.height)
+  let best: { fit: TabFit; share: number } | null = null
+  for (const scale of new Set(squares.map((s) => (s.width + s.height) / 2 / SLOT))) {
+    const same = squares.filter((s) => Math.abs((s.width + s.height) / 2 / SLOT / scale - 1) < 0.05)
+    if (same.length < 4) continue
+    const tol = 3 * scale
+    for (const a of same) {
+      for (const slot of CURRENCY_TAB) {
+        const ox = a.x - slot.x * scale
+        const oy = a.y - slot.y * scale
+        const pairs = pairUp(same, ox, oy, scale, tol)
+        if (pairs.length < 4 || (best && pairs.length < best.fit.matched)) continue
+        const fit = refine(pairs) ?? { x: ox, y: oy, scale }
+        // Dentro da área da aba, quase todo quadrado azul tem que cair num espaço conhecido.
+        const inside = same.filter(
+          (s) =>
+            s.x >= fit.x - 10 * scale && s.x <= fit.x + 560 * scale && s.y >= fit.y - 10 * scale && s.y <= fit.y + 560 * scale
+        ).length
+        const share = pairs.length / Math.max(1, inside)
+        if (share < 0.8) continue
+        if (!best || pairs.length > best.fit.matched || share > best.share) best = { fit: { ...fit, matched: pairs.length }, share }
+      }
+    }
+  }
+  return best?.fit ?? null
+}
+
+type Pair = { s: Rect; slot: TabSlot }
+
+function pairUp(squares: Rect[], ox: number, oy: number, scale: number, tol: number): Pair[] {
+  const out: Pair[] = []
+  for (const slot of CURRENCY_TAB) {
+    const s = squares.find((q) => Math.abs(q.x - ox - slot.x * scale) <= tol && Math.abs(q.y - oy - slot.y * scale) <= tol)
+    if (s) out.push({ s, slot })
+  }
+  return out
+}
+
+/** Ajuste por mínimos quadrados: a escala sai da distância entre os espaços, não do tamanho deles. */
+function refine(pairs: Pair[]): { x: number; y: number; scale: number } | null {
+  const mean = (f: (p: Pair) => number): number => pairs.reduce((t, p) => t + f(p), 0) / pairs.length
+  const mx = mean((p) => p.slot.x)
+  const my = mean((p) => p.slot.y)
+  const px = mean((p) => p.s.x)
+  const py = mean((p) => p.s.y)
+  let num = 0
+  let den = 0
+  for (const { s, slot } of pairs) {
+    num += (slot.x - mx) * (s.x - px) + (slot.y - my) * (s.y - py)
+    den += (slot.x - mx) ** 2 + (slot.y - my) ** 2
+  }
+  if (den < 1000) return null
+  const scale = num / den
+  return { x: px - mx * scale, y: py - my * scale, scale }
+}
+
+export function slotRect(fit: TabFit, slot: TabSlot): Rect {
+  return { x: fit.x + slot.x * fit.scale, y: fit.y + slot.y * fit.scale, width: SLOT * fit.scale, height: SLOT * fit.scale }
+}
+
+export type SlotState = 'filled' | 'empty' | 'hidden'
+
+/**
+ * Ocupado = tem o azul-marinho nos cantos (vazio fica marrom ou preto).
+ * Escondido = fora do print, ou a moldura não aparece dos quatro lados (a descrição de um item
+ * por cima, por exemplo): não dá para dizer se tem algo ali.
+ */
+export function slotState(img: Img, r: Rect): SlotState {
+  const unit = r.width / SLOT
+  const m = 5 * unit
+  if (r.x < m || r.y < m || r.x + r.width + m > img.width || r.y + r.height + m > img.height) return 'hidden'
+
+  /** Brilho médio de uma linha paralela a um dos lados, `d` unidades para fora da borda. */
+  const line = (side: number, d: number): number => {
+    let sum = 0
+    let n = 0
+    for (let k = 8; k < 45; k++, n++) {
+      const [u, v] = side === 0 ? [k, -d] : side === 1 ? [k, SLOT - 1 + d] : side === 2 ? [-d, k] : [SLOT - 1 + d, k]
+      sum += Math.max(...sample(img, r.x + u * unit, r.y + v * unit))
+    }
+    return sum / n
+  }
+  for (let side = 0; side < 4; side++) {
+    const frame = Math.max(...[1, 1.5, 2, 2.5, 3, 3.5, 4].map((d) => line(side, d)))
+    if (frame - Math.min(line(side, 0), line(side, 1)) < 10) return 'hidden'
+  }
+
+  const [ri, bi] = img.order === 'rgba' ? [0, 2] : [2, 0]
+  const edge = 0.09 * r.width
+  let blue = 0
+  let n = 0
+  for (let y = Math.ceil(r.y + 1); y < r.y + r.height - 1; y++) {
+    for (let x = Math.ceil(r.x + 1); x < r.x + r.width - 1; x++) {
+      const border = x < r.x + edge || x > r.x + r.width - edge || y < r.y + edge || y > r.y + r.height - edge
+      if (!border) continue
+      const o = (y * img.width + x) * 4
+      n++
+      if (img.data[o + bi] - Math.max(img.data[o + ri], img.data[o + 1]) >= 10) blue++
+    }
+  }
+  return blue / n > 0.3 ? 'filled' : 'empty'
+}
+
+// ---- Quantidade ----
+
+/** Pixels por unidade no recorte onde os números são lidos. */
+export const DPU = 2
+export const COUNT_AREA = { width: 50, height: 20 }
+
+/** Recorte do canto do número, em tamanho padrão. Usa o canal mais escuro: só o branco fica claro. */
+export function countPatch(img: Img, slot: Rect): Float32Array {
+  const w = COUNT_AREA.width * DPU
+  const h = COUNT_AREA.height * DPU
+  const unit = slot.width / SLOT
+  const out = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [r, g, b] = sample(img, slot.x + ((x + 0.5) / DPU) * unit - 0.5, slot.y + ((y + 0.5) / DPU) * unit - 0.5)
+      out[y * w + x] = Math.min(r, g, b)
+    }
+  }
+  return out
+}
+
+/** Cor no ponto (bilinear). */
+export function sample(img: Img, x: number, y: number): [number, number, number] {
+  const cx = Math.min(Math.max(x, 0), img.width - 1)
+  const cy = Math.min(Math.max(y, 0), img.height - 1)
+  const x0 = Math.floor(cx)
+  const y0 = Math.floor(cy)
+  const x1 = Math.min(x0 + 1, img.width - 1)
+  const y1 = Math.min(y0 + 1, img.height - 1)
+  const fx = cx - x0
+  const fy = cy - y0
+  const at = (px: number, py: number, c: number): number => img.data[(py * img.width + px) * 4 + c]
+  const ch = (c: number): number =>
+    (at(x0, y0, c) * (1 - fx) + at(x1, y0, c) * fx) * (1 - fy) + (at(x0, y1, c) * (1 - fx) + at(x1, y1, c) * fx) * fy
+  return img.order === 'rgba' ? [ch(0), ch(1), ch(2)] : [ch(2), ch(1), ch(0)]
+}
+
+export interface CountRead {
+  value: number | null
+  /** Parecença do pior algarismo com o modelo (0 a 1). */
+  score: number
+  /** Distância do pior algarismo para o segundo colocado. */
+  margin: number
+}
+
+/** Abaixo disso o número é tratado como não lido, nunca como 1. */
+const MIN_SCORE = 0.8
+const MIN_MARGIN = 0.05
+/** Depois do último algarismo não pode sobrar nada parecido com outro. */
+const MAX_TAIL = 0.7
+
+/** Lê o número branco com contorno preto do canto da pilha, algarismo por algarismo. */
+export function readCount(patch: Float32Array, glyphs: Glyph[] = GLYPHS): CountRead {
+  const fail = (score = 0, margin = 0): CountRead => ({ value: null, score, margin })
+  let digits = ''
+  let score = 1
+  let margin = 1
+  // O número começa sempre no mesmo canto; os seguintes, logo depois do anterior.
+  let from = 2 * DPU
+  let to = 7 * DPU
+  let row: number | null = null
+  for (;;) {
+    const hit = bestGlyph(patch, glyphs, from, to, row)
+    if (!digits) {
+      if (!hit || hit.score < MIN_SCORE) return fail(hit?.score)
+    } else if (!hit || hit.score < MIN_SCORE) {
+      if (hit && hit.score > MAX_TAIL) return fail(hit.score)
+      break
+    }
+    if (digits.length >= 5) return fail()
+    digits += hit.glyph.digit
+    score = Math.min(score, hit.score)
+    margin = Math.min(margin, hit.margin)
+    row = hit.y
+    from = hit.x + hit.glyph.width - 3
+    to = from + 8
+  }
+  if (margin < MIN_MARGIN || digits.startsWith('0')) return fail(score, margin)
+  return { value: parseInt(digits, 10), score, margin }
+}
+
+interface Hit {
+  glyph: Glyph
+  /** Coluna e linha da tinta do algarismo. */
+  x: number
+  y: number
+  score: number
+  margin: number
+}
+
+function bestGlyph(patch: Float32Array, glyphs: Glyph[], from: number, to: number, row: number | null): Hit | null {
+  const hits: Hit[] = []
+  for (const glyph of glyphs) {
+    let best: Hit | null = null
+    const [y0, y1] = row === null ? [-3, 3] : [row - 1, row + 1]
+    for (let y = y0; y <= y1; y++) {
+      for (let x = from; x <= to; x++) {
+        const score = similarityAt(patch, glyph, x, y)
+        if (!best || score > best.score) best = { glyph, x, y, score, margin: 0 }
+      }
+    }
+    if (best) hits.push(best)
+  }
+  hits.sort((a, b) => b.score - a.score)
+  const top = hits[0]
+  if (!top) return null
+  const rival = hits.find((h) => h.glyph.digit !== top.glyph.digit)
+  return { ...top, margin: top.score - (rival?.score ?? 0) }
+}
+
+/** Correlação só na tinta e no contorno do algarismo; o ícone em volta não conta. */
+function similarityAt(patch: Float32Array, g: Glyph, x: number, y: number): number {
+  const w = COUNT_AREA.width * DPU
+  const h = COUNT_AREA.height * DPU
+  const left = x - g.pad
+  if (left < 0 || left + g.cols > w) return -1
+  let n = 0
+  let sa = 0
+  let sb = 0
+  let saa = 0
+  let sbb = 0
+  let sab = 0
+  for (let gy = 0; gy < g.rows; gy++) {
+    const py = g.top + y + gy
+    for (let gx = 0; gx < g.cols; gx++) {
+      const i = gy * g.cols + gx
+      if (!g.mask[i]) continue
+      if (py < 0 || py >= h) return -1
+      const a = patch[py * w + left + gx]
+      const b = g.pixels[i]
+      n++
+      sa += a
+      sb += b
+      saa += a * a
+      sbb += b * b
+      sab += a * b
+    }
+  }
+  const va = saa - (sa * sa) / n
+  const vb = sbb - (sb * sb) / n
+  if (va < n * 400 || vb <= 0) return 0
+  return (sab - (sa * sb) / n) / Math.sqrt(va * vb)
+}

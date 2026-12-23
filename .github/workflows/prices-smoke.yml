@@ -21,6 +21,21 @@ jobs:
         continue-on-error: true
       - run: npx tsx scripts/ocr-cli.mts
         continue-on-error: true
+      # Aba de moedas com preços e ícones reais, no Electron de verdade.
+      - name: Aba de moedas (preços e ícones reais)
+        shell: bash
+        run: |
+          node node_modules/electron/install.js
+          npx electron-vite build
+          npx electron . --stash-selftest test/fixtures/aba-moedas-pt.png stash-selftest.json stash-selftest.png
+          cat stash-selftest.json
+          node -e "const r = require('./stash-selftest.json'); if (!r.ok) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aba-de-moedas
+          path: stash-selftest.*
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

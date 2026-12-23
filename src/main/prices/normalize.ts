@@ -124,7 +124,8 @@ function coreItemsById(core: NinjaCore | undefined, extra: NinjaCoreItem[] | und
   return map
 }
 
-const round = (v: number): number => (v >= 100 ? Math.round(v * 10) / 10 : Math.round(v * 10000) / 10000)
+// Seis casas: uma pilha grande de item barato (0,00005 div) ainda precisa somar certo.
+const round = (v: number): number => (v >= 100 ? Math.round(v * 10) / 10 : Math.round(v * 1e6) / 1e6)
 
 export function normalizeExchange(category: string, body: NinjaExchangeOverview, conv: Conversion): PriceEntry[] {
   const meta = coreItemsById(body.core, body.items)
