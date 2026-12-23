@@ -8,6 +8,8 @@ import { findPrice, wholePrice } from '../shared/lookup'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
 import { missingText, stackText, totalText, valueStash } from '../shared/stashValue'
+import { cellFor, cellLook, findItemGrids, itemRect } from '../shared/itemGrid'
+import { SHAPES, valueGrid } from '../shared/gridValue'
 import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
 import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
@@ -292,6 +294,40 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
   app.exit(0)
 }
 
+/**
+ * Autoteste do inventário e do Ritual com preços e ícones reais (teste manual do CI):
+ * "electron . --grid-selftest <imagem.png> <saida.json> [desenho.png]".
+ */
+async function gridSelfTest(input: string, output: string): Promise<void> {
+  try {
+    await prices.loadFromDisk()
+    const snap = (await prices.refresh()).snapshot
+    if (!snap) throw new Error('sem preços')
+    await icons.sync(snap)
+    const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
+    const started = Date.now()
+    const grids = findItemGrids(img, cellFor(1080))
+    const found = Date.now() - started
+    const out = grids.map((grid) => ({ grid, report: valueGrid(img, grid, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher }) }))
+    const ms = Date.now() - started
+    const debug = grids.map((g) => g.kind + ' ' + Array.from({ length: g.rows * 7 }, (_, n) => {
+      const col = n % 7, row = Math.floor(n / 7)
+      const look = cellLook(img, itemRect(g, col, row))
+      if (!look.filled) return ''
+      return SHAPES.filter(([w, h]) => col + w <= g.cols && row + h <= g.rows).map(([w, h]) => {
+        const item = itemRect(g, col, row, w, h)
+        const side = Math.max(item.width, item.height)
+        const area = { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }
+        return `\n${col},${row} ${w}x${h} ` + icons.matcher!.rank(img, { area, item, bg: look.bg, aspect: w / h }).slice(0, 3).map((x) => `${x.ref.name} ${x.score.toFixed(3)}`).join(' | ')
+      }).join('')
+    }).join(''))
+    await writeFile(output, JSON.stringify({ ok: true, found, ms, icons: icons.matcher?.size, out }, null, 1) + debug.join('\n') + '\n' + icons.aspects())
+  } catch (err) {
+    await writeFile(output, String(err instanceof Error ? err.stack : err))
+  }
+  app.exit(0)
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 980,
@@ -376,8 +412,11 @@ function registerIpc(): void {
 }
 
 const selfTest = process.argv.indexOf('--ocr-selftest')
+const gridTest = process.argv.indexOf('--grid-selftest')
 const stashTest = process.argv.indexOf('--stash-selftest')
-if (selfTest >= 0) {
+if (gridTest >= 0) {
+  void app.whenReady().then(() => gridSelfTest(process.argv[gridTest + 1], process.argv[gridTest + 2]))
+} else if (selfTest >= 0) {
   void app.whenReady().then(() => ocrSelfTest(process.argv[selfTest + 1], process.argv[selfTest + 2]))
 } else if (stashTest >= 0) {
   const [input, output, shot] = process.argv.slice(stashTest + 1)

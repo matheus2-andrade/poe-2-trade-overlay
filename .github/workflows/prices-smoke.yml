@@ -29,6 +29,8 @@ jobs:
           npx electron-vite build
           npx electron . --stash-selftest test/fixtures/aba-moedas-pt.png stash-selftest.json stash-selftest.png
           cat stash-selftest.json
+          npx electron . --grid-selftest test/fixtures/ritual-inventario-pt.png grid-selftest.json grid-selftest.png
+          cat grid-selftest.json
           node -e "const r = require('./stash-selftest.json'); if (!r.ok) process.exit(1)"
       - uses: actions/upload-artifact@v4
         if: always()

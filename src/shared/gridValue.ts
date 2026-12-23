@@ -1,0 +1,117 @@
+/* Preço de cada item do inventário e das recompensas do Ritual, reconhecidos pelo ícone.
+ * Mesma regra da aba de moedas: o que não der para ler com segurança fica fora e é avisado. */
+import type { IconMatcher } from './iconMatch'
+import { cellLook, itemRect, type CellLook, type ItemGrid } from './itemGrid'
+import { findPrice } from './lookup'
+import { countPatch, readCount, type Img, type Rect } from './stashTab'
+import { sureHit, type StashPrices } from './stashValue'
+import type { PriceEntry } from './types'
+
+export interface GridItem {
+  rect: Rect
+  name: string
+  count?: number
+  exalted?: number
+  divine?: number
+  /** Item reconhecido, mas sem a quantidade: fica fora da soma. */
+  problem?: 'count'
+  best?: boolean
+}
+
+export interface GridReport {
+  items: GridItem[]
+  exalted: number
+  divine: number
+  /** Espaços ocupados por itens que não têm preço de tabela (raros, mágicos, bases…). */
+  unknownCells: number
+}
+
+/** Tamanhos de item do jogo, em espaços. Os maiores primeiro. */
+export const SHAPES: [w: number, h: number][] = [
+  [2, 4],
+  [2, 3],
+  [1, 4],
+  [2, 2],
+  [1, 3],
+  [1, 2],
+  [2, 1],
+  [1, 1]
+]
+
+/** Itens que não empilham: não têm número no canto. */
+const SINGLE = /^(Unique|PrecursorTablets$|UncutGems$|LineageSupportGems$)/
+
+export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridReport {
+  const looks: CellLook[][] = []
+  for (let row = 0; row < grid.rows; row++) {
+    looks.push(Array.from({ length: grid.cols }, (_, col) => cellLook(img, itemRect(grid, col, row))))
+  }
+  const taken = looks.map((r) => r.map((c) => !c.filled))
+  const items: GridItem[] = []
+  for (let row = 0; row < grid.rows; row++) {
+    for (let col = 0; col < grid.cols; col++) {
+      if (taken[row][col]) continue
+      const hit = identify(img, grid, col, row, looks, taken, prices.icons)
+      if (!hit) continue
+      for (let y = row; y < row + hit.h; y++) for (let x = col; x < col + hit.w; x++) taken[y][x] = true
+      const rect = itemRect(grid, col, row, hit.w, hit.h)
+      const item: GridItem = { rect, name: hit.ref.name }
+      const count = SINGLE.test(hit.ref.category) ? 1 : readCount(countPatch(img, itemRect(grid, col, row))).value
+      if (count === null) item.problem = 'count'
+      else {
+        item.count = count
+        item.exalted = count * (findPrice(prices.index, hit.ref.name) ?? hit.ref).exalted
+        item.divine = item.exalted / prices.divineInExalted
+      }
+      items.push(item)
+    }
+  }
+  const exalted = items.reduce((t, i) => t + (i.exalted ?? 0), 0)
+  return { items, exalted, divine: exalted / prices.divineInExalted, unknownCells: taken.flat().filter((t) => !t).length }
+}
+
+interface Found {
+  ref: PriceEntry
+  w: number
+  h: number
+}
+
+/** Item cujo canto de cima à esquerda está neste espaço, testando cada tamanho que cabe. */
+function identify(
+  img: Img,
+  grid: ItemGrid,
+  col: number,
+  row: number,
+  looks: CellLook[][],
+  taken: boolean[][],
+  icons: IconMatcher<PriceEntry> | null
+): Found | null {
+  if (!icons) return null
+  let best: (Found & { score: number }) | null = null
+  for (const [w, h] of SHAPES) {
+    if (col + w > grid.cols || row + h > grid.rows) continue
+    const cells: CellLook[] = []
+    let free = true
+    for (let y = row; y < row + h; y++)
+      for (let x = col; x < col + w; x++) {
+        if (taken[y][x]) free = false
+        cells.push(looks[y][x])
+      }
+    // Um item só tem uma cor de fundo.
+    const tints = new Set(cells.flatMap((c) => c.tint ?? []))
+    if (!free || tints.size > 1) continue
+    const item = itemRect(grid, col, row, w, h)
+    const side = Math.max(item.width, item.height)
+    const area = { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }
+    const hit = sureHit(icons.rank(img, { area, item, bg: cells.find((c) => c.bg)?.bg, aspect: w / h }))
+    if (hit && (!best || hit.score > best.score)) best = { ref: hit.ref, w, h, score: hit.score }
+  }
+  return best
+}
+
+/** Marca a recompensa mais valiosa, quando há mais de uma com preço. */
+export function markBest(report: GridReport): void {
+  const priced = report.items.filter((i) => i.exalted !== undefined)
+  if (priced.length < 2) return
+  priced.reduce((a, b) => (b.exalted! > a.exalted! ? b : a)).best = true
+}

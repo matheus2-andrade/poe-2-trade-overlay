@@ -1,6 +1,6 @@
 /* Soma em Divine o que está na aba de moedas. O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
-import type { IconMatcher } from './iconMatch'
+import type { IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'
 import { countPatch, CURRENCY_TAB, readCount, slotRect, slotState, type Img, type Rect, type TabFit } from './stashTab'
 import type { PriceEntry } from './types'
@@ -83,12 +83,17 @@ function unitPrice(index: Map<string, PriceEntry[]>, name: string): number | und
   return orb ? orb.exalted / 10 : undefined
 }
 
-/** Item dos espaços livres, pelo ícone. Dois ícones quase iguais = não reconhecido. */
+/** Item dos espaços livres, pelo ícone. */
 function identify(img: Img, rect: Rect, icons: IconMatcher<PriceEntry> | null): string | undefined {
-  const [best, ...rest] = icons?.rank(img, rect) ?? []
+  return sureHit(icons?.rank(img, rect) ?? [])?.ref.name
+}
+
+/** O melhor ícone, se der para confiar nele. Dois ícones quase iguais = não reconhecido. */
+export function sureHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined {
+  const [best, ...rest] = hits
   if (!best || best.score < MIN_ICON) return undefined
   const rival = rest.find((h) => h.ref.name !== best.ref.name)
-  return rival && 1 - best.score > MAX_ICON_RATIO * (1 - rival.score) ? undefined : best.ref.name
+  return rival && 1 - best.score > MAX_ICON_RATIO * (1 - rival.score) ? undefined : best
 }
 
 const num = (v: number, digits: number): string =>
