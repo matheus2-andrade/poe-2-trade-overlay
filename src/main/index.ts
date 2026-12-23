@@ -12,7 +12,7 @@ import { cellFor, cellLook, findItemGrids, itemRect, type ItemGrid } from '../sh
 import { markBest, rankAt, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findCurrencyTab, TOTAL_AREA, type Rect, type TabFit } from '../shared/stashTab'
-import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TradeResult } from '../shared/types'
+import type { PopupData, PriceEntry, PriceSnapshot, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { PriceHotkey } from './hotkey'
 import { IconStore } from './icons'
 import { MapStore } from './maps'
@@ -471,12 +471,18 @@ function showWindow(): void {
   win!.focus()
 }
 
+function openTab(tab: TabId): void {
+  showWindow()
+  win?.webContents.send('window:tab', tab)
+}
+
 function createTray(): void {
   tray = new Tray(nativeImage.createFromPath(resource('tray.png')))
   tray.setToolTip('PoE2 Trade Overlay')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir tabela de preços', click: showWindow },
+      { label: 'Abrir tabela de preços', click: () => openTab('prices') },
+      { label: 'Ver comandos e atalhos', click: () => openTab('commands') },
       { label: 'Atualizar preços agora', click: () => void prices.refresh() },
       {
         label: 'Abrir última busca do trade',

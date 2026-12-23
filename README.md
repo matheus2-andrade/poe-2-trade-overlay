@@ -4,6 +4,17 @@ Overlay pessoal de preços para **Path of Exile 2**, com preços do [poe.ninja](
 
 Plano completo: [Plano: overlay de preços do inventário para PoE2](https://claude.ai/artifact/6dkpso1hmEUfEcW6mcBZQa).
 
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| **Ctrl+D** | Preço do item sob o mouse |
+| **Ctrl+Shift+D** | Preços da tela aberta: inventário, Ritual, aba de moedas do baú ou tela de escolha |
+| **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
+| **Esc** | Esconde os preços |
+
+A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
+
 ## Estado atual: fase 2 (preço com Ctrl+D)
 
 Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e aperte **Ctrl+D**. O app envia um Ctrl+C ao jogo, lê o texto do item, devolve a sua área de transferência como estava e mostra o preço ao lado do mouse:
@@ -35,7 +46,7 @@ O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 
 Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item reconhecido sem quantidade legível aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
 
-Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica em "Lucro por mapa", na janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
+Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 
 ### Checar atualizações
 

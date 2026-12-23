@@ -1,0 +1,64 @@
+import { Fragment } from 'react'
+import { commandGroups, type Command } from '../../shared/commands'
+import type { Settings } from '../../shared/types'
+
+export function Keys({ keys }: { keys: string[] }): React.JSX.Element {
+  return (
+    <span className="keys">
+      {keys.map((k, i) => (
+        <Fragment key={k}>
+          {i > 0 && '+'}
+          <kbd>{k}</kbd>
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
+/** Consulta de todos os comandos, sempre com as letras configuradas. */
+export function Commands({ settings, onEdit }: { settings: Settings; onEdit: () => void }): React.JSX.Element {
+  return (
+    <div className="page">
+      {commandGroups(settings).map((g, i) => (
+        <section key={g.title}>
+          <div className="section-head">
+            <h2>{g.title}</h2>
+            {i === 0 && (
+              <button className="ghost small" onClick={onEdit}>
+                Trocar as letras
+              </button>
+            )}
+          </div>
+          <dl className="commands">
+            {g.commands.map((c) => (
+              <CommandRow key={c.title} command={c} />
+            ))}
+          </dl>
+        </section>
+      ))}
+      <p className="hint">Os preços só aparecem por cima do jogo no modo janela sem bordas. Cada aperto faz uma única leitura; nada é lido sozinho.</p>
+    </div>
+  )
+}
+
+function CommandRow({ command: c }: { command: Command }): React.JSX.Element {
+  return (
+    <div className="command">
+      <dt>{c.keys ? <Keys keys={c.keys} /> : c.action}</dt>
+      <dd>
+        <b>{c.title}</b>
+        <p>{c.description}</p>
+        {c.cases && (
+          <ul>
+            {c.cases.map((k) => (
+              <li key={k.where}>
+                <span>{k.where}</span>
+                <span>{k.result}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </dd>
+    </div>
+  )
+}

@@ -90,7 +90,7 @@ describe('lookup', () => {
     })
     const p = findPrice(idx, '  mirror of KALANDRA ')!
     expect(formatPrice(p)).toBe('120 div')
-    expect(formatPrice({ exalted: 3.5, divine: 0.00875 })).toBe('3.5 ex')
+    expect(formatPrice({ exalted: 3.5, divine: 0.00875 })).toBe('3,5 ex')
     expect(formatPrice({ exalted: 1, divine: 0.0025 }, 20)).toBe('20 ex')
   })
 })
