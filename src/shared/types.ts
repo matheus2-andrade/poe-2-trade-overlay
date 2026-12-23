@@ -107,9 +107,7 @@ export interface PopupData {
   /** Nome em inglês quando o item veio do cliente em português. */
   englishName?: string
   trade?: TradeResult
-  divineInExalted?: number
-  /** Quantos Exalted vale 1 Chaos (para mostrar o equivalente em Chaos). */
-  chaosInExalted?: number
+  rates: import('./money').Rates
 }
 
 /** Etiqueta de preço desenhada ao lado de uma linha da tela do jogo. */
@@ -142,6 +140,7 @@ export interface StashSummary {
   /** Onde desenhar o total. */
   area: { x: number; y: number; width: number; height: number }
   total?: string
+  /** O mesmo total em Exalted, quando ele aparece em outra moeda. */
   exalted?: string
   /** O que ficou fora da soma; vazio = total completo. */
   missing: string[]

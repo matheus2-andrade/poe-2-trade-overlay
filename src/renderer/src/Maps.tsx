@@ -1,18 +1,11 @@
 import { useState } from 'react'
 import { summarize, type MapLog } from '../../shared/mapSession'
+import { signedPrice, type Rates } from '../../shared/money'
 import type { Settings } from '../../shared/types'
 import { Keys } from './Commands'
 import { fmtDate } from './format'
 
-/** Valor com sinal: em Divine a partir de 1, senão em Exalted. */
-function signed(exalted: number, divine: number): string {
-  const inDiv = divine > 0 && Math.abs(exalted) >= divine
-  const v = inDiv ? exalted / divine : exalted
-  const text = Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: inDiv ? 2 : 1 })
-  return `${v < 0 ? '−' : '+'}${text} ${inDiv ? 'div' : 'ex'}`
-}
-
-export function Maps({ log, divine, settings }: { log: MapLog; divine: number; settings: Settings }): React.JSX.Element {
+export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; settings: Settings }): React.JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const sum = summarize(log.maps)
 
@@ -41,9 +34,9 @@ export function Maps({ log, divine, settings }: { log: MapLog; divine: number; s
     <div className="page maps">
       <div className="maps-head">
         <Stat label="Mapas medidos" value={String(sum.maps)} />
-        <Stat label="Lucro total" value={signed(sum.exalted, divine)} loss={sum.exalted < 0} />
-        {sum.maps > 0 && <Stat label="Média por mapa" value={signed(sum.exalted / sum.maps, divine)} loss={sum.exalted < 0} />}
-        {sum.minutes >= 1 && <Stat label="Por hora" value={signed((sum.exalted / sum.minutes) * 60, divine)} loss={sum.exalted < 0} />}
+        <Stat label="Lucro total" value={signedPrice(sum.exalted, rates)} loss={sum.exalted < 0} />
+        {sum.maps > 0 && <Stat label="Média por mapa" value={signedPrice(sum.exalted / sum.maps, rates)} loss={sum.exalted < 0} />}
+        {sum.minutes >= 1 && <Stat label="Por hora" value={signedPrice((sum.exalted / sum.minutes) * 60, rates)} loss={sum.exalted < 0} />}
         <div className="maps-actions">
           {confirming ? (
             <>
@@ -78,7 +71,7 @@ export function Maps({ log, divine, settings }: { log: MapLog; divine: number; s
               <td>{fmtDate(m.startedAt)}</td>
               <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
               <td className={`num ${m.profitExalted === undefined ? 'dim' : m.profitExalted < 0 ? 'loss' : 'price'}`}>
-                {m.profitExalted === undefined ? 'sem leitura no fim' : signed(m.profitExalted, divine)}
+                {m.profitExalted === undefined ? 'sem leitura no fim' : signedPrice(m.profitExalted, rates)}
                 {m.partial && ' (parcial)'}
               </td>
             </tr>

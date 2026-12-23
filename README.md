@@ -15,6 +15,10 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 
 A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
 
+### Em que moeda o valor aparece
+
+Em Divine; se não chega a 1 Divine, em Caos; se não chega a 1 Caos, em Exalted. A conta usa a cotação da última coleta do poe.ninja, e o Caos é pulado se um dia valer menos que 1 Exalted. A "Venda sugerida" é sempre um número inteiro e só passa para a moeda maior a partir de 2 unidades, para o arredondamento não comer o valor (1,4 Divine sai como "36 caos"). A regra fica em `src/shared/money.ts`.
+
 ## Estado atual: fase 2 (preço com Ctrl+D)
 
 Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e aperte **Ctrl+D**. O app envia um Ctrl+C ao jogo, lê o texto do item, devolve a sua área de transferência como estava e mostra o preço ao lado do mouse:
@@ -28,9 +32,9 @@ Com o cliente em português, os nomes copiados são traduzidos para inglês com 
 
 A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
 
-### Quanto a aba de moedas do baú dá em Divine
+### Quanto vale a aba de moedas do baú
 
-Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba em Divine.
+Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
 
 - Os espaços fixos são identificados pela posição; os 14 de baixo, comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
 - Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
@@ -41,7 +45,7 @@ Abra a aba de moedas do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas
 
 O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 
-- **Inventário aberto:** valor de cada item reconhecido e o total em Divine embaixo da grade.
+- **Inventário aberto:** valor de cada item reconhecido e o total embaixo da grade.
 - **Espólios de Guerra:** valor de cada item e uma ★ no mais valioso.
 - **Aba comum do baú (12×12):** valor de cada item reconhecido e o total.
 - **Recompensas do Ritual:** valor de cada recompensa e uma ★ na mais valiosa (o custo em tributo não entra na conta).

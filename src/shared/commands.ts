@@ -31,13 +31,13 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
         {
           keys: ['Ctrl', 'Shift', priceKey],
           title: 'Ver os preços de tudo que está aberto',
-          description: 'O app reconhece sozinho as janelas abertas e mostra todas de uma vez. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',
+          description: 'O app reconhece sozinho as janelas abertas e mostra todas de uma vez. Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',
           cases: [
-            { where: 'Inventário', result: 'valor de cada item, total em Divine e lucro do mapa atual' },
+            { where: 'Inventário', result: 'valor de cada item, total e lucro do mapa atual' },
             { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa' },
             { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso' },
-            { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total em Divine' },
-            { where: 'Aba de moedas do baú', result: 'valor de cada pilha e total da aba em Divine' },
+            { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total da aba' },
+            { where: 'Aba de moedas do baú', result: 'valor de cada pilha e total da aba' },
             { where: 'Telas de escolha', result: 'preço ao lado de cada opção (runas, Expedição), com o mouse perto da lista' }
           ]
         },

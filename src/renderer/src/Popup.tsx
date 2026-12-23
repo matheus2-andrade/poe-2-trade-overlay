@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react'
-import { chaosHint, formatPrice, wholePrice } from '../../shared/lookup'
+import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import type { PopupData, TradeResult } from '../../shared/types'
 
-function TradeBlock({ trade, divine, chaos }: { trade: TradeResult; divine: number; chaos?: number }): React.JSX.Element {
-  const fmt = (ex: number): string => wholePrice(ex, divine)
-  const withChaos = (ex: number): string => {
-    const hint = chaosHint(ex, chaos, divine)
-    return hint ? `${fmt(ex)} (${hint})` : fmt(ex)
-  }
+function TradeBlock({ trade, rates }: { trade: TradeResult; rates: Rates }): React.JSX.Element {
+  const fmt = (ex: number): string => gamePrice(ex, rates)
   switch (trade.kind) {
     case 'searching':
       return <div className="popup-note">Buscando no trade…</div>
@@ -20,7 +16,7 @@ function TradeBlock({ trade, divine, chaos }: { trade: TradeResult; divine: numb
       return (
         <>
           <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
-          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {withChaos(trade.suggested)}</div>}
+          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {salePrice(trade.suggested, rates)}</div>}
           <div className="popup-sub">
             {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
             {trade.total.toLocaleString('pt-BR')} anúncios
@@ -71,11 +67,7 @@ export function Popup(): React.JSX.Element | null {
         <>
           <div className="popup-price">{r.total ?? r.unit}</div>
           <div className="popup-sell">
-            Venda sugerida: {wholePrice(r.entry.exalted * item.stackSize, data.divineInExalted ?? 300)}
-            {(() => {
-              const hint = chaosHint(r.entry.exalted * item.stackSize, data.chaosInExalted, data.divineInExalted ?? 300)
-              return hint ? ` (${hint})` : ''
-            })()}
+            Venda sugerida: {salePrice(r.entry.exalted * item.stackSize, data.rates)}
             {item.stackSize > 1 ? ' pela pilha' : ''}
           </div>
           {r.total && <div className="popup-sub">{r.unit} cada</div>}
@@ -86,7 +78,7 @@ export function Popup(): React.JSX.Element | null {
         </>
       )}
       {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
-      {data.trade && <TradeBlock trade={data.trade} divine={data.divineInExalted ?? 300} chaos={data.chaosInExalted} />}
+      {data.trade && <TradeBlock trade={data.trade} rates={data.rates} />}
       <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
     </div>
   )

@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { parseItemText } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
-import { findPrice, wholePrice } from '../shared/lookup'
+import { findPrice } from '../shared/lookup'
+import { gamePrice, inUnit, ratesOf, stackText, totalText, type Rates } from '../shared/money'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type NameCandidate } from '../shared/screenMatch'
-import { missingText, stackText, totalText, valueStash, type StashPrices } from '../shared/stashValue'
+import { missingText, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
@@ -44,13 +45,19 @@ const popup = new PricePopup()
 // Índice por nome, refeito só quando a tabela de preços muda.
 let indexFor: PriceSnapshot | null = null
 let index = new Map<string, PriceEntry[]>()
+let rates: Rates = ratesOf(null)
 function currentIndex(): Map<string, PriceEntry[]> {
   const snap = prices.state.snapshot
   if (snap && snap !== indexFor) {
     index = buildIndex(snap)
+    rates = ratesOf(snap)
     indexFor = snap
   }
   return index
+}
+function currentRates(): Rates {
+  currentIndex()
+  return rates
 }
 
 const trade = new TradeClient(
@@ -91,14 +98,13 @@ async function onItemText(text: string): Promise<void> {
     console.error('Falha ao baixar dados do trade', err)
   }
   const translate = (n: string): string | undefined => trade.translate(n)
-  const result = priceCheck(currentIndex(), item, translate)
+  const result = priceCheck(currentIndex(), item, currentRates(), translate)
   const snap = prices.state.snapshot
   const base: PopupData = {
     result,
     fetchedAt: snap?.fetchedAt ?? null,
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
-    divineInExalted: snap?.divineInExalted,
-    chaosInExalted: toExalted(1, 'chaos') ?? undefined
+    rates: currentRates()
   }
   // Raros e mágicos sempre; únicos e itens brancos quando o poe.ninja não tem preço.
   const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal'))
@@ -147,12 +153,7 @@ function currentMatcher(): ScreenMatcher {
   return matcher
 }
 
-/** Inteiro como no jogo; abaixo de 1 Exalted mostra "< 1 ex" (a ordem das opções usa o valor exato). */
-function screenPrice(exalted: number): string {
-  return exalted < 0.95 ? '< 1 ex' : wholePrice(exalted, prices.state.snapshot?.divineInExalted ?? 0)
-}
-
-// ---- Aba de moedas do baú: quanto dá em Divine ----
+// ---- Aba de moedas do baú: quanto vale ----
 
 const icons = new IconStore(
   join(app.getPath('userData'), 'prices'),
@@ -177,7 +178,9 @@ function stashPrices(snap: PriceSnapshot): StashPrices {
   return { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher }
 }
 
-const wholeEx = (v: number): string => `${Math.round(v).toLocaleString('pt-BR')} ex`
+/** O total em Exalted, para a linha de baixo; some quando o total já está em Exalted. */
+const alsoInEx = (v: number): string | undefined =>
+  inUnit(v, currentRates()).unit === 'ex' ? undefined : `${Math.round(v).toLocaleString('pt-BR')} ex`
 
 function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): StashView {
   const report = valueStash(img, fit, stashPrices(snap))
@@ -186,14 +189,14 @@ function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): Stas
   return {
     stacks: report.stacks.map((s) => ({
       ...toScreen(at, s.rect),
-      text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : stackText(s),
+      text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : stackText(s.exalted!, currentRates()),
       ok: !s.problem
     })),
     summary: {
       title: missing.length ? 'Total parcial da aba' : 'Total da aba',
       area: toScreen(at, { x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
-      total: totalText(report),
-      exalted: wholeEx(report.exalted),
+      total: totalText(report.exalted, currentRates()),
+      exalted: alsoInEx(report.exalted),
       missing
     }
   }
@@ -207,7 +210,7 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    text: i.problem ? '?' : stackText(i),
+    text: i.problem ? '?' : stackText(i.exalted!, currentRates()),
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
@@ -244,8 +247,8 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
       title,
       compact: true,
       area: below(at, grid),
-      total: totalText(report),
-      exalted: wholeEx(report.exalted),
+      total: totalText(report.exalted, currentRates()),
+      exalted: alsoInEx(report.exalted),
       note: [mapLine, others].filter(Boolean).join(' · ') || undefined,
       missing: [
         ...(unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []),
@@ -262,8 +265,7 @@ function readInventoryView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnap
   let line: string | undefined
   if (during) {
     void maps.set(during.log).catch((err) => console.error('Falha ao salvar os mapas', err))
-    const v = Math.abs(during.exalted)
-    line = `Mapa ${during.log.maps[0].number}: ${during.exalted < 0 ? '−' : '+'}${stackText({ exalted: v, divine: v / snap.divineInExalted })}${during.partial ? ' (parcial)' : ''}`
+    line = `Mapa ${during.log.maps[0].number}: ${during.exalted < 0 ? '−' : '+'}${stackText(Math.abs(during.exalted), currentRates())}${during.partial ? ' (parcial)' : ''}`
   }
   return inventoryView(at, grid, report, 'Inventário', line)
 }
@@ -345,8 +347,8 @@ async function onScreenKey(): Promise<void> {
       height: (y1 - y0) / capture.scale,
       name: m.candidate.en,
       // Preço da unidade em destaque: o OCR às vezes lê "1" como "7" na quantidade.
-      price: entry ? screenPrice(entry.exalted) : 'sem preço',
-      total: entry && m.quantity > 1 ? `×${m.quantity} = ${screenPrice(entry.exalted * m.quantity)}` : undefined,
+      price: entry ? gamePrice(entry.exalted, currentRates()) : 'sem preço',
+      total: entry && m.quantity > 1 ? `×${m.quantity} = ${gamePrice(entry.exalted * m.quantity, currentRates())}` : undefined,
       exalted: entry ? entry.exalted * m.quantity : 0,
       quantity: m.quantity
     })
@@ -416,7 +418,7 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     const slots = report.stacks.map((s) => ({
       item: s.item,
       count: s.count,
-      value: s.problem ?? stackText(s),
+      value: s.problem ?? stackText(s.exalted!, currentRates()),
       icons: icons.matcher?.rank(img, s.rect).slice(0, 3).map((h) => `${h.ref.name} ${h.score.toFixed(3)}`)
     }))
     if (shot) {
@@ -425,7 +427,7 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
       await new Promise((r) => setTimeout(r, 800))
       await writeFile(shot, (await screenOverlay.snapshot()).toPNG())
     }
-    const out = { ok: true, ms, syncMs, icons: icons.matcher?.size, fit, total: totalText(report), missing: missingText(report), slots }
+    const out = { ok: true, ms, syncMs, icons: icons.matcher?.size, fit, total: totalText(report.exalted, currentRates()), missing: missingText(report), slots }
     await writeFile(output, JSON.stringify(out, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
@@ -451,7 +453,7 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
     const views = grids.map((g) => gridView(at, img, g, snap))
     const ms = Date.now() - started
     const items = grids.flatMap((g) =>
-      valueGrid(img, g, stashPrices(snap)).items.map((i) => `${g.kind}: ${i.count ?? '?'}x ${i.name} = ${i.problem ?? stackText(i)}`)
+      valueGrid(img, g, stashPrices(snap)).items.map((i) => `${g.kind}: ${i.count ?? '?'}x ${i.name} = ${i.problem ?? stackText(i.exalted!, currentRates())}`)
     )
     // O que cada espaço parece, no tamanho de item que melhor encaixa, para entender o que não foi reconhecido.
     const cells = grids.flatMap((g) =>

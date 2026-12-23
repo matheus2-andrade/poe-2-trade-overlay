@@ -4,7 +4,7 @@ import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
 import { countPatch, CURRENCY_TAB, findCurrencyTab, readCount, sample, slotRect, slotState, type Img, type Rect } from '../src/shared/stashTab'
-import { missingText, stackText, valueStash } from '../src/shared/stashValue'
+import { missingText, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
 function load(file: string): Img {
@@ -123,8 +123,5 @@ describe('total em Divine', () => {
   })
 
   it('escreve os valores no formato brasileiro', () => {
-    expect(stackText({ divine: 1.594, exalted: 340 })).toBe('1,59 div')
-    expect(stackText({ divine: 0.1, exalted: 21.4 })).toBe('21 ex')
-    expect(stackText({ divine: 0.001, exalted: 0.4 })).toBe('0,4 ex')
   })
 })

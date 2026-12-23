@@ -3,7 +3,8 @@
  * o valor de alguns itens. Uso: npm run prices:cli -- "Divine Orb" "Mirror of Kalandra"
  */
 import { join } from 'node:path'
-import { buildIndex, findPrice, formatPrice } from '../src/shared/lookup'
+import { buildIndex, findPrice } from '../src/shared/lookup'
+import { formatPrice, ratesOf } from '../src/shared/money'
 import { PriceService } from '../src/main/prices/service'
 
 const names = process.argv.slice(2)
@@ -33,5 +34,5 @@ console.log(`Com ícone: ${withIcon.length}/${snap.items.length} · exemplo: ${w
 const idx = buildIndex(snap)
 for (const n of names.length ? names : ['Divine Orb', 'Exalted Orb', 'Chaos Orb', 'Mirror of Kalandra']) {
   const p = findPrice(idx, n)
-  console.log(p ? `${n}: ${formatPrice(p)}  (${p.exalted} ex / ${p.divine} div, ${p.category})` : `${n}: não encontrado`)
+  console.log(p ? `${n}: ${formatPrice(p.exalted, ratesOf(snap))}  (${p.exalted} ex / ${p.divine} div, ${p.category})` : `${n}: não encontrado`)
 }
