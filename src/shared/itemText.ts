@@ -27,6 +27,7 @@ export interface ParsedItem {
   /** Qualidade de arma ou armadura, em %. */
   quality?: number
   unidentified?: boolean
+  itemLevel?: number
   /** Soquetes de runa. */
   sockets?: number
   /** Dano médio por golpe e ataques por segundo. */
@@ -50,6 +51,7 @@ const CORRUPTED = /^(Corrupted|Twice Corrupted|Corrompid[oa]( Duas Vezes)?)$/i
 const MIRRORED = /^(Mirrored|Espelhad[oa])$/
 const SANCTIFIED = /^(Sanctified|Santificad[oa])$/
 const LEVEL_LABEL = /^(Level|Nível):\s*(\d+)/
+const ITEM_LEVEL_LABEL = /^(Item Level|Nível do Item):\s*(\d+)/
 const QUALITY_LABEL = /^(Quality|Qualidade)[^:]*:\s*\+?(\d+)/
 /** "Sem Identificação (Nível 3)": o nível aparece em alguns itens do fim do jogo. */
 const UNIDENTIFIED = /^(Unidentified|Sem Identificação|Não Identificad[oa])(\s*\((Tier|Nível)\s*\d+\))?$/i
@@ -121,10 +123,11 @@ export function parseItemText(text: string): ParsedItem | null {
 }
 
 /** Propriedades de arma e armadura que pesam no preço. */
-function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' | 'sockets' | 'weapon' | 'defences'> {
+function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' | 'itemLevel' | 'sockets' | 'weapon' | 'defences'> {
   const first = (re: RegExp): RegExpExecArray | undefined => body.map((l) => re.exec(l)).find((m) => m !== null) ?? undefined
   const quality = first(QUALITY_LABEL)
   const sockets = first(SOCKETS_LABEL)
+  const itemLevel = first(ITEM_LEVEL_LABEL)
   const speed = first(SPEED_LABEL)
   let physical = 0
   let other = 0
@@ -143,6 +146,7 @@ function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' 
   }
   return {
     quality: quality ? parseInt(quality[2], 10) : undefined,
+    itemLevel: itemLevel ? parseInt(itemLevel[2], 10) : undefined,
     unidentified: body.some((l) => UNIDENTIFIED.test(l)) || undefined,
     sockets: sockets ? sockets[2].replace(/\s/g, '').length : undefined,
     weapon: speed && physical + other > 0 ? { physical, other, speed: parseFloat(speed[2].replace(',', '.')) } : undefined,

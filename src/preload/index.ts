@@ -27,6 +27,7 @@ const api: OverlayApi = {
   getUpdateState: () => ipcRenderer.invoke('update:get'),
   onUpdate: (cb) => listen<UpdateState>('update:state', cb),
   onAdjust: (cb) => listen<AdjustData>('adjust:show', cb),
+  startAdjusted: (id) => ipcRenderer.invoke('adjust:start', id),
   searchAdjusted: (search) => ipcRenderer.invoke('adjust:search', search),
   openAdjustSite: () => ipcRenderer.invoke('adjust:site'),
   closeAdjust: () => ipcRenderer.invoke('adjust:close'),

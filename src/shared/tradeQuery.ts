@@ -96,10 +96,12 @@ export function buildFeatureQuery(
     query.name = item.name
     if (item.baseType) query.type = item.baseType
   } else {
-    type.rarity = { option: 'nonunique' }
+    // Branco só compara com branco: num mágico ou raro já há mods no caminho.
+    type.rarity = { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' }
     if (opts.category) type.category = { option: opts.category }
     else if (opts.baseType) query.type = opts.baseType
   }
+  for (const f of used) if (f.kind === 'type') type[f.id] = bound(f, opts.slack)
   const equipment = used.filter((f) => f.kind === 'equipment')
   query.filters = {
     ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}),
@@ -148,6 +150,22 @@ export function rareSteps(features: Feature[]): Step[] {
   ]
   if (features.filter((f) => f.kind === 'stat').length > 2) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: 1 })
   return steps
+}
+
+/** Branco: igual ou melhor; depois um pouco abaixo; por fim, sem olhar o nível do item. */
+export function baseSteps(features: Feature[]): Step[] {
+  const rest = features.filter((f) => f.id !== 'ilvl')
+  return [
+    { basis: 'equal', features, slack: { value: 0 } },
+    { basis: 'near', features, slack: { value: 0.05 } },
+    ...(rest.length < features.length ? [{ basis: 'loose' as const, features: rest, slack: { value: 0.05 } }] : [])
+  ]
+}
+
+/** As comparações de um item, da mais exigente à mais folgada. */
+export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[]): Step[] {
+  const strong = features.filter((f) => !f.minor)
+  return item.rarity === 'Unique' ? uniqueSteps(strong) : item.rarity === 'Normal' ? baseSteps(strong) : rareSteps(strong)
 }
 
 /**

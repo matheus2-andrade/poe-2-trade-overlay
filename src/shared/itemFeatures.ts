@@ -4,14 +4,16 @@ import type { ParsedItem } from './itemText'
 import type { MatchedMod } from './tradeData'
 
 export interface Feature {
-  /** Id do stat no trade, ou o filtro de equipamento (ev, dps, rune_sockets…). */
+  /** Id do stat no trade, ou o filtro de equipamento (ev, dps, rune_sockets…) ou de tipo (ilvl, quality). */
   id: string
-  kind: 'stat' | 'equipment'
+  kind: 'stat' | 'equipment' | 'type'
   /** Stats diferentes com o mesmo texto no jogo: a busca aceita qualquer um. */
   alternatives?: string[]
   label: string
   /** null: o mod não tem número, basta existir. */
   value: number | null
+  /** Nível do mod (1 é o melhor), quando o jogo mostra. */
+  tier?: number
   /** Faixa possível da rolagem, quando o jogo mostra. */
   range?: [min: number, max: number]
   /** Um nível a menos já é outro item (nível de habilidade, velocidade de movimento, corrupção): nunca afrouxa. */
@@ -117,16 +119,20 @@ function fromMod(m: MatchedMod): Feature {
     label: m.text,
     value: m.value,
     range: m.range,
+    tier: m.tier,
     exact: m.group === 'skill' || m.group === 'enchant' || isStep(m),
     lowerBetter: lowerBetter(m.text)
   }
 }
 
-/** Soquetes a mais só vêm de corrupção; o número normal qualquer um consegue. */
+/** Quantos soquetes qualquer um consegue pôr nesta peça. */
+const normalSockets = (item: ParsedItem): number =>
+  /armour\.chest|weapon\.(two|warstaff|staff|bow|crossbow|talisman)/.test(tradeCategory(item.itemClass) ?? '') ? 2 : 1
+
+/** Num item pronto, soquetes a mais só vêm de corrupção. */
 function extraSockets(item: ParsedItem): Feature[] {
-  const two = /armour\.chest|weapon\.(two|warstaff|staff|bow|crossbow|talisman)/.test(tradeCategory(item.itemClass) ?? '')
   const n = item.sockets ?? 0
-  return item.corrupted && n > (two ? 2 : 1) ? [{ id: 'rune_sockets', kind: 'equipment', label: `${n} soquetes`, value: n, exact: true }] : []
+  return item.corrupted && n > normalSockets(item) ? [{ id: 'rune_sockets', kind: 'equipment', label: `${n} soquetes`, value: n, exact: true }] : []
 }
 
 /** Único: cada rolagem do item, o nível da habilidade que ele concede e o que a corrupção trouxe. */
@@ -192,6 +198,20 @@ export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
   out.push(...extraSockets(item))
   // Só mods fracos: melhor comparar por eles do que por nada.
   return out.some((f) => !f.minor) ? out : out.map((f) => ({ ...f, minor: false }))
+}
+
+/** Acima disto o nível do item não libera mods melhores. */
+const topItemLevel = (category: string): number => (/weapon\.(wand|staff)$/.test(category) ? 81 : 82)
+
+/** Item branco: vale pelo que dá para criar nele, ou seja, nível do item, qualidade e soquetes acima do comum. */
+export function baseFeatures(item: ParsedItem): Feature[] {
+  const out: Feature[] = []
+  const category = tradeCategory(item.itemClass) ?? ''
+  if (item.itemLevel) out.push({ id: 'ilvl', kind: 'type', label: 'Nível do item', value: Math.min(item.itemLevel, topItemLevel(category)) })
+  // Até 20% de qualidade e o número normal de soquetes, qualquer um consegue com moedas baratas.
+  if (item.quality) out.push({ id: 'quality', kind: 'type', label: 'Qualidade', value: item.quality, minor: item.quality <= 20 })
+  if (item.sockets) out.push({ id: 'rune_sockets', kind: 'equipment', label: 'Soquetes', value: item.sockets, exact: true, minor: item.sockets <= normalSockets(item) })
+  return out
 }
 
 /** Onde a rolagem está na faixa: 0 = pior, 1 = melhor (corrompido pode passar de 1). */

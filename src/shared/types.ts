@@ -1,4 +1,4 @@
-import type { AdjustData, AdjustResult, AdjustSearch } from './adjust'
+import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { MapLog } from './mapSession'
 
 /** Um item com preço, já normalizado a partir das respostas do poe.ninja. */
@@ -194,6 +194,8 @@ export interface OverlayApi {
   onUpdate(cb: (state: UpdateState) => void): () => void
   /** Ctrl+Alt+letra: um item para ajustar a busca. */
   onAdjust(cb: (data: AdjustData) => void): () => void
+  /** Busca feita ao abrir a janela: a mesma do Ctrl+letra. */
+  startAdjusted(id: number): Promise<AdjustStart>
   searchAdjusted(search: AdjustSearch): Promise<AdjustResult>
   openAdjustSite(): Promise<void>
   closeAdjust(): Promise<void>

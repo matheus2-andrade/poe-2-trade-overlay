@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { TradeClient } from '../src/main/trade/client'
-import { rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
+import { baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, readMods, type TradeStatsData } from '../src/shared/tradeData'
-import { buildFeatureQuery, rareSteps, settle, summarize, uniqueSteps } from '../src/shared/tradeQuery'
+import { baseSteps, buildFeatureQuery, rareSteps, settle, summarize, uniqueSteps } from '../src/shared/tradeQuery'
 
 const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
 const statsPt: TradeStatsData = {
@@ -166,6 +166,38 @@ Velocidade de ataque aumentada em 12%
   it('reconhece as classes nas duas línguas e não inventa categoria', () => {
     expect(['Anéis', 'Rings', 'Peitorais', 'Espadas de Uma Mão', 'Cajados'].map(tradeCategory)).toEqual(['accessory.ring', 'accessory.ring', 'armour.chest', 'weapon.onesword', 'weapon.staff'])
     expect(tradeCategory('Joias')).toBeUndefined()
+  })
+})
+
+describe('itens brancos', () => {
+  const bow = (level: number, quality: number, sockets: string): any => {
+    const item = parseItemText(`Classe do Item: Arcos
+Raridade: Normal
+Arco Belicista Excepcional
+--------
+Qualidade: +${quality}% (augmented)
+Dano Físico: 60-90
+Ataques por Segundo: 1.20
+--------
+Encaixes: ${sockets}
+--------
+Nível do Item: ${level}`)!
+    const features = baseFeatures(item)
+    return { features, q: (buildFeatureQuery(item, features, { slack: { value: 0 }, baseType: item.name }) as any).query }
+  }
+
+  it('compara nível do item, qualidade e soquetes acima do comum', () => {
+    const { q } = bow(84, 27, 'S S S')
+    expect(q.type).toBe('Arco Belicista')
+    expect(q.filters.type_filters.filters).toEqual({ rarity: { option: 'normal' }, ilvl: { min: 82 }, quality: { min: 27 } })
+    expect(q.filters.equipment_filters.filters).toEqual({ rune_sockets: { min: 3 } })
+  })
+
+  it('o que qualquer um consegue fica de fora', () => {
+    const { q, features } = bow(70, 20, 'S S')
+    expect(q.filters.type_filters.filters).toEqual({ rarity: { option: 'normal' }, ilvl: { min: 70 } })
+    expect(q.filters.equipment_filters).toBeUndefined()
+    expect(baseSteps(features.filter((f: any) => !f.minor)).at(-1)!.features).toEqual([])
   })
 })
 

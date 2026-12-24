@@ -2,8 +2,8 @@
 import { rollQuality, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import type { Rates } from './money'
-import { bound, buildFeatureQuery, MAX_FILTERS, rareSteps, uniqueSteps } from './tradeQuery'
-import type { TradeResult } from './types'
+import { bound, buildFeatureQuery, MAX_FILTERS, stepsFor, type Step } from './tradeQuery'
+import type { Comparison, TradeResult } from './types'
 
 export { MAX_FILTERS }
 
@@ -27,7 +27,7 @@ export interface AdjustData {
   rows: AdjustRow[]
   /** Presente quando dá para escolher entre a base do item e qualquer uma da categoria. */
   baseType?: string
-  /** Presente quando dá para escolher se a corrupção conta (únicos, raros e mágicos). */
+  /** Presente quando dá para escolher se a corrupção conta. */
   corrupted?: boolean
   notes: string[]
   rates: Rates
@@ -41,22 +41,35 @@ export interface AdjustSearch {
   rows: AdjustLimits[]
   sameBase: boolean
   anyCorruption: boolean
+  /** Aceita anúncios em que falta um dos atributos marcados. */
+  oneMissing: boolean
+}
+
+/** Resposta da busca feita ao abrir, com o que ficou valendo nela. */
+export interface AdjustStart {
+  result: AdjustResult
+  rows?: AdjustLimits[]
+  oneMissing?: boolean
 }
 
 export type AdjustResult = Exclude<TradeResult, { kind: 'searching' }>
 
-/** Começa igual à primeira comparação do Ctrl+letra: o que pesa no preço vem marcado, com os mesmos limites. */
-export function adjustRows(item: ParsedItem, features: Feature[]): AdjustRow[] {
-  const [{ slack }] = item.rarity === 'Unique' ? uniqueSteps(features) : rareSteps(features)
+/** A comparação do Ctrl+letra que deu resultado, para a janela abrir nela. */
+export const startStep = (item: ParsedItem, features: Feature[], basis: Comparison['basis'] = 'equal'): Step =>
+  stepsFor(item, features).find((s) => s.basis === basis)!
+
+/** O que entrou na comparação vem marcado, com os mesmos limites. */
+export function adjustRows(item: ParsedItem, features: Feature[], basis?: Comparison['basis']): AdjustRow[] {
+  const step = startStep(item, features, basis)
   let room = MAX_FILTERS
   return features.map((f) => {
-    const limits: { min?: number; max?: number } = bound(f, slack) ?? {}
+    const limits: { min?: number; max?: number } = bound(f, step.slack) ?? {}
     return {
       label: f.label,
       value: f.value,
       range: f.range,
       good: (rollQuality(f) ?? 0) >= 0.8,
-      on: !f.minor && room-- > 0,
+      on: step.features.includes(f) && room-- > 0,
       min: limits.min ?? null,
       max: limits.max ?? null
     }
@@ -66,7 +79,7 @@ export function adjustRows(item: ParsedItem, features: Feature[]): AdjustRow[] {
 export function buildAdjustedQuery(
   item: ParsedItem,
   features: Feature[],
-  search: Pick<AdjustSearch, 'rows' | 'sameBase' | 'anyCorruption'>,
+  search: Pick<AdjustSearch, 'rows' | 'sameBase' | 'anyCorruption' | 'oneMissing'>,
   base: { category?: string; baseType?: string },
   recent = false
 ): Record<string, unknown> {
@@ -81,6 +94,7 @@ export function buildAdjustedQuery(
     category: search.sameBase && base.baseType ? undefined : base.category,
     baseType: base.baseType,
     anyCorruption: search.anyCorruption,
+    missing: search.oneMissing ? 1 : 0,
     recent
   })
 }

@@ -140,6 +140,8 @@ export interface MatchedMod {
   value: number | null
   /** Faixa da rolagem, quando a cópia detalhada mostra: "+33(29-33)". */
   range?: [min: number, max: number]
+  /** Nível do mod, quando a cópia detalhada mostra: 1 é o melhor. */
+  tier?: number
   /** Mod que age no próprio item (defesa ou dano da peça). */
   local?: boolean
   /** Outros stats com o mesmo texto: só pelo texto não dá para saber qual é o do item. */
@@ -168,6 +170,7 @@ const GROUPS = ['explicit', 'implicit', 'desecrated', 'fractured', 'crafted', 'r
 /** Grupos em que ainda procurar quando o mod não está no grupo indicado pelo item. */
 const FALLBACK: Record<string, string[]> = { desecrated: ['explicit'], fractured: ['explicit'], crafted: ['explicit'], explicit: ['enchant'] }
 const GRANTS_SKILL = /^(Grants Skill|Concede Habilidade):/i
+const TIER = /\((?:Tier|Nível):\s*(\d+)\)/i
 const RANGE = /\((-?\d+(?:[.,]\d+)?)-(-?\d+(?:[.,]\d+)?)\)/g
 const toNum = (s: string): number => parseFloat(s.replace(',', '.'))
 const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length
@@ -184,6 +187,7 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
   const byId = new Map<string, MatchedMod>()
   // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
   let headerGroup: string | null = null
+  let tier: number | undefined
 
   const clean = (raw: string): { line: string; ranges: [number, number][] } => {
     const ranges = [...raw.matchAll(RANGE)].map((m): [number, number] => [toNum(m[1]), toNum(m[2])])
@@ -212,6 +216,7 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
         if (!prev) {
           const mod: MatchedMod = { id: m.id, group, text: line, value }
           if (range) mod.range = range
+          if (tier) mod.tier = tier
           if (m.local) mod.local = true
           const same = [...new Set(hits.filter((h) => h.local === m.local && h.id !== m.id).map((h) => h.id))]
           if (same.length) mod.alternatives = same
@@ -220,6 +225,8 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
         } else if (prev.value !== null && value !== null) {
           // O mesmo stat em dois mods (prefixo + sufixo, ou cópia detalhada): soma.
           prev.value += value
+          // Dois mods no mesmo stat: vale o melhor deles.
+          if (tier) prev.tier = Math.min(prev.tier ?? tier, tier)
           prev.range = prev.range && range ? [prev.range[0] + range[0], prev.range[1] + range[1]] : undefined
         }
         return true
@@ -232,12 +239,14 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
     const t = lines[i].trim()
     if (/^-{4,}$/.test(t)) {
       headerGroup = null
+      tier = undefined
       continue
     }
     if (t.startsWith('{')) {
       // O nome do afixo entre aspas pode conter qualquer palavra ("da Runa").
       const header = t.replace(/["“”][^"“”]*["“”]/g, '')
       headerGroup = HEADER_GROUP.find(([re]) => re.test(header))?.[1] ?? 'explicit'
+      tier = Number(TIER.exec(header)?.[1]) || undefined
       continue
     }
     let { line, ranges } = clean(lines[i])

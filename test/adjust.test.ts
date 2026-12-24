@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TradeClient } from '../src/main/trade/client'
-import { adjustRows, buildAdjustedQuery, listedAgo, MAX_FILTERS, parseLimit } from '../src/shared/adjust'
+import { adjustRows, buildAdjustedQuery, listedAgo, MAX_FILTERS, parseLimit, startStep } from '../src/shared/adjust'
 import type { Feature } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildFeatureQuery, rareSteps } from '../src/shared/tradeQuery'
@@ -22,7 +22,7 @@ const features: Feature[] = [
   { id: 'explicit.flag', kind: 'stat', label: 'Flag', value: null }
 ]
 const base = { category: 'accessory.ring', baseType: 'Sapphire Ring' }
-const all = { sameBase: false, anyCorruption: false }
+const all = { sameBase: false, anyCorruption: false, oneMissing: false }
 
 describe('janela ajustável', () => {
   it('começa com a mesma busca do Ctrl+D', () => {
@@ -35,12 +35,22 @@ describe('janela ajustável', () => {
     const rows = adjustRows(ring, features).map((r) => ({ ...r, on: false }))
     rows[1] = { ...rows[1], on: true, min: 30, max: 50 }
     rows[3] = { ...rows[3], on: true, min: null, max: null }
-    const q = buildAdjustedQuery(ring, features, { rows, sameBase: true, anyCorruption: true }, base) as any
+    const q = buildAdjustedQuery(ring, features, { rows, sameBase: true, anyCorruption: true, oneMissing: false }, base) as any
     expect(q.query.stats).toEqual([{ type: 'and', filters: [{ id: 'explicit.mana', value: { min: 30, max: 50 } }] }])
     expect(q.query.filters.equipment_filters.filters).toEqual({ dps: {} })
     expect(q.query.type).toBe('Sapphire Ring')
     expect(q.query.filters.type_filters.filters.category).toBeUndefined()
     expect(q.query.filters.misc_filters).toBeUndefined()
+  })
+
+  it('abre na comparação que deu resultado', () => {
+    const near = adjustRows(ring, features, 'near')
+    expect([near[0].min, near[2].max]).toEqual([75, -15])
+    const loose = adjustRows(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose')
+    expect(startStep(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose').missing).toBe(1)
+    expect(loose.every((r, i) => r.on === !features[i]?.minor)).toBe(true)
+    const q = buildAdjustedQuery(ring, features, { rows: near, ...all, oneMissing: true }, base) as any
+    expect(q.query.stats[0]).toMatchObject({ type: 'count', value: { min: 2 } })
   })
 
   it('não marca mais atributos do que o site aceita', () => {

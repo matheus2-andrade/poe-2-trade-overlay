@@ -24,11 +24,12 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
   const [rows, setRows] = useState<Draft[]>(() => data.rows.map((r) => ({ on: r.on, min: text(r.min), max: text(r.max) })))
   const [sameBase, setSameBase] = useState(false)
   const [anyCorruption, setAnyCorruption] = useState(false)
+  const [oneMissing, setOneMissing] = useState(false)
   const [result, setResult] = useState<AdjustResult | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   /** O que está na tela mudou depois da última busca. */
   const [stale, setStale] = useState(false)
-  const latest = useRef(0)
+  const touched = useRef(false)
 
   const chosen = rows.filter((r) => r.on)
   const invalid = chosen.some((r) => parseLimit(r.min) === undefined || parseLimit(r.max) === undefined)
@@ -36,24 +37,32 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
 
   const search = async (): Promise<void> => {
     if (busy || invalid || tooMany) return
-    const n = ++latest.current
     setBusy(true)
     setStale(false)
     const limits = rows.map((r) => ({ on: r.on, min: parseLimit(r.min) ?? null, max: parseLimit(r.max) ?? null }))
-    const r = await window.overlay.searchAdjusted({ id: data.id, rows: limits, sameBase, anyCorruption })
-    if (n !== latest.current) return
+    const r = await window.overlay.searchAdjusted({ id: data.id, rows: limits, sameBase, anyCorruption, oneMissing })
     setResult(r)
     setBusy(false)
   }
-  const first = useRef(true)
   useEffect(() => {
-    if (first.current) void search()
-    first.current = false
-  })
+    void window.overlay.startAdjusted(data.id).then((s) => {
+      // Mostra os limites que a busca usou, a não ser que o jogador já tenha mexido neles.
+      if (s.rows && !touched.current) {
+        setRows(s.rows.map((r) => ({ on: r.on, min: text(r.min), max: text(r.max) })))
+        setOneMissing(!!s.oneMissing)
+      }
+      setResult(s.result)
+      setBusy(false)
+    })
+  }, [data.id])
+  const edited = (): void => {
+    touched.current = true
+    setStale(true)
+  }
 
   const change = (i: number, patch: Partial<Draft>): void => {
     setRows((all) => all.map((r, n) => (n === i ? { ...r, ...patch } : r)))
-    setStale(true)
+    edited()
   }
 
   return (
@@ -82,7 +91,7 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
               value={sameBase}
               set={(v) => {
                 setSameBase(v)
-                setStale(true)
+                edited()
               }}
             />
           )}
@@ -92,7 +101,17 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
               value={anyCorruption}
               set={(v) => {
                 setAnyCorruption(v)
-                setStale(true)
+                edited()
+              }}
+            />
+          )}
+          {chosen.length > 2 && (
+            <Choice
+              options={['Todos os marcados', 'Pode faltar um']}
+              value={oneMissing}
+              set={(v) => {
+                setOneMissing(v)
+                edited()
               }}
             />
           )}
@@ -189,10 +208,12 @@ function Result({ r, rates }: { r: AdjustResult; rates: Rates }): React.JSX.Elem
   if (r.kind === 'error') return <div className="popup-note">Trade: {r.message}</div>
   if (!r.total) return <div className="popup-note">Nenhum anúncio assim. Desmarque um atributo ou baixe um mínimo.</div>
   const listings = r.rows ?? []
+  const loosened = r.compared && r.compared.basis !== 'equal'
   return (
     <>
       <div className="adjust-summary">
-        {r.suggested !== null && <span className="popup-sell">Venda sugerida: {salePrice(r.suggested, rates)}</span>}
+        {r.suggested !== null && <span className="popup-sell">Venda sugerida: {salePrice(r.suggested, rates)}{loosened ? ' (mínimo)' : ''}</span>}
+        {loosened && <span className="popup-sub">Havia poucos anúncios iguais ou melhores: a busca aceitou itens piores que o seu.</span>}
         <span className="popup-sub">
           {r.total.toLocaleString('pt-BR')} {r.total === 1 ? 'anúncio' : 'anúncios'}
           {r.total > listings.length && ', os mais baratos abaixo, um por vendedor'}
