@@ -2,8 +2,9 @@
  * Nomes conferidos comparando cada desenho, inclusive os apagados dos espaços vazios, com os ícones do poe.ninja.
  *
  * `null` = espaço sem nome certo, identificado pelo ícone na hora da leitura. São os itens que o poe.ninja
- * não listava em 23/12/2026 e três pares de runas antigas com desenho idêntico (Splinters/Extraction,
- * Blades/Dueling e Mechanism/the Titan): sem saber qual é qual, a pilha sai como não reconhecida. */
+ * não listava em 23/12/2026 e dois pares de runas antigas com desenho idêntico (Blades/Dueling e
+ * Mechanism/the Titan): sem saber qual é qual, a pilha sai como não reconhecida. Splinters e Extraction
+ * também são idênticas, mas a descrição no jogo confirmou o espaço da Splinters. */
 import type { TabSlot } from './stashTab'
 
 /** Distância entre dois espaços vizinhos. */
@@ -25,12 +26,12 @@ export const ANCIENT_TAB: TabSlot[] = [
   ]),
   ...row(438.75, 67.5, ['Warding Rune of Bodyguards', 'Warding Rune of Hollowing']),
   ...row(0, 142, [
-    null, null, null, 'Ancient Rune of Shattering', 'Ancient Rune of Prowess', 'Ancient Rune of Control',
+    'Ancient Rune of Splinters', null, null, 'Ancient Rune of Shattering', 'Ancient Rune of Prowess', 'Ancient Rune of Control',
     'Ancient Rune of Discovery', 'Ancient Rune of Decay', 'Ancient Rune of Witchcraft'
   ]),
   ...row(0, 209.5, [
     'Ancient Rune of the Horde', 'Ancient Rune of Animosity', 'Ancient Rune of Detonation',
-    'Ancient Rune of Retaliation', null, null, null
+    'Ancient Rune of Retaliation', 'Ancient Rune of Extraction', null, null
   ]),
   ...row(0, 277, [
     'Rune of Vitality', 'Rune of the Hunt', 'Rune of Liberation', 'Rune of Culmination', 'Rune of Renown',

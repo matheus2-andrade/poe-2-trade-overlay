@@ -12,8 +12,6 @@ export interface Feature {
   label: string
   /** null: o mod não tem número, basta existir. */
   value: number | null
-  /** Nível do mod (1 é o melhor), quando o jogo mostra. */
-  tier?: number
   /** Faixa possível da rolagem, quando o jogo mostra. */
   range?: [min: number, max: number]
   /** Um nível a menos já é outro item (nível de habilidade, velocidade de movimento, corrupção): nunca afrouxa. */
@@ -119,7 +117,6 @@ function fromMod(m: MatchedMod): Feature {
     label: m.text,
     value: m.value,
     range: m.range,
-    tier: m.tier,
     exact: m.group === 'skill' || m.group === 'enchant' || isStep(m),
     lowerBetter: lowerBetter(m.text)
   }
