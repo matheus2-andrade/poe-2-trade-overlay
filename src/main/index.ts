@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { uIOhook, UiohookKey } from 'uiohook-napi'
 import { adjustRows, startStep, type AdjustSearch, type AdjustStart } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
 import { parseItemText, stateNote } from '../shared/itemText'
@@ -15,6 +16,7 @@ import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
+import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { AdjustWindow } from './adjustWindow'
 import { PriceHotkey } from './hotkey'
@@ -23,6 +25,7 @@ import { MapStore } from './maps'
 import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
+import { QuickKeys, searchStash } from './quickKeys'
 import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
 import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
@@ -530,6 +533,25 @@ const hotkey = new PriceHotkey(
   (text) => void onAdjustText(text)
 )
 
+/** Atalhos do item sob o mouse: procurar iguais no baú ou abrir a página dele no navegador. */
+async function onQuickItem(text: string, action: ItemAction): Promise<void> {
+  const item = parseItemText(text)
+  if (!item) return
+  // Sem os dados do trade ainda dá para usar o nome como o jogo mostra.
+  await trade.ensureData(item.lang).catch(() => undefined)
+  const baseType = item.rarity === 'Magic' ? trade.describe(item).baseType : undefined
+  if (action === 'same') {
+    const search = sameItemSearch(item, baseType)
+    if (search) return searchStash(search)
+  } else {
+    const url = itemPage(action, item, (n) => trade.translate(n), baseType)
+    if (url) return shell.openExternal(url)
+  }
+  await screenOverlay.show({ labels: [], status: 'Não reconheci o nome deste item.' }, 5)
+}
+
+const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuickItem)
+
 /**
  * Autoteste do OCR no app instalado (usado pelo CI no Windows):
  * "Vaalet.exe --ocr-selftest <imagem.png> <saida.json>".
@@ -544,6 +566,53 @@ async function ocrSelfTest(input: string, output: string): Promise<void> {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }
   await ocr.stop().catch(() => undefined)
+  app.exit(0)
+}
+
+/**
+ * Autoteste dos atalhos no Windows (usado pelo CI): "--quick-selftest <saida.json>".
+ * Uma janela faz o papel do jogo e anota o que recebe; com outro título, nada pode chegar nela.
+ */
+async function quickSelfTest(output: string): Promise<void> {
+  const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  const item = 'Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 1/20'
+  const page = `<textarea autofocus></textarea><script>
+    window.got = []
+    document.addEventListener('keydown', (e) => { if (!['Control', 'Alt', 'Shift'].includes(e.key)) got.push([e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.key.toUpperCase()].filter(Boolean).join('+')) })
+    document.addEventListener('paste', (e) => got.push(e.clipboardData.getData('text')))
+    document.addEventListener('copy', (e) => { e.clipboardData.setData('text', ${JSON.stringify(item)}); e.preventDefault() })
+  </script>`
+  try {
+    const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
+    const keys = new QuickKeys(() => actions, onQuickItem)
+    keys.listen()
+    uIOhook.start()
+    const game = new BrowserWindow({ width: 500, height: 300, alwaysOnTop: true })
+    game.removeMenu()
+    game.on('page-title-updated', (e) => e.preventDefault())
+    await game.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
+    game.focus()
+    const press = async (title: string, key: number, mods: number[] = []): Promise<string[]> => {
+      game.setTitle(title)
+      await game.webContents.executeJavaScript('document.querySelector("textarea").focus(); got.length = 0')
+      await clipboard.writeText('guardado')
+      await wait(300)
+      uIOhook.keyTap(key, mods)
+      await wait(1500)
+      return [...((await game.webContents.executeJavaScript('got')) as string[]), `área de transferência: ${await clipboard.readText()}`]
+    }
+    const ctrlAlt = [UiohookKey.Ctrl, UiohookKey.Alt]
+    const out = {
+      chat: await press('Path of Exile 2', UiohookKey.F5),
+      search: await press('Path of Exile 2', UiohookKey.H, ctrlAlt),
+      same: await press('Path of Exile 2', UiohookKey.F, ctrlAlt),
+      outside: await press('Outro programa', UiohookKey.F5)
+    }
+    await writeFile(output, JSON.stringify({ ok: true, ...out }, null, 1))
+  } catch (err) {
+    await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
+  }
+  uIOhook.stop()
   app.exit(0)
 }
 
@@ -730,8 +799,11 @@ function registerIpc(): void {
 
 const selfTest = process.argv.indexOf('--ocr-selftest')
 const gridTest = process.argv.indexOf('--grid-selftest')
+const quickTest = process.argv.indexOf('--quick-selftest')
 const stashTest = process.argv.indexOf('--stash-selftest')
-if (gridTest >= 0) {
+if (quickTest >= 0) {
+  void app.whenReady().then(() => quickSelfTest(process.argv[quickTest + 1]))
+} else if (gridTest >= 0) {
   app.on('window-all-closed', () => undefined)
   void app.whenReady().then(() => gridSelfTest(process.argv[gridTest + 1], process.argv[gridTest + 2]))
 } else if (selfTest >= 0) {
@@ -758,6 +830,7 @@ if (gridTest >= 0) {
     void loadNames()
     void trade.ensureData('en').catch(() => undefined)
     try {
+      quickKeys.listen()
       hotkey.start()
     } catch (err) {
       console.error('Falha ao iniciar o atalho global', err)

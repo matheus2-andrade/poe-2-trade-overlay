@@ -16,16 +16,16 @@ export function Keys({ keys }: { keys: string[] }): React.JSX.Element {
 }
 
 /** Consulta de todos os comandos, sempre com as letras configuradas. */
-export function Commands({ settings, onEdit }: { settings: Settings; onEdit: () => void }): React.JSX.Element {
+export function Commands({ settings, onEdit, onEditQuick }: { settings: Settings; onEdit: () => void; onEditQuick: () => void }): React.JSX.Element {
   return (
     <div className="page">
       {commandGroups(settings).map((g, i) => (
         <section key={g.title}>
           <div className="section-head">
             <h2>{g.title}</h2>
-            {i === 0 && (
-              <button className="ghost small" onClick={onEdit}>
-                Trocar as letras
+            {i < 2 && (
+              <button className="ghost small" onClick={i === 0 ? onEdit : onEditQuick}>
+                {i === 0 ? 'Trocar as letras' : 'Montar atalhos'}
               </button>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { ITEM_ACTIONS, quickActions, type QuickSettings } from './quick'
 import type { Settings } from './types'
 
 export interface Command {
@@ -16,8 +17,19 @@ export interface CommandGroup {
   commands: Command[]
 }
 
+/** Os atalhos que o jogador montou e que têm tecla. */
+function quickCommands(quick: QuickSettings): Command[] {
+  return [...quickActions(quick)].map(([hotkey, a]): Command => {
+    const keys = hotkey.split('+')
+    if (a.kind === 'chat') return { keys, title: a.text, description: 'Envia este texto no chat do jogo.' }
+    if (a.kind === 'item') return { keys, title: ITEM_ACTIONS[a.action], description: 'Com o mouse sobre o item.' }
+    const name = quick.searches.find((s) => s.hotkey === hotkey)?.name
+    return { keys, title: name || a.text, description: `Com o baú ou um vendedor aberto, busca: ${a.text}` }
+  })
+}
+
 /** Todos os comandos do app, com as letras que estão configuradas agora. */
-export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 'mapKey'>): CommandGroup[] {
+export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'priceKey' | 'mapKey' | 'quick'>): CommandGroup[] {
   return [
     {
       title: 'Dentro do jogo',
@@ -61,6 +73,7 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
         }
       ]
     },
+    { title: 'Seus atalhos', commands: quickCommands(quick) },
     {
       title: 'Ícone ao lado do relógio do Windows',
       commands: [

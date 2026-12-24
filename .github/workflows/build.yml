@@ -44,6 +44,25 @@ jobs:
           $runas = @($r.lines | Where-Object { $_.text -match 'Runa|Orbe' }).Count
           if (-not $r.ok -or $runas -lt 8) { throw "OCR no app empacotado leu $runas de 8 opções" }
 
+      # Uma janela com o título do jogo recebe os atalhos de verdade: teclas, área de transferência e a checagem de janela.
+      - name: Autoteste dos atalhos no app instalado
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1
+          $out = Join-Path $PWD 'quick-selftest.json'
+          Start-Process -FilePath $exe.FullName -ArgumentList '--quick-selftest', "`"$out`"" -Wait
+          Get-Content $out -Encoding utf8
+          $r = Get-Content $out -Encoding utf8 | ConvertFrom-Json
+          if (-not $r.ok) { throw 'O autoteste dos atalhos falhou' }
+          $end = 'área de transferência: guardado'
+          $want = @{
+            chat = @('F5', 'ENTER', 'Ctrl+A', 'Ctrl+V', '/hideout', 'ENTER', $end)
+            search = @('Ctrl+Alt+H', 'Ctrl+F', 'Ctrl+V', 'corrompido', 'ENTER', $end)
+            same = @('Ctrl+Alt+F', 'Ctrl+C', 'Ctrl+F', 'Ctrl+V', '"Divine Orb"', 'ENTER', $end)
+            outside = @('F5', $end)
+          }
+          foreach ($k in $want.Keys) { if (($r.$k -join '|') -ne ($want[$k] -join '|')) { throw "Atalho $k enviou: $($r.$k -join ' | ')" } }
+
       # Só para testar um PR antes do merge: na main, o instalador vai na release.
       # A cota de artefatos do GitHub é pequena; sem espaço, o build e a release seguem assim mesmo.
       - name: Enviar instalador como artefato

@@ -99,6 +99,19 @@ kbd { display: inline-block; min-width: 26px; margin: 0 3px; padding: 2px 7px; b
 .saved { color: #9fd38a; font-size: 12px; }
 .unit { width: 24px; color: var(--dim); }
 
+.page a { color: var(--gold); }
+.quick section { display: flex; flex-direction: column; align-items: flex-start; }
+.quick section > .hint { margin: 2px 0 6px; }
+.quick section > button { margin-top: 10px; }
+.quick-row { display: grid; grid-template-columns: 1fr 200px 34px; align-items: start; gap: 8px; width: 100%; padding: 8px 0; border-bottom: 1px solid #241e15; }
+.quick-row.search { grid-template-columns: 170px 1fr 200px 34px; }
+.quick-row > span:first-child { padding: 7px 0; }
+.quick-row > button { height: 34px; }
+.quick-row input { width: 100%; height: 34px; }
+.hotkey { display: flex; flex-direction: column; gap: 3px; }
+.hotkey button { height: 34px; padding: 2px 8px; font-weight: 500; }
+.hotkey small { line-height: 1.3; }
+
 /* Etiqueta de preço ao lado do mouse */
 body.popup-body { background: transparent; overflow: hidden; }
 .popup { margin: 6px; padding: 10px 14px; background: rgba(16, 13, 9, 0.94); border: 1px solid var(--gold); border-radius: 8px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }

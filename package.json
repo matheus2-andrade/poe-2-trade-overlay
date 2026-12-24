@@ -1,7 +1,7 @@
 {
   "name": "vaalet",
   "productName": "Vaalet",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Overlay para Path of Exile 2: preços e comandos rápidos.",
   "private": true,
   "main": "./out/main/index.js",
@@ -96,6 +96,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "koffi": "^3.5.1",
     "tesseract.js": "^7.0.0",
     "uiohook-napi": "^1.5.5"
   }

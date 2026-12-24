@@ -1,5 +1,6 @@
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { MapLog } from './mapSession'
+import type { QuickSettings } from './quick'
 
 /** Um item com preço, já normalizado a partir das respostas do poe.ninja. */
 export interface PriceEntry {
@@ -52,10 +53,12 @@ export interface Settings {
   popupSeconds: number
   /** Token do GitHub (só leitura) para baixar atualizações do repositório privado. */
   updateToken: string
+  /** Comandos de chat, buscas no baú e páginas do item, cada um com seu atalho. */
+  quick: QuickSettings
 }
 
 /** Abas da janela do app, na ordem em que aparecem. */
-export const TABS = ['prices', 'commands', 'maps', 'settings'] as const
+export const TABS = ['prices', 'commands', 'quick', 'maps', 'settings'] as const
 export type TabId = (typeof TABS)[number]
 
 export type UpdateState =
