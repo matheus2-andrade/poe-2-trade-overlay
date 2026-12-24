@@ -4,7 +4,7 @@ import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
-import { buildFeatureQuery, buildTradeQuery, raiseTo, rareSteps, summarize, uniqueSteps, type Slack } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, summarize, uniqueSteps, type Slack } from '../../shared/tradeQuery'
 import type { Comparison, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -203,7 +203,7 @@ export class TradeClient {
     const compared: Comparison = { basis, features, unread: unread.length }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
-    return { ...r, suggested: raiseTo(r.suggested, better.min), compared }
+    return { ...r, suggested: settle(r.suggested, better.suggested), compared }
   }
 
   private async runSearch(

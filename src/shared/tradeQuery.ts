@@ -145,10 +145,13 @@ export function rareSteps(features: Feature[]): Step[] {
   return steps
 }
 
-/** O preço dos parecidos é o piso: se os melhores que o seu estão logo acima, dá para pedir o mesmo que eles. */
-export function raiseTo(suggested: number | null, better: number | null): number | null {
-  if (suggested === null || better === null) return suggested
-  return better > suggested && better <= suggested * 1.5 ? better : suggested
+/**
+ * Junta o preço dos itens um pouco piores (piso) com o dos iguais ou melhores (teto).
+ * Ninguém paga mais pelo seu do que por um melhor; e se o teto está logo acima do piso, dá para pedir o teto.
+ */
+export function settle(floor: number | null, ceiling: number | null): number | null {
+  if (floor === null || ceiling === null) return floor ?? ceiling
+  return ceiling <= floor * 1.5 ? ceiling : floor
 }
 
 export interface TradeListingPrice {

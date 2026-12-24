@@ -49,8 +49,11 @@ function asText(it: any): string {
 }
 
 async function sample(query: any, at: number[]): Promise<any[]> {
+  // Esta busca o cliente não conta: espera para não estourar o limite do trade.
+  await sleep(10_000)
   const base = 'https://www.pathofexile.com/api/trade2'
   const s: any = await (await fetch(`${base}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers, body: JSON.stringify({ query: { status: { option: 'securable' }, ...query }, sort: { price: 'asc' } }) })).json()
+  if (!s.result) console.log('amostra:', s.error?.message)
   const ids = at.map((i) => s.result?.[i]).filter(Boolean)
   if (!ids.length) return []
   const f: any = await (await fetch(`${base}/fetch/${ids.join(',')}?query=${s.id}`, { headers })).json()
@@ -63,7 +66,9 @@ const unique = (name: string, f: any = {}): any => ({ name, ...f })
 const SETS: Record<string, [any, number[]][]> = {
   unicos: [
     [unique('Radiant Grief', { stats: [{ type: 'and', filters: [{ id: 'skill.radiance', value: { min: 20 } }] }] }), [0, 9]],
-    [unique('Radiant Grief', { stats: [{ type: 'and', filters: [{ id: 'skill.radiance', value: { min: 19, max: 19 } }] }] }), [2]],
+    [unique('Radiant Grief', { stats: [{ type: 'and', filters: [{ id: 'skill.radiance', value: { min: 19, max: 19 } }] }] }), [2]]
+  ],
+  unicos2: [
     [unique('Radiant Grief', { stats: [{ type: 'and', filters: [{ id: 'explicit.stat_1263695895', value: { min: 36 } }] }] }), [4]],
     [unique('Radiant Grief', { filters: priced(1, 2) }), [0, 20]],
     [unique('Radiant Grief', { filters: { trade_filters: { filters: { indexed: { option: '1day' } } } } }), [0]]
@@ -90,6 +95,10 @@ for (const [query, at] of SETS[process.argv[2] ?? 'unicos']) {
     const c = r.compared!
     console.log(`   sugere ${show(r.suggested)} | min ${show(r.min)} mediana ${show(r.median)} | ${c.basis} ${r.total}${c.better ? ` | melhores ${c.better.total} a partir de ${show(c.better.min)}` : ''} | não lidos ${c.unread}`)
     console.log(`   ${c.features.map((f) => `${f.minor ? '~' : ''}${f.label}${f.value === null || /\d/.test(f.label) ? '' : ` ${f.value.toFixed(0)}`}${f.range ? ` [${f.range}]` : ''}${f.exact ? '!' : ''}`).join(' / ')}`)
+    // O stat escolhido pelo texto tem que ser o que o trade registrou no item.
+    const hashes = Object.values(x.item.extended.hashes).flat().map((h: any) => h[0].split('.')[1])
+    const wrong = c.features.filter((f) => f.kind === 'stat' && !f.id.startsWith('pseudo') && !hashes.includes(f.id.split('.')[1]))
+    for (const f of wrong) console.log('   STAT ERRADO', f.id, f.label, hashes.join(' '))
     await sleep(2500)
   }
 }

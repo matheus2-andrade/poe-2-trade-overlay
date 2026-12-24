@@ -84,7 +84,10 @@ const IN_DPS = new Set(['stat_1509134228', 'stat_1940865751', 'stat_709508406', 
 
 /** Raramente mudam o preço de um raro. */
 const MINOR =
-  /precis|accuracy|campo de vis|light radius|atordoamento|stun|espinho|thorns|requisitos?|requirements|regenera..o de vida|life regeneration|roubado como|leech|por inimigo morto|per enemy killed|on kill|duracao .*em voce|duration on you|duration of .* on you/
+  /precis|accuracy|campo de vis|light radius|atordoamento|stun|espinho|thorns|requisitos?|requirements|regenera..o de (vida|mana)|(life|mana) regeneration|roubado como|leech|por inimigo morto|per enemy killed|on kill|duracao .*em voce|duration on you|duration of .* on you/
+
+/** Defesa % da própria peça, já contada na propriedade. */
+const OWN_DEFENCE = /^\+?\d+% increased (armour|evasion|energy shield)|^(armadura|evasao|escudo de energia)( .*)? aumentad[oa]s? em/
 
 /** "Aumentado" aqui é ruim. "Dano recebido recuperado como vida" é bom, por isso a exceção. */
 const COSTLY = /requisitos?|requirements|custo|cost\b|em voce|on you\b|dano recebido|damage taken/
@@ -172,7 +175,7 @@ export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
     if (m.group === 'implicit' || m.group === 'rune' || inPseudo.has(n)) continue
     if (w && IN_DPS.has(n)) continue
     const accuracy = /precis|accuracy/i.test(m.text)
-    if (hasDefence && m.local && !accuracy) continue
+    if (hasDefence && ((m.local && !accuracy) || OWN_DEFENCE.test(fold(m.text)))) continue
     const f = fromMod(m)
     if (m.group === 'skill') {
       // O nível vem da base; o que importa é qual habilidade é.

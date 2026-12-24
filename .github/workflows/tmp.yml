@@ -3,7 +3,7 @@ on: { push: { branches: ['claude/project-thread-67l7td'] } }
 jobs:
   t:
     runs-on: ubuntu-latest
-    strategy: { matrix: { j: [unicos, armas, armaduras, acessorios] } }
+    strategy: { matrix: { j: [unicos, unicos2, armas, armaduras, acessorios] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
