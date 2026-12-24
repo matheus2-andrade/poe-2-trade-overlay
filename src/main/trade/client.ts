@@ -1,11 +1,12 @@
 import { join } from 'node:path'
+import { buildAdjustedQuery, type AdjustSearch } from '../../shared/adjust'
 import { rareFeatures, tradeCategory, uniqueFeatures, type Feature } from '../../shared/itemFeatures'
 import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
-import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
+import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
 import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, summarize, uniqueSteps, type Slack } from '../../shared/tradeQuery'
-import type { Comparison, TradeResult } from '../../shared/types'
+import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
 const DAY = 24 * 60 * 60_000
@@ -14,6 +15,9 @@ const ENOUGH = 3
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
+
+/** Itens cujo preço depende dos atributos. */
+const isCompared = (item: ParsedItem): boolean => item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic'
 
 type ToExalted = (amount: number, currency: string) => number | null
 type Listings = Extract<TradeResult, { kind: 'listings' }>
@@ -138,26 +142,78 @@ export class TradeClient {
     if (wait) this.blockedUntil = Date.now() + wait * 1000
   }
 
-  async search(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
+  /** O que não dá para buscar, com o motivo. */
+  private refuse(item: ParsedItem): TradeResult | null {
     if (missingGemLevel(item)) return { kind: 'error', message: 'Não li o nível desta gema, e o preço depende dele.' }
     if (item.unidentified) return { kind: 'error', message: 'Identifique o item: o preço depende dos atributos.' }
+    return null
+  }
+
+  private cached(key: string): Listings | null {
+    const known = this.recent.get(key)
+    if (!known || Date.now() - known.at >= RESULT_TTL) return null
+    this.lastSearchUrl = known.result.url
+    return known.result
+  }
+
+  private keep(key: string, r: TradeResult): void {
+    if (r.kind !== 'listings') return
+    this.lastSearchUrl = r.url
+    for (const [k, v] of this.recent) if (Date.now() - v.at >= RESULT_TTL) this.recent.delete(k)
+    this.recent.set(key, { result: r, at: Date.now() })
+  }
+
+  /** Os atributos que contam no preço e a base do item. Precisa dos dados da língua (ensureData). */
+  describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string } {
+    const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
+    const unique = item.rarity === 'Unique'
+    return {
+      features: unique ? uniqueFeatures(item, mods) : rareFeatures(item, mods),
+      unread: unread.length,
+      category: unique ? undefined : tradeCategory(item.itemClass),
+      baseType: item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
+    }
+  }
+
+  /** Busca com os atributos e limites que o jogador escolheu na janela ajustável. */
+  async searchAdjusted(item: ParsedItem, adjust: AdjustSearch, league: string, toExalted: ToExalted): Promise<TradeResult> {
+    const refused = this.refuse(item)
+    if (refused) return refused
+    await this.ensureData(item.lang)
+    const { features, category, baseType } = this.describe(item)
+    const query = (recent: boolean): Record<string, unknown> =>
+      isCompared(item) ? buildAdjustedQuery(item, features, adjust, { category, baseType }, recent) : buildTradeQuery(item, [])
+    // Voltar a uma busca que já foi feita não gasta outra.
+    const key = JSON.stringify([league, item.lang, query(false)])
+    const known = this.cached(key)
+    if (known) return known
+    const wait = this.waitSeconds()
+    if (wait > 0) return { kind: 'wait', seconds: wait }
+    const r = isCompared(item) ? await this.cheapest(item, league, query, toExalted) : await this.runSearch(item, league, query(false), toExalted)
+    this.keep(key, r)
+    return r
+  }
+
+  /** Com milhares de anúncios o trade não devolve os mais baratos de verdade; só com os do último dia, devolve. */
+  private async cheapest(item: ParsedItem, league: string, query: (recent: boolean) => Record<string, unknown>, toExalted: ToExalted): Promise<TradeResult> {
+    const first = await this.runSearch(item, league, query(false), toExalted)
+    if (first.kind !== 'listings' || first.total < CROWDED || this.waitSeconds() > 0) return first
+    const fresh = await this.runSearch(item, league, query(true), toExalted)
+    return fresh.kind === 'listings' && fresh.total >= ENOUGH ? { ...fresh, total: first.total } : first
+  }
+
+  async search(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
+    const refused = this.refuse(item)
+    if (refused) return refused
     // O mesmo item de novo em poucos minutos não gasta outra busca.
     const key = JSON.stringify([league, item.name, item.baseType, item.corrupted, item.gemLevel, item.gemQuality, item.lines])
-    const known = this.recent.get(key)
-    if (known && Date.now() - known.at < RESULT_TTL) {
-      this.lastSearchUrl = known.result.url
-      return known.result
-    }
+    const known = this.cached(key)
+    if (known) return known
     const wait = this.waitSeconds()
     if (wait > 0) return { kind: 'wait', seconds: wait }
     await this.ensureData(item.lang)
-    const compare = item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic'
-    const r = compare ? await this.compare(item, league, toExalted) : await this.runSearch(item, league, buildTradeQuery(item, []), toExalted)
-    if (r.kind === 'listings') {
-      this.lastSearchUrl = r.url
-      for (const [k, v] of this.recent) if (Date.now() - v.at >= RESULT_TTL) this.recent.delete(k)
-      this.recent.set(key, { result: r, at: Date.now() })
-    }
+    const r = isCompared(item) ? await this.compare(item, league, toExalted) : await this.runSearch(item, league, buildTradeQuery(item, []), toExalted)
+    this.keep(key, r)
     return r
   }
 
@@ -166,21 +222,13 @@ export class TradeClient {
    * se forem poucos, aceita itens um pouco piores e, por último, só o que mais pesa.
    */
   private async compare(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
-    const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
     const unique = item.rarity === 'Unique'
-    const features = unique ? uniqueFeatures(item, mods) : rareFeatures(item, mods)
+    const { features, unread, ...base } = this.describe(item)
     if (!unique && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
-    const baseType = item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
-    const base = { category: unique ? undefined : tradeCategory(item.itemClass), baseType }
     const strong = features.filter((f) => !f.minor)
 
-    const run = async (fs: Feature[], opts: { slack: Slack; missing?: number }): Promise<TradeResult> => {
-      const first = await this.runSearch(item, league, buildFeatureQuery(item, fs, { ...base, ...opts }), toExalted)
-      // Com milhares de anúncios o trade não devolve os mais baratos de verdade; só com os do último dia, devolve.
-      if (first.kind !== 'listings' || first.total < CROWDED || this.waitSeconds() > 0) return first
-      const fresh = await this.runSearch(item, league, buildFeatureQuery(item, fs, { ...base, ...opts, recent: true }), toExalted)
-      return fresh.kind === 'listings' && fresh.total >= ENOUGH ? { ...fresh, total: first.total } : first
-    }
+    const run = (fs: Feature[], opts: { slack: Slack; missing?: number }): Promise<TradeResult> =>
+      this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, recent }), toExalted)
 
     const steps = unique ? uniqueSteps(strong) : rareSteps(strong)
     let better: Listings | null = null
@@ -198,7 +246,7 @@ export class TradeClient {
       if (r.total >= ENOUGH) break
     }
     const { r, basis } = last!
-    const compared: Comparison = { basis, features, unread: unread.length }
+    const compared: Comparison = { basis, features, unread }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.
@@ -227,7 +275,13 @@ export class TradeClient {
     if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
-    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { price?: { amount?: number; currency?: string }; account?: { name?: string } } } | null)[] }
+    // Sem isto, o limite na leitura dos anúncios pareceria "há anúncios, mas sem preço".
+    if (f.status === 429) {
+      const seconds = Number(f.headers.get('retry-after')) || 60
+      this.blockedUntil = Date.now() + seconds * 1000
+      return { kind: 'wait', seconds }
+    }
+    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { indexed?: string; price?: { amount?: number; currency?: string }; account?: { name?: string } } } | null)[] }
     // Um preço por vendedor (o mais barato), para ninguém ditar o preço sozinho. O filtro do próprio trade
     // para isso não garante que fique o mais barato de cada um.
     const sellers = new Set<string>()
@@ -239,19 +293,28 @@ export class TradeClient {
         sellers.add(name)
         return true
       })
-      .map((x) => x?.listing?.price)
-    this.lastPrices = raw.map((p) => (p ? `${p.amount} ${p.currency}` : '?'))
-    const prices = raw
-      .map((p) => (p?.amount && p.currency ? toExalted(p.amount, p.currency) : null))
-      .filter((v): v is number => v !== null)
-    const s = summarize(prices)
+      .map((x) => x?.listing)
+    this.lastPrices = raw.map((l) => (l?.price ? `${l.price.amount} ${l.price.currency}` : '?'))
+    const rows = raw.flatMap((l): ListingRow[] => {
+      const { amount, currency } = l?.price ?? {}
+      return amount && currency ? [{ amount, currency: this.shortName(currency, item.lang), exalted: toExalted(amount, currency), indexed: l?.indexed }] : []
+    })
+    const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null))
     return {
       kind: 'listings',
       total: body.total ?? ids.length,
       min: s?.min ?? null,
       median: s?.median ?? null,
       suggested: s?.suggested ?? null,
-      url: this.lastSearchUrl
+      url: this.lastSearchUrl,
+      rows
     }
+  }
+
+  /** "divine" → "div"; as moedas sem apelido saem com o nome delas. */
+  private shortName(id: string, lang: 'en' | 'pt'): string {
+    const short: Record<string, string> = { exalted: 'ex', divine: 'div', chaos: 'caos' }
+    const en = this.currencyNames.get(id)
+    return short[id] ?? (lang === 'pt' && en ? this.ptNames?.[normKey(en)] : undefined) ?? en ?? id
   }
 }

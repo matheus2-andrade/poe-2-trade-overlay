@@ -1,8 +1,9 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { adjustRows, type AdjustSearch } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
-import { parseItemText } from '../shared/itemText'
+import { parseItemText, stateNote } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
 import { findPrice } from '../shared/lookup'
@@ -15,6 +16,7 @@ import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
+import { AdjustWindow } from './adjustWindow'
 import { PriceHotkey } from './hotkey'
 import { IconStore } from './icons'
 import { MapStore } from './maps'
@@ -42,6 +44,7 @@ const prices = new PriceService({
 
 const updater = new Updater(() => settings.get().updateToken)
 const popup = new PricePopup()
+const adjustWindow = new AdjustWindow()
 
 // Índice por nome, refeito só quando a tabela de preços muda.
 let indexFor: PriceSnapshot | null = null
@@ -93,6 +96,7 @@ async function onItemText(text: string): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
   const id = ++pressId
+  adjustWindow.hide()
   try {
     await trade.ensureData(item.lang)
   } catch (err) {
@@ -110,12 +114,64 @@ async function onItemText(text: string): Promise<void> {
   // Raros, mágicos e únicos sempre, porque o preço depende dos atributos; gemas e itens brancos quando o poe.ninja não tem preço.
   const needTrade =
     result.kind === 'rare' || item.rarity === 'Unique' || (result.kind === 'unknown' && (item.rarity === 'Normal' || item.rarity === 'Gem'))
+  if (needTrade) base.adjustKey = settings.get().priceKey
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
-  // Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas.
-  const gem = item.rarity === 'Gem' ? trade.translate(item.name) : undefined
-  const t = await searchTrade(gem ? { ...item, name: gem, lang: 'en' } : item, snap?.league.id ?? 'Standard')
+  const t = await searchTrade(gemInEnglish(item), snap?.league.id ?? 'Standard')
   if (id === pressId) popup.update({ ...base, trade: t })
+}
+
+/** Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas. */
+function gemInEnglish(item: ParsedItem): ParsedItem {
+  const name = item.rarity === 'Gem' ? trade.translate(item.name) : undefined
+  return name ? { ...item, name, lang: 'en' } : item
+}
+
+// ---- Ctrl+Alt+letra: janela em que o jogador escolhe o que entra na busca ----
+
+let adjusting: { id: number; item: ParsedItem; url: string | null } | null = null
+
+async function onAdjustText(text: string): Promise<void> {
+  const item = parseItemText(text)
+  if (!item) return
+  // Moedas, runas e afins têm preço de tabela e nenhum atributo para escolher.
+  if (item.rarity === 'Currency' || item.rarity === 'Other') return onItemText(text)
+  const id = ++pressId
+  popup.hide()
+  try {
+    await trade.ensureData(item.lang)
+  } catch (err) {
+    console.error('Falha ao baixar dados do trade', err)
+  }
+  if (id !== pressId) return
+  const compared = item.rarity !== 'Normal' && item.rarity !== 'Gem' && !item.unidentified
+  const { features, unread, category, baseType } = trade.describe(item)
+  adjusting = { id, item: gemInEnglish(item), url: null }
+  await adjustWindow.show({
+    id,
+    name: item.name,
+    englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
+    rows: compared ? adjustRows(item, features) : [],
+    baseType: compared && category ? baseType : undefined,
+    corrupted: compared ? item.corrupted : undefined,
+    notes: [
+      stateNote(item) ?? '',
+      compared && unread ? `${unread === 1 ? '1 mod não reconhecido ficou' : `${unread} mods não reconhecidos ficaram`} de fora.` : ''
+    ].filter(Boolean),
+    rates: currentRates()
+  })
+}
+
+async function onAdjustSearch(search: AdjustSearch): Promise<TradeResult> {
+  const current = adjusting
+  if (!current || current.id !== search.id) return { kind: 'error', message: 'Este item já foi trocado por outro.' }
+  try {
+    const r = await trade.searchAdjusted(current.item, search, prices.state.snapshot?.league.id ?? 'Standard', toExalted)
+    if (r.kind === 'listings') current.url = r.url
+    return r
+  } catch (err) {
+    return { kind: 'error', message: err instanceof Error ? err.message : String(err) }
+  }
 }
 
 async function searchTrade(item: ParsedItem, league: string): Promise<TradeResult> {
@@ -337,6 +393,7 @@ function gridView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): St
 /** Ctrl+Shift+M: o inventário deste print vira o começo de um mapa novo. */
 async function onMapKey(): Promise<void> {
   popup.hide()
+  adjustWindow.hide()
   screenOverlay.hide()
   await new Promise((r) => setTimeout(r, 80))
   const capture = await captureAroundCursor()
@@ -357,6 +414,7 @@ async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
   // Esconde etiquetas antigas para elas não entrarem no print (e serem lidas de novo).
   popup.hide()
+  adjustWindow.hide()
   screenOverlay.hide()
   await new Promise((r) => setTimeout(r, 80))
   const capture = await captureAroundCursor()
@@ -447,10 +505,12 @@ const hotkey = new PriceHotkey(
   () => {
     popup.hide()
     screenOverlay.hide()
+    adjustWindow.hide()
   },
   onScreenKey,
   () => settings.get().mapKey,
-  onMapKey
+  onMapKey,
+  (text) => void onAdjustText(text)
 )
 
 /**
@@ -633,6 +693,9 @@ function registerIpc(): void {
     if (next.updateToken && next.updateToken !== before.updateToken) void updater.check()
     return next
   })
+  ipcMain.handle('adjust:search', (_e, search: AdjustSearch) => onAdjustSearch(search))
+  ipcMain.handle('adjust:site', () => adjustWindow.openSite(adjusting?.url ?? null))
+  ipcMain.handle('adjust:close', () => adjustWindow.hide())
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('update:get', () => updater.state)
   ipcMain.handle('update:check', () => updater.check())

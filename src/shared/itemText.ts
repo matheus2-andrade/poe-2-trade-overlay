@@ -165,3 +165,10 @@ function toRarity(r: string): Rarity {
       return 'Other'
   }
 }
+
+/** Estado do item que a busca não separa, mas quem compra percebe. */
+export function stateNote(item: Pick<ParsedItem, 'mirrored' | 'sanctified'>): string | null {
+  if (item.mirrored) return 'Item espelhado: não pode mais ser modificado, e a busca inclui itens que podem.'
+  if (item.sanctified) return 'Item santificado: não pode mais ser modificado, e a busca inclui itens que podem.'
+  return null
+}

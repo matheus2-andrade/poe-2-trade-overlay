@@ -5,6 +5,7 @@
  */
 import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
+import { adjustRows, listedAgo } from '../src/shared/adjust'
 import { parseItemText } from '../src/shared/itemText'
 
 const UA = 'poe2-trade-overlay-cli/0.4 (uso pessoal)'
@@ -109,6 +110,18 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
     console.log('   LINK', r.url)
     console.log(`   ${c.features.map((f) => `${f.minor ? '~' : ''}${f.label}${/\d/.test(f.label) || f.value === null ? '' : ` ${f.value.toFixed(0)}`}`).join(' / ')}`)
   }
+  // Janela ajustável: como ela abre; depois só o primeiro atributo, na mesma base e com qualquer corrupção.
+  const rows = adjustRows(item, client.describe(item).features)
+  const adjusted = async (name: string, search: { rows: typeof rows; sameBase: boolean; anyCorruption: boolean }): Promise<void> => {
+    let a = await client.searchAdjusted(item, { id: 1, ...search }, league, toEx)
+    for (let i = 0; a.kind === 'wait' && i < 3; i++) {
+      await sleep((a.seconds + 1) * 1000)
+      a = await client.searchAdjusted(item, { id: 1, ...search }, league, toEx)
+    }
+    console.log(`   JANELA (${name}):`, a.kind !== 'listings' ? JSON.stringify(a) : `${a.total} | ${a.rows!.map((l) => `${l.amount} ${l.currency} há ${listedAgo(l.indexed)}`).join(', ')}`)
+  }
+  await adjusted('como abre', { rows, sameBase: false, anyCorruption: false })
+  await adjusted('só o 1º, mesma base', { rows: rows.map((l, i) => ({ ...l, on: i === 0 })), sameBase: true, anyCorruption: true })
   const m = await site(manual(x.item))
   // Todo anúncio desta busca também serviria para o app: nenhum pode ser mais barato que o mínimo dele.
   const cheap = m.items.map((y) => ({ y, ex: toEx(y.listing.price.amount, y.listing.price.currency) })).filter((c) => c.ex !== null && r.kind === 'listings' && r.min !== null && c.ex < r.min * 0.9)

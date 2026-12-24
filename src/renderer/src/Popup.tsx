@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import { rollQuality, type Feature } from '../../shared/itemFeatures'
-import type { ParsedItem } from '../../shared/itemText'
+import { stateNote } from '../../shared/itemText'
 import type { Comparison, PopupData, TradeResult } from '../../shared/types'
 
 type Listings = Extract<TradeResult, { kind: 'listings' }>
@@ -112,13 +112,6 @@ const ago = (iso: string | null): string => {
   return min < 1 ? 'preços de agora' : min < 120 ? `preços de ${min} min atrás` : `preços de ${Math.round(min / 60)} h atrás`
 }
 
-/** Estado do item que a busca não separa, mas quem compra percebe. */
-export function stateNote(item: Pick<ParsedItem, 'mirrored' | 'sanctified'>): string | null {
-  if (item.mirrored) return 'Item espelhado: não pode mais ser modificado, e a busca inclui itens que podem.'
-  if (item.sanctified) return 'Item santificado: não pode mais ser modificado, e a busca inclui itens que podem.'
-  return null
-}
-
 /** Etiqueta de preço mostrada ao lado do mouse depois do Ctrl+D. */
 export function Popup(): React.JSX.Element | null {
   const [data, setData] = useState<PopupData | null>(null)
@@ -164,7 +157,8 @@ export function Popup(): React.JSX.Element | null {
       {stateNote(item) && <div className="popup-note">{stateNote(item)}</div>}
       {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price">{average}</div>}
       {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
-      <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
+      <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)}
+        {data.adjustKey && ` · Ctrl+Alt+${data.adjustKey} ajusta a busca`} · Esc fecha</div>
     </div>
     </div>
   )
