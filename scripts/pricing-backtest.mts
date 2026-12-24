@@ -98,7 +98,7 @@ for (const [query, at] of SETS[process.argv[2] ?? 'unicos']) {
     console.log(`   ${c.features.map((f) => `${f.minor ? '~' : ''}${f.label}${f.value === null || /\d/.test(f.label) ? '' : ` ${f.value.toFixed(0)}`}${f.range ? ` [${f.range}]` : ''}${f.exact ? '!' : ''}`).join(' / ')}`)
     // O stat escolhido pelo texto tem que ser o que o trade registrou no item.
     const hashes = Object.values(x.item.extended.hashes).flat().map((h: any) => h[0].split('.')[1])
-    const wrong = c.features.filter((f) => f.kind === 'stat' && !f.id.startsWith('pseudo') && !hashes.includes(f.id.split('.')[1]))
+    const wrong = c.features.filter((f) => f.kind === 'stat' && !f.id.startsWith('pseudo') && ![f.id, ...(f.alternatives ?? [])].some((id) => hashes.includes(id.split('.')[1])))
     for (const f of wrong) console.log('   STAT ERRADO', f.id, f.label, hashes.join(' '))
     await sleep(2500)
   }

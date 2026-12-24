@@ -7,6 +7,8 @@ export interface Feature {
   /** Id do stat no trade, ou o filtro de equipamento (ev, dps, rune_sockets…). */
   id: string
   kind: 'stat' | 'equipment'
+  /** Stats diferentes com o mesmo texto no jogo: a busca aceita qualquer um. */
+  alternatives?: string[]
   label: string
   /** null: o mod não tem número, basta existir. */
   value: number | null
@@ -109,6 +111,7 @@ function fromMod(m: MatchedMod): Feature {
   return {
     id: m.group === 'desecrated' || m.group === 'fractured' || m.group === 'crafted' ? searchId(m.id) : m.id,
     kind: 'stat',
+    alternatives: m.alternatives?.map(searchId),
     label: m.text,
     value: m.value,
     range: m.range,

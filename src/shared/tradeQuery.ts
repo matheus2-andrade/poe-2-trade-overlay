@@ -108,11 +108,16 @@ export function buildFeatureQuery(
     // Um anúncio por vendedor, para ninguém ditar o preço sozinho.
     trade_filters: { filters: { collapse: { option: 'true' }, ...(opts.recent ? { indexed: { option: '1day' } } : {}) } }
   }
-  const stats = used.filter((f) => f.kind === 'stat').map((f) => ({ id: f.id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) }))
+  const filter = (f: Feature, id = f.id): Record<string, unknown> => ({ id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) })
+  const stats = used.filter((f) => f.kind === 'stat' && !f.alternatives?.length).map((f) => filter(f))
+  const groups: unknown[] = used
+    .filter((f) => f.alternatives?.length)
+    .map((f) => ({ type: 'count', value: { min: 1 }, filters: [f.id, ...f.alternatives!].slice(0, 3).map((id) => filter(f, id)) }))
   if (stats.length) {
     const need = stats.length - (opts.missing ?? 0)
-    query.stats = need < stats.length && need > 0 ? [{ type: 'count', value: { min: need }, filters: stats }] : [{ type: 'and', filters: stats }]
+    groups.unshift(need < stats.length && need > 0 ? { type: 'count', value: { min: need }, filters: stats } : { type: 'and', filters: stats })
   }
+  if (groups.length) query.stats = groups
   return { query, sort: { price: 'asc' } }
 }
 
@@ -169,6 +174,8 @@ export function summarize(prices: number[]): { min: number; median: number; sugg
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
   const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
-  const anchor = clean[Math.min(1, clean.length - 1)]
+  // Só dois anúncios e um muito mais caro: o caro não diz quanto o item vale.
+  const lonely = sorted.length === 2 && sorted[1] > sorted[0] * 2
+  const anchor = clean[lonely ? 0 : Math.min(1, clean.length - 1)]
   return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }

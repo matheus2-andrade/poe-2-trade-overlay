@@ -48,7 +48,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
   return (
     <>
       <div className="popup-price">{trade.suggested !== null ? salePrice(trade.suggested, rates) : '—'}</div>
-      <div className="popup-sell">Venda sugerida{c.basis === 'equal' ? '' : ' (mínimo)'}</div>
+      <div className="popup-sell">Venda sugerida{c.basis !== 'equal' ? ' (mínimo)' : trade.total < 3 ? ' (poucos anúncios para confirmar)' : ''}</div>
       <div className="popup-sub">
         {trade.min !== null && `a partir de ${fmt(trade.min)} · `}
         {trade.median !== null && `mediana ${fmt(trade.median)} · `}

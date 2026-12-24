@@ -142,6 +142,8 @@ export interface MatchedMod {
   range?: [min: number, max: number]
   /** Mod que age no próprio item (defesa ou dano da peça). */
   local?: boolean
+  /** Outros stats com o mesmo texto: só pelo texto não dá para saber qual é o do item. */
+  alternatives?: string[]
 }
 
 const HEADER_GROUP: [RegExp, string][] = [
@@ -211,6 +213,8 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
           const mod: MatchedMod = { id: m.id, group, text: line, value }
           if (range) mod.range = range
           if (m.local) mod.local = true
+          const same = [...new Set(hits.filter((h) => h.local === m.local && h.id !== m.id).map((h) => h.id))]
+          if (same.length) mod.alternatives = same
           byId.set(m.id, mod)
           out.push(mod)
         } else if (prev.value !== null && value !== null) {

@@ -3,7 +3,7 @@ import { TradeClient } from '../src/main/trade/client'
 import { rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, readMods, type TradeStatsData } from '../src/shared/tradeData'
-import { buildFeatureQuery, rareSteps, settle, uniqueSteps } from '../src/shared/tradeQuery'
+import { buildFeatureQuery, rareSteps, settle, summarize, uniqueSteps } from '../src/shared/tradeQuery'
 
 const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
 const statsPt: TradeStatsData = {
@@ -169,7 +169,20 @@ Velocidade de ataque aumentada em 12%
   })
 })
 
+describe('stats com o mesmo texto', () => {
+  it('a busca aceita qualquer um deles', () => {
+    const twins = buildStatMatchers({ result: [{ id: 'explicit', label: '', entries: [e('explicit', 7, '#% more Spell Damage'), e('explicit', 8, '#% more Spell Damage')] }] }, ALL)
+    const item = parseItemText('Item Class: Wands\nRarity: Rare\nX\nWithered Wand\n--------\n46% more Spell Damage')!
+    const q = buildFeatureQuery(item, rareFeatures(item, readMods(item.lines, twins).mods), { slack: { value: 0 } }) as any
+    expect(q.query.stats).toEqual([{ type: 'count', value: { min: 1 }, filters: [{ id: 'explicit.stat_7', value: { min: 46 } }, { id: 'explicit.stat_8', value: { min: 46 } }] }])
+  })
+})
+
 describe('preço final', () => {
+  it('dois anúncios muito diferentes: vale o mais barato', () => {
+    expect(summarize([900, 39000])!.suggested).toBe(900)
+  })
+
   it('o preço dos melhores é o teto', () => {
     expect(settle(100, 130)).toBe(130)
     expect(settle(100, 80)).toBe(80)
