@@ -51,7 +51,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: PoE2-Trade-Overlay-Setup
+          name: Vaalet-Setup
           path: |
             dist/*.exe
             dist/latest.yml

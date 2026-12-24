@@ -13,7 +13,7 @@ import { TradeClient } from '../src/main/trade/client'
 const file = process.argv[2] ?? 'test/fixtures/runas-pt.png'
 const snap = JSON.parse(readFileSync(join('.cache', 'prices', 'prices.json'), 'utf8')) as PriceSnapshot
 const index = buildIndex(snap)
-const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => 'poe2-trade-overlay-cli/0.4 (uso pessoal)')
+const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => 'vaalet-cli/0.4 (uso pessoal)')
 await client.ensureData('pt')
 
 let t = Date.now()

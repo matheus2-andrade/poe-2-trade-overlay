@@ -4,7 +4,7 @@ import { parseItemText } from '../src/shared/itemText'
 import { TradeClient } from '../src/main/trade/client'
 
 const league = process.env.LEAGUE ?? 'Conquerors of Wraeclast'
-const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => 'poe2-trade-overlay-cli/0.3 (uso pessoal)')
+const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => 'vaalet-cli/0.3 (uso pessoal)')
 const seen = new Set<string>()
 const toEx = (amount: number, cur: string): number | null => {
   seen.add(cur)

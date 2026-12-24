@@ -24,15 +24,19 @@ import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
 import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
+import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
 import { isCompared, TradeClient } from './trade/client'
 import { Updater } from './updater'
 
-const APP_UA = `poe2-trade-overlay/${app.getVersion()} (uso pessoal)`
+const APP_UA = `vaalet/${app.getVersion()} (uso pessoal)`
 
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
+
+// Antes de abrir qualquer arquivo: traz os dados de quando o app tinha outro nome.
+copyOldData(app.getPath('appData'), app.getPath('userData'))
 
 const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'))
 const prices = new PriceService({
@@ -528,7 +532,7 @@ const hotkey = new PriceHotkey(
 
 /**
  * Autoteste do OCR no app instalado (usado pelo CI no Windows):
- * "PoE2 Trade Overlay.exe --ocr-selftest <imagem.png> <saida.json>".
+ * "Vaalet.exe --ocr-selftest <imagem.png> <saida.json>".
  */
 async function ocrSelfTest(input: string, output: string): Promise<void> {
   const started = Date.now()
@@ -628,7 +632,7 @@ function createWindow(): void {
     height: 720,
     minWidth: 720,
     minHeight: 480,
-    title: 'PoE2 Trade Overlay',
+    title: 'Vaalet',
     backgroundColor: '#14110c',
     icon: resource('tray.png'),
     autoHideMenuBar: true,
@@ -662,7 +666,7 @@ function openTab(tab: TabId): void {
 
 function createTray(): void {
   tray = new Tray(nativeImage.createFromPath(resource('tray.png')))
-  tray.setToolTip('PoE2 Trade Overlay')
+  tray.setToolTip('Vaalet')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Abrir tabela de preços', click: () => openTab('prices') },
@@ -741,6 +745,7 @@ if (gridTest >= 0) {
 } else {
   app.on('second-instance', showWindow)
   app.whenReady().then(async () => {
+    // O appId fica com o nome antigo: é por ele que o instalador reconhece a versão já instalada.
     app.setAppUserModelId('io.github.matheus2-andrade.poe2-trade-overlay')
     await settings.load()
     await prices.loadFromDisk()
