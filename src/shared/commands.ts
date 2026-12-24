@@ -26,13 +26,13 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
           keys: ['Ctrl', priceKey],
           title: 'Ver o preço de um item',
           description:
-            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); gemas e bases sem preço de tabela também são buscadas lá. Moedas e runas usam a tabela do poe.ninja.'
+            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja.'
         },
         {
           keys: ['Ctrl', 'Alt', priceKey],
           title: 'Ajustar a busca de um item',
           description:
-            'Com o mouse sobre o item. Abre uma janela para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
+            'Com o mouse sobre o item. Abre uma janela já na busca que deu resultado, onde dá para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
         },
         {
           keys: ['Ctrl', 'Shift', priceKey],

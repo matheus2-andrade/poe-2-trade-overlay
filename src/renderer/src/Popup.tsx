@@ -39,11 +39,12 @@ const MAX_ROWS = 6
 /** Preço de único, raro ou mágico, com os atributos que entraram na comparação. */
 function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Comparison; fmt: (ex: number) => string; rates: Rates }): React.JSX.Element {
   const strong = c.features.filter((f) => !f.minor)
-  const minor = c.features.length - strong.length
+  const out = c.features.length - strong.length - c.weak
   const better = betterText(c, fmt)
   const left = [
     strong.length > MAX_ROWS ? `mais ${strong.length - MAX_ROWS} na busca` : '',
-    minor ? `${count(minor, 'atributo fraco', 'atributos fracos')} fora da conta` : '',
+    c.weak ? `${count(c.weak, 'atributo fraco conta', 'atributos fracos contam')} com folga` : '',
+    out ? `${count(out, 'atributo fraco', 'atributos fracos')} fora da conta` : '',
     c.unread ? `${count(c.unread, 'mod não reconhecido', 'mods não reconhecidos')} fora da conta` : ''
   ].filter(Boolean)
   return (

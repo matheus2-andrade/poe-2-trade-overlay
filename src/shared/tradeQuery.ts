@@ -66,12 +66,14 @@ export interface Slack {
   roll?: number
   /** Parte do valor, quando não se usa a faixa. */
   value: number
+  /** O mesmo para os atributos fracos: contam, mas basta ter boa parte deles. */
+  weak?: number
 }
 
 export function bound(f: Feature, slack: Slack): { min?: number; max?: number } | undefined {
   if (f.value === null) return undefined
   if (f.limits) return f.limits
-  const room = f.exact ? 0 : slack.roll !== undefined && f.range && f.range[0] !== f.range[1] ? slack.roll * (f.range[1] - f.range[0]) : slack.value * Math.abs(f.value)
+  const room = f.minor && slack.weak !== undefined ? slack.weak * Math.abs(f.value) : f.exact ? 0 : slack.roll !== undefined && f.range && f.range[0] !== f.range[1] ? slack.roll * (f.range[1] - f.range[0]) : slack.value * Math.abs(f.value)
   // Uma casa decimal, sempre para o lado que aceita o próprio item.
   if (f.lowerBetter) return { max: Math.ceil((f.value + room) * 10 - 1e-6) / 10 }
   return { min: Math.floor((f.value - room) * 10 + 1e-6) / 10 }
@@ -81,6 +83,7 @@ export function bound(f: Feature, slack: Slack): { min?: number; max?: number } 
 export const MAX_FILTERS = 12
 
 /**
+ * `features` são só as que contam na busca, das que mais pesam para as que menos.
  * Busca só itens iguais ou melhores em cada característica. Quem compra leva o mais barato deles:
  * é esse o preço que o seu item disputa.
  */
@@ -89,17 +92,19 @@ export function buildFeatureQuery(
   features: Feature[],
   opts: { slack: Slack; category?: string; baseType?: string; missing?: number; recent?: boolean; anyCorruption?: boolean }
 ): Record<string, unknown> {
-  const used = features.filter((f) => !f.minor).slice(0, MAX_FILTERS)
+  const used = features.slice(0, MAX_FILTERS)
   const query: Record<string, unknown> = { status: { option: 'securable' } }
   const type: Record<string, unknown> = {}
   if (item.rarity === 'Unique') {
     query.name = item.name
     if (item.baseType) query.type = item.baseType
   } else {
-    type.rarity = { option: 'nonunique' }
+    // Branco só compara com branco: num mágico ou raro já há mods no caminho.
+    type.rarity = { option: item.rarity === 'Normal' ? 'normal' : 'nonunique' }
     if (opts.category) type.category = { option: opts.category }
     else if (opts.baseType) query.type = opts.baseType
   }
+  for (const f of used) if (f.kind === 'type') type[f.id] = bound(f, opts.slack)
   const equipment = used.filter((f) => f.kind === 'equipment')
   query.filters = {
     ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}),
@@ -140,14 +145,36 @@ export function uniqueSteps(features: Feature[]): Step[] {
   return steps
 }
 
-/** Raro: quase igual em tudo que pesa; depois uns 25% abaixo; por fim, um dos mods pode faltar. */
-export function rareSteps(features: Feature[]): Step[] {
+/**
+ * Raro: quase igual em tudo que pesa; depois uns 25% abaixo; por fim, sem os atributos fracos e com um dos mods podendo faltar.
+ * Os fracos contam com folga: sem eles, a busca acha milhares de itens piores e o preço sai baixo demais.
+ */
+export function rareSteps(all: Feature[]): Step[] {
+  const features = all.filter((f) => !f.minor)
+  const counted = [...features, ...all.filter((f) => f.minor && f.value !== null && f.value > 0 && !f.lowerBetter)]
   const steps: Step[] = [
-    { basis: 'equal', features, slack: { value: 0.08 } },
-    { basis: 'near', features, slack: { value: 0.25 } }
+    { basis: 'equal', features: counted, slack: { value: 0.08, weak: 0.4 } },
+    { basis: 'near', features: counted, slack: { value: 0.25, weak: 0.4 } }
   ]
-  if (features.filter((f) => f.kind === 'stat').length > 2) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: 1 })
+  const stats = features.filter((f) => f.kind === 'stat').length
+  if (stats > 2 || counted.length > features.length) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: stats > 2 ? 1 : 0 })
   return steps
+}
+
+/** Branco: igual ou melhor; depois um pouco abaixo; por fim, sem olhar o nível do item. */
+export function baseSteps(features: Feature[]): Step[] {
+  const rest = features.filter((f) => f.id !== 'ilvl')
+  return [
+    { basis: 'equal', features, slack: { value: 0 } },
+    { basis: 'near', features, slack: { value: 0.05 } },
+    ...(rest.length < features.length ? [{ basis: 'loose' as const, features: rest, slack: { value: 0.05 } }] : [])
+  ]
+}
+
+/** As comparações de um item, da mais exigente à mais folgada. */
+export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[]): Step[] {
+  const strong = features.filter((f) => !f.minor)
+  return item.rarity === 'Unique' ? uniqueSteps(strong) : item.rarity === 'Normal' ? baseSteps(strong) : rareSteps(features)
 }
 
 /**

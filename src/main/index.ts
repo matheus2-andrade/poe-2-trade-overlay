@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { adjustRows, type AdjustSearch } from '../shared/adjust'
+import { adjustRows, startStep, type AdjustSearch, type AdjustStart } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
 import { parseItemText, stateNote } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
@@ -25,7 +25,7 @@ import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
 import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
 import { SettingsStore } from './settings'
-import { TradeClient } from './trade/client'
+import { isCompared, TradeClient } from './trade/client'
 import { Updater } from './updater'
 
 const APP_UA = `poe2-trade-overlay/${app.getVersion()} (uso pessoal)`
@@ -144,7 +144,7 @@ async function onAdjustText(text: string): Promise<void> {
     console.error('Falha ao baixar dados do trade', err)
   }
   if (id !== pressId) return
-  const compared = item.rarity !== 'Normal' && item.rarity !== 'Gem' && !item.unidentified
+  const compared = isCompared(item) && !item.unidentified
   const { features, unread, category, baseType } = trade.describe(item)
   adjusting = { id, item: gemInEnglish(item), url: null }
   await adjustWindow.show({
@@ -161,6 +161,18 @@ async function onAdjustText(text: string): Promise<void> {
     ].filter(Boolean),
     rates: currentRates()
   })
+}
+
+/** A janela abre com a busca do Ctrl+letra, já afrouxada se foi preciso; se ela acabou de ser feita, não gasta outra. */
+async function onAdjustStart(id: number): Promise<AdjustStart> {
+  const current = adjusting
+  if (!current || current.id !== id) return { result: { kind: 'error', message: 'Este item já foi trocado por outro.' } }
+  const result = (await searchTrade(current.item, prices.state.snapshot?.league.id ?? 'Standard')) as AdjustStart['result']
+  if (result.kind !== 'listings') return { result }
+  current.url = result.url
+  const c = result.compared
+  if (!c) return { result }
+  return { result, rows: adjustRows(current.item, c.features, c.basis), oneMissing: c.basis === 'loose' && startStep(current.item, c.features, c.basis).missing === 1 }
 }
 
 async function onAdjustSearch(search: AdjustSearch): Promise<TradeResult> {
@@ -694,6 +706,7 @@ function registerIpc(): void {
     if (next.updateToken && next.updateToken !== before.updateToken) void updater.check()
     return next
   })
+  ipcMain.handle('adjust:start', (_e, id: number) => onAdjustStart(id))
   ipcMain.handle('adjust:search', (_e, search: AdjustSearch) => onAdjustSearch(search))
   ipcMain.handle('adjust:site', () => adjustWindow.openSite(adjusting?.url ?? null))
   ipcMain.handle('adjust:close', () => adjustWindow.hide())

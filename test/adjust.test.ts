@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TradeClient } from '../src/main/trade/client'
-import { adjustRows, buildAdjustedQuery, listedAgo, MAX_FILTERS, parseLimit } from '../src/shared/adjust'
+import { adjustRows, buildAdjustedQuery, listedAgo, MAX_FILTERS, parseLimit, startStep } from '../src/shared/adjust'
 import type { Feature } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildFeatureQuery, rareSteps } from '../src/shared/tradeQuery'
@@ -16,31 +16,43 @@ Item Level: 80
 +40 to maximum Mana`)!
 const features: Feature[] = [
   { id: 'explicit.life', kind: 'stat', label: 'Life', value: 100 },
-  { id: 'explicit.mana', kind: 'stat', label: 'Mana', value: 40, minor: true },
   { id: 'explicit.cost', kind: 'stat', label: 'Cost', value: -20, lowerBetter: true },
   { id: 'dps', kind: 'equipment', label: 'DPS', value: 200 },
-  { id: 'explicit.flag', kind: 'stat', label: 'Flag', value: null }
+  { id: 'explicit.flag', kind: 'stat', label: 'Flag', value: null },
+  { id: 'explicit.mana', kind: 'stat', label: 'Mana', value: 40, minor: true },
+  { id: 'explicit.req', kind: 'stat', label: 'Requirements', value: -30, minor: true, lowerBetter: true }
 ]
 const base = { category: 'accessory.ring', baseType: 'Sapphire Ring' }
-const all = { sameBase: false, anyCorruption: false }
+const all = { sameBase: false, anyCorruption: false, oneMissing: false }
 
 describe('janela ajustável', () => {
   it('começa com a mesma busca do Ctrl+D', () => {
     const rows = adjustRows(ring, features)
-    expect(rows.map((r) => r.on)).toEqual([true, false, true, true, true])
-    expect(buildAdjustedQuery(ring, features, { rows, ...all }, base)).toEqual(buildFeatureQuery(ring, features, { ...rareSteps(features)[0], ...base }))
+    expect(rows.map((r) => r.on)).toEqual([true, true, true, true, true, false])
+    expect(rows[4].min).toBe(24)
+    expect(buildAdjustedQuery(ring, features, { rows, ...all }, base)).toEqual(buildFeatureQuery(ring, rareSteps(features)[0].features, { ...rareSteps(features)[0], ...base }))
   })
 
   it('usa os atributos e limites escolhidos', () => {
     const rows = adjustRows(ring, features).map((r) => ({ ...r, on: false }))
-    rows[1] = { ...rows[1], on: true, min: 30, max: 50 }
-    rows[3] = { ...rows[3], on: true, min: null, max: null }
-    const q = buildAdjustedQuery(ring, features, { rows, sameBase: true, anyCorruption: true }, base) as any
+    rows[4] = { ...rows[4], on: true, min: 30, max: 50 }
+    rows[2] = { ...rows[2], on: true, min: null, max: null }
+    const q = buildAdjustedQuery(ring, features, { rows, sameBase: true, anyCorruption: true, oneMissing: false }, base) as any
     expect(q.query.stats).toEqual([{ type: 'and', filters: [{ id: 'explicit.mana', value: { min: 30, max: 50 } }] }])
     expect(q.query.filters.equipment_filters.filters).toEqual({ dps: {} })
     expect(q.query.type).toBe('Sapphire Ring')
     expect(q.query.filters.type_filters.filters.category).toBeUndefined()
     expect(q.query.filters.misc_filters).toBeUndefined()
+  })
+
+  it('abre na comparação que deu resultado', () => {
+    const near = adjustRows(ring, features, 'near')
+    expect([near[0].min, near[1].max]).toEqual([75, -15])
+    const loose = adjustRows(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose')
+    expect(startStep(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose').missing).toBe(1)
+    expect(loose.every((r, i) => r.on === !features[i]?.minor)).toBe(true)
+    const q = buildAdjustedQuery(ring, features, { rows: near, ...all, oneMissing: true }, base) as any
+    expect(q.query.stats[0]).toMatchObject({ type: 'count', value: { min: 3 } })
   })
 
   it('não marca mais atributos do que o site aceita', () => {

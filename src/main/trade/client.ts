@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 import { buildAdjustedQuery, type AdjustSearch } from '../../shared/adjust'
-import { rareFeatures, tradeCategory, uniqueFeatures, type Feature } from '../../shared/itemFeatures'
+import { baseFeatures, rareFeatures, tradeCategory, uniqueFeatures, type Feature } from '../../shared/itemFeatures'
 import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
-import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, summarize, uniqueSteps, type Slack } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, settle, stepsFor, summarize, type Slack } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -16,8 +16,9 @@ const ENOUGH = 3
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
 
-/** Itens cujo preço depende dos atributos. */
-const isCompared = (item: ParsedItem): boolean => item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic'
+/** Itens cujo preço depende do que cada um tem: atributos ou, nos equipamentos brancos, nível, qualidade e soquetes. */
+export const isCompared = (item: ParsedItem): boolean =>
+  item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic' || (item.rarity === 'Normal' && !!item.itemLevel && !!tradeCategory(item.itemClass))
 
 type ToExalted = (amount: number, currency: string) => number | null
 type Listings = Extract<TradeResult, { kind: 'listings' }>
@@ -165,6 +166,7 @@ export class TradeClient {
 
   /** Os atributos que contam no preço e a base do item. Precisa dos dados da língua (ensureData). */
   describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string } {
+    if (item.rarity === 'Normal') return { features: baseFeatures(item), unread: 0, baseType: item.name }
     const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
     const unique = item.rarity === 'Unique'
     return {
@@ -222,15 +224,12 @@ export class TradeClient {
    * se forem poucos, aceita itens um pouco piores e, por último, só o que mais pesa.
    */
   private async compare(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
-    const unique = item.rarity === 'Unique'
     const { features, unread, ...base } = this.describe(item)
-    if (!unique && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
-    const strong = features.filter((f) => !f.minor)
-
+    if (item.rarity !== 'Unique' && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
     const run = (fs: Feature[], opts: { slack: Slack; missing?: number }): Promise<TradeResult> =>
       this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, recent }), toExalted)
 
-    const steps = unique ? uniqueSteps(strong) : rareSteps(strong)
+    const steps = stepsFor(item, features)
     let better: Listings | null = null
     let last: { r: Listings; basis: Comparison['basis'] } | null = null
     for (const [i, step] of steps.entries()) {
@@ -246,7 +245,7 @@ export class TradeClient {
       if (r.total >= ENOUGH) break
     }
     const { r, basis } = last!
-    const compared: Comparison = { basis, features, unread }
+    const compared: Comparison = { basis, features, weak: steps.find((s) => s.basis === basis)!.features.filter((f) => f.minor).length, unread }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.

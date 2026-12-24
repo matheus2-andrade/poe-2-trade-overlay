@@ -1,11 +1,11 @@
 /**
  * Confere o app contra o site de trade: pega anúncios reais em português, passa o texto pelo caminho do Ctrl+D
  * e compara com uma busca montada à parte, só com os stats que o próprio trade registrou no item.
- * Uso: npx tsx scripts/site-check.mts <grief|unicos|armaduras|armas>
+ * Uso: npx tsx scripts/site-check.mts <grief|unicos|armaduras|armas|brancos>
  */
 import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
-import { adjustRows, listedAgo } from '../src/shared/adjust'
+import { adjustRows, listedAgo, startStep } from '../src/shared/adjust'
 import { parseItemText } from '../src/shared/itemText'
 
 const UA = 'poe2-trade-overlay-cli/0.4 (uso pessoal)'
@@ -17,6 +17,8 @@ const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: R
 const RATES: Record<string, number> = { exalted: 1, divine: 303, chaos: 12, alch: 0.3, regal: 0.4, vaal: 1, annul: 60, mirror: 600000 }
 const toEx = (a: number, c: string): number | null => (RATES[c] ? a * RATES[c] : null)
 const clean = (s: string): string => s.replace(/\[([^\]|]+\|)?([^\]]+)\]/g, '$2')
+
+const RARITY: Record<string, string> = { Unique: 'Único', Rare: 'Raro', Normal: 'Normal' }
 
 /** Texto do Ctrl+C detalhado no cliente em português. */
 export function ptText(it: any): string {
@@ -30,12 +32,14 @@ export function ptText(it: any): string {
   }
   return [
     `Classe do Item: ${clean(it.properties?.[0]?.name ?? '')}`,
-    `Raridade: ${it.rarity === 'Unique' ? 'Único' : 'Raro'}`,
-    it.name,
+    `Raridade: ${RARITY[it.rarity]}`,
+    ...(it.name ? [it.name] : []),
     it.typeLine,
     '--------',
     ...(it.properties ?? []).slice(1).filter((p: any) => p.values.length).map((p: any) => `${clean(p.name)}: ${p.values.map((v: any) => v[0]).join(', ')}`),
     ...(it.sockets?.length ? [`Soquetes: ${it.sockets.map(() => 'S').join(' ')}`] : []),
+    '--------',
+    `Nível do Item: ${it.ilvl}`,
     '--------',
     ...(it.enchantMods ?? []).map((m: any) => `${clean(m.description)} (enchant)`),
     ...(it.runeMods ?? []).map((m: any) => `${clean(m.description)} (rune)`),
@@ -62,6 +66,18 @@ const num = (m: any): number => {
 }
 /** O que uma pessoa marcaria no site: o item, no mesmo estado, com cada mod igual ou melhor. */
 function manual(it: any): any {
+  const quality = Number(/\d+/.exec(it.properties?.find((p: any) => /Qualidade/.test(p.name))?.values[0]?.[0] ?? '')?.[0] ?? 0)
+  if (it.rarity === 'Normal') {
+    return {
+      status: { option: 'securable' },
+      type: it.baseType,
+      filters: {
+        misc_filters: { filters: { corrupted: { option: it.corrupted ? 'true' : 'false' } } },
+        type_filters: { filters: { rarity: { option: 'normal' }, ilvl: { min: Math.min(it.ilvl, 82) }, ...(quality > 20 ? { quality: { min: quality } } : {}) } },
+        ...(it.sockets?.length > 1 ? { equipment_filters: { filters: { rune_sockets: { min: it.sockets.length } } } } : {})
+      }
+    }
+  }
   const unique = it.rarity === 'Unique'
   const filters: any[] = []
   for (const m of [...(it.explicitMods ?? []), ...(it.enchantMods ?? [])]) {
@@ -86,6 +102,7 @@ const SETS: Record<string, any[]> = {
   grief: [18, 19, 20].map((l) => ({ status: st, stats: and('skill.radiance', l, l), filters: { misc_filters: { filters: { corrupted: { option: l === 19 ? 'true' : 'false' } } } } })),
   unicos: [cat('unique', 'armour.chest', 1, 5), cat('unique', 'accessory.amulet', 1, 5), cat('unique', 'weapon', 1, 5), cat('unique', 'accessory.belt', 1, 5)],
   armaduras: [cat('rare', 'armour.boots', 2, 6), cat('rare', 'armour.chest', 2, 6), cat('rare', 'armour.gloves', 2, 6)],
+  brancos: [cat('normal', 'armour.chest', 1, 20), cat('normal', 'weapon.bow', 1, 20), cat('normal', 'accessory.ring', 1, 20)],
   armas: [cat('rare', 'weapon.bow', 2, 6), cat('rare', 'weapon.wand', 2, 6), cat('rare', 'accessory.ring', 2, 6), cat('rare', 'accessory.amulet', 2, 6)]
 }
 
@@ -110,9 +127,11 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
     console.log('   LINK', r.url)
     console.log(`   ${c.features.map((f) => `${f.minor ? '~' : ''}${f.label}${/\d/.test(f.label) || f.value === null ? '' : ` ${f.value.toFixed(0)}`}`).join(' / ')}`)
   }
-  // Janela ajustável: como ela abre; depois só o primeiro atributo, na mesma base e com qualquer corrupção.
-  const rows = adjustRows(item, client.describe(item).features)
-  const adjusted = async (name: string, search: { rows: typeof rows; sameBase: boolean; anyCorruption: boolean }): Promise<void> => {
+  // Janela ajustável: como ela abre (tem de dar o mesmo que o Ctrl+D); depois só o primeiro atributo, na mesma base e com qualquer corrupção.
+  const { features } = client.describe(item)
+  const basis = r.kind === 'listings' ? r.compared?.basis : undefined
+  const rows = adjustRows(item, features, basis)
+  const adjusted = async (name: string, search: { rows: typeof rows; sameBase: boolean; anyCorruption: boolean; oneMissing: boolean }): Promise<void> => {
     let a = await client.searchAdjusted(item, { id: 1, ...search }, league, toEx)
     for (let i = 0; a.kind === 'wait' && i < 3; i++) {
       await sleep((a.seconds + 1) * 1000)
@@ -120,11 +139,11 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
     }
     console.log(`   JANELA (${name}):`, a.kind !== 'listings' ? JSON.stringify(a) : `${a.total} | ${a.rows!.map((l) => `${l.amount} ${l.currency} há ${listedAgo(l.indexed)}`).join(', ')}`)
   }
-  await adjusted('como abre', { rows, sameBase: false, anyCorruption: false })
-  await adjusted('só o 1º, mesma base', { rows: rows.map((l, i) => ({ ...l, on: i === 0 })), sameBase: true, anyCorruption: true })
+  await adjusted('como abre', { rows, sameBase: false, anyCorruption: false, oneMissing: startStep(item, features, basis).missing === 1 })
+  await adjusted('só o 1º, mesma base', { rows: rows.map((l, i) => ({ ...l, on: i === 0 })), sameBase: true, anyCorruption: true, oneMissing: false })
   const m = await site(manual(x.item))
   // Todo anúncio desta busca também serviria para o app: nenhum pode ser mais barato que o mínimo dele.
   const cheap = m.items.map((y) => ({ y, ex: toEx(y.listing.price.amount, y.listing.price.currency) })).filter((c) => c.ex !== null && r.kind === 'listings' && r.min !== null && c.ex < r.min * 0.9)
-  if (cheap.length) console.log(`   ALERTA: ${cheap.length} mais baratos no site`, cheap[0].ex, cheap[0].y.listing.indexed, clean(JSON.stringify([...(cheap[0].y.item.grantedSkills ?? []).map((g: any) => [g.hash, g.values[0][0]]), ...cheap[0].y.item.explicitMods.map((e: any) => [e.hash, e.description])])))
+  if (cheap.length) console.log(`   ALERTA: ${cheap.length} mais baratos no site`, cheap[0].ex, cheap[0].y.listing.indexed, clean(JSON.stringify([...(cheap[0].y.item.grantedSkills ?? []).map((g: any) => [g.hash, g.values[0][0]]), ...(cheap[0].y.item.explicitMods ?? []).map((e: any) => [e.hash, e.description])])))
   console.log(`   SITE (à parte): ${m.total}${m.error ? ` ${m.error}` : ''} | ${m.items.map(priceOf).join(', ')}`)
 }
