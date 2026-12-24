@@ -66,13 +66,15 @@ const num = (m: any): number => {
 }
 /** O que uma pessoa marcaria no site: o item, no mesmo estado, com cada mod igual ou melhor. */
 function manual(it: any): any {
+  const quality = Number(/\d+/.exec(it.properties?.find((p: any) => /Qualidade/.test(p.name))?.values[0]?.[0] ?? '')?.[0] ?? 0)
   if (it.rarity === 'Normal') {
     return {
       status: { option: 'securable' },
       type: it.baseType,
       filters: {
         misc_filters: { filters: { corrupted: { option: it.corrupted ? 'true' : 'false' } } },
-        type_filters: { filters: { rarity: { option: 'normal' }, ilvl: { min: Math.min(it.ilvl, 82) } } }
+        type_filters: { filters: { rarity: { option: 'normal' }, ilvl: { min: Math.min(it.ilvl, 82) }, ...(quality > 20 ? { quality: { min: quality } } : {}) } },
+        ...(it.sockets?.length > 1 ? { equipment_filters: { filters: { rune_sockets: { min: it.sockets.length } } } } : {})
       }
     }
   }
@@ -142,6 +144,6 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
   const m = await site(manual(x.item))
   // Todo anúncio desta busca também serviria para o app: nenhum pode ser mais barato que o mínimo dele.
   const cheap = m.items.map((y) => ({ y, ex: toEx(y.listing.price.amount, y.listing.price.currency) })).filter((c) => c.ex !== null && r.kind === 'listings' && r.min !== null && c.ex < r.min * 0.9)
-  if (cheap.length) console.log(`   ALERTA: ${cheap.length} mais baratos no site`, cheap[0].ex, cheap[0].y.listing.indexed, clean(JSON.stringify([...(cheap[0].y.item.grantedSkills ?? []).map((g: any) => [g.hash, g.values[0][0]]), ...cheap[0].y.item.explicitMods.map((e: any) => [e.hash, e.description])])))
+  if (cheap.length) console.log(`   ALERTA: ${cheap.length} mais baratos no site`, cheap[0].ex, cheap[0].y.listing.indexed, clean(JSON.stringify([...(cheap[0].y.item.grantedSkills ?? []).map((g: any) => [g.hash, g.values[0][0]]), ...(cheap[0].y.item.explicitMods ?? []).map((e: any) => [e.hash, e.description])])))
   console.log(`   SITE (à parte): ${m.total}${m.error ? ` ${m.error}` : ''} | ${m.items.map(priceOf).join(', ')}`)
 }
