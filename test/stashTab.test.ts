@@ -238,15 +238,15 @@ describe('outras sub-abas de Aprimoramentos', () => {
     }
   })
 
-  it('runas antigas de desenho idêntico ficam fora da soma', () => {
+  it('soma a pilha de Splinters, de desenho idêntico ao da Extraction', () => {
     const img = load(subs.ancient.file)
     const f = findStashTab(img)!
     const items = TABS.ancient.slots.flatMap((s) => (s.item ? [{ id: s.item, name: s.item, category: 'Runes', exalted: 1, divine: 0 }] : []))
     const index = new Map(items.map((e) => [e.name.toLowerCase(), [e]]))
     const report = valueStash(img, f, { index, divineInExalted: 200, icons: null })
-    expect(missingText(report)).toEqual(['1 item não reconhecido'])
-    // Tudo, menos a pilha de 6 Splinters ou Extraction.
-    expect(report.exalted).toBe(subs.ancient.counts.reduce((t, n) => t + n, 0) - 6)
+    expect(missingText(report)).toEqual([])
+    expect(report.stacks.find((s) => s.item === 'Ancient Rune of Splinters')?.count).toBe(6)
+    expect(report.exalted).toBe(subs.ancient.counts.reduce((t, n) => t + n, 0))
   })
 })
 
