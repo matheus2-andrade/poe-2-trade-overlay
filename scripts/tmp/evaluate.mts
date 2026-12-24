@@ -24,19 +24,11 @@ export function asText(it: any): string {
     ...(it.grantedSkills ?? []).map((g: any) => `${g.name}: ${clean(g.values[0][0])}`), ...(it.implicitMods ?? []).map((m: any) => mod('Implicit Modifier', m)), '--------',
     ...[...(it.explicitMods ?? []), ...(it.fracturedMods ?? []), ...(it.desecratedMods ?? [])].map((m: any) => mod('Prefix Modifier', m)), ...(it.corrupted ? ['--------', 'Corrupted'] : [])].join('\n')
 }
-const NEVER = /stun|light radius|requirements|thorns|per enemy killed|leech/i
-const STRATEGIES: Record<string, (f: Feature) => Feature> = {
-  atual: (f) => f,
-  // Mods fracos saem; os fracos por natureza entram quando são de tier 1.
-  tier: (f) => (f.kind !== 'stat' || f.exact ? f : f.id.startsWith('pseudo') ? f : f.minor ? { ...f, minor: !(f.tier === 1 && !NEVER.test(f.label)) } : { ...f, minor: (f.tier ?? 1) >= 5 }),
-  // Os fracos também contam, mas basta ter 60% deles.
-  folga: (f) => (f.minor && f.value !== null && f.value > 0 && !f.lowerBetter ? { ...f, minor: false, limits: { min: Math.floor(f.value * 0.6) } } : f),
-  tudo: (f) => ({ ...f, minor: false })
-}
-let change: (f: Feature) => Feature = STRATEGIES.atual
+const STRATEGIES: Record<string, (f: Feature[]) => Feature[]> = { atual: (f) => f.filter((x) => !x.minor), nova: (f) => f }
+let change = STRATEGIES.atual
 const client = new TradeClient('.cache', ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => UA)
 const plain = client.describe.bind(client)
-client.describe = (item) => { const d = plain(item); return { ...d, features: d.features.map(change) } }
+client.describe = (item) => { const d = plain(item); return { ...d, features: change(d.features) } }
 const data: any[] = JSON.parse(gunzipSync(Buffer.from([...readFileSync(process.argv[2], 'utf8').matchAll(/DATA:(\S+)/g)].map((m) => m[1]).join(''), 'base64')).toString())
 const live = new Map<string, any>()
 for (let i = 0; i < data.length; i += 10) {
@@ -60,7 +52,7 @@ console.log('FAIXAS', JSON.stringify(count))
 const groups = new Map<string, any[]>()
 for (const x of gone) groups.set(band(x), [...(groups.get(band(x)) ?? []), x])
 const picks: any[] = []
-for (let n = 0; picks.length < 16 && n < 20; n++) for (const g of groups.values()) if (g[n] && picks.length < 16) picks.push(g[n])
+for (let n = 0; picks.length < 30 && n < 20; n++) for (const g of groups.values()) if (g[n] && picks.length < 30) picks.push(g[n])
 const until = Date.now() + 14 * 60_000
 for (const x of picks) {
   if (Date.now() > until) break

@@ -3,7 +3,7 @@ import { TradeClient } from '../src/main/trade/client'
 import { baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, readMods, type TradeStatsData } from '../src/shared/tradeData'
-import { baseSteps, buildFeatureQuery, rareSteps, settle, summarize, uniqueSteps } from '../src/shared/tradeQuery'
+import { baseSteps, buildFeatureQuery, rareSteps, settle, stepsFor, summarize, uniqueSteps } from '../src/shared/tradeQuery'
 
 const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
 const statsPt: TradeStatsData = {
@@ -136,11 +136,14 @@ Evasão aumentada em 60(56-67)%
     expect(by['pseudo.pseudo_total_mana'].minor).toBe(true)
     // A evasão % já está na evasão da peça.
     expect(by['explicit.stat_124859000']).toBeUndefined()
-    const q = buildFeatureQuery(item, f, { ...rareSteps(f)[0], category: tradeCategory(item.itemClass) }) as any
+    const q = buildFeatureQuery(item, rareSteps(f)[0].features, { ...rareSteps(f)[0], category: tradeCategory(item.itemClass) }) as any
     expect(q.query.type).toBeUndefined()
     expect(q.query.filters.type_filters.filters.category.option).toBe('armour.boots')
     expect(q.query.filters.equipment_filters.filters.ev.min).toBe(220.8)
-    expect(q.query.stats[0].filters.map((x: any) => x.id)).toEqual(['pseudo.pseudo_total_life', 'pseudo.pseudo_total_elemental_resistance'])
+    expect(q.query.stats[0].filters.map((x: any) => x.id)).toEqual(['pseudo.pseudo_total_life', 'pseudo.pseudo_total_elemental_resistance', 'pseudo.pseudo_total_mana', 'pseudo.pseudo_total_attributes'])
+    // Os fracos contam com folga e só saem na última comparação.
+    expect(q.query.stats[0].filters[3].value).toEqual({ min: 12 })
+    expect(rareSteps(f).at(-1)!.features.some((x) => x.minor)).toBe(false)
   })
 
   it('troca os mods de dano da arma pelo DPS', () => {
@@ -183,7 +186,7 @@ Encaixes: ${sockets}
 --------
 Nível do Item: ${level}`)!
     const features = baseFeatures(item)
-    return { features, q: (buildFeatureQuery(item, features, { slack: { value: 0 }, baseType: item.name }) as any).query }
+    return { features, q: (buildFeatureQuery(item, stepsFor(item, features)[0].features, { slack: { value: 0 }, baseType: item.name }) as any).query }
   }
 
   it('compara nível do item, qualidade e soquetes acima do comum', () => {

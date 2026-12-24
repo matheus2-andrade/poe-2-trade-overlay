@@ -115,6 +115,8 @@ export interface Comparison {
   /** equal = iguais ou melhores; near = um pouco abaixo do seu; loose = só parte do que ele tem. */
   basis: 'equal' | 'near' | 'loose'
   features: import('./itemFeatures').Feature[]
+  /** Quantos atributos fracos contaram, com folga no mínimo. */
+  weak: number
   /** Os iguais ou melhores, quando foram poucos para dar o preço: é o teto do que dá para pedir. */
   better?: { total: number; min: number | null }
   /** Mods do item que o app não reconheceu e ficaram fora da busca. */

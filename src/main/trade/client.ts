@@ -245,7 +245,7 @@ export class TradeClient {
       if (r.total >= ENOUGH) break
     }
     const { r, basis } = last!
-    const compared: Comparison = { basis, features, unread }
+    const compared: Comparison = { basis, features, weak: steps.find((s) => s.basis === basis)!.features.filter((f) => f.minor).length, unread }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.

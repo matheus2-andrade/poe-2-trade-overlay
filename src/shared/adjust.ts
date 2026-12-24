@@ -61,7 +61,7 @@ export const startStep = (item: ParsedItem, features: Feature[], basis: Comparis
 /** O que entrou na comparação vem marcado, com os mesmos limites. */
 export function adjustRows(item: ParsedItem, features: Feature[], basis?: Comparison['basis']): AdjustRow[] {
   const step = startStep(item, features, basis)
-  let room = MAX_FILTERS
+  const used = step.features.slice(0, MAX_FILTERS)
   return features.map((f) => {
     const limits: { min?: number; max?: number } = bound(f, step.slack) ?? {}
     return {
@@ -69,7 +69,7 @@ export function adjustRows(item: ParsedItem, features: Feature[], basis?: Compar
       value: f.value,
       range: f.range,
       good: (rollQuality(f) ?? 0) >= 0.8,
-      on: step.features.includes(f) && room-- > 0,
+      on: used.includes(f),
       min: limits.min ?? null,
       max: limits.max ?? null
     }
