@@ -29,31 +29,17 @@ const EV = 'explicit.stat_124859000', LIFE = 'explicit.stat_3299347043', FIRE = 
 const price = (min: number) => ({ trade_filters: { filters: { price: { min, option: 'divine' } } } })
 const jobs: Record<string, () => Promise<void>> = {
   a: async () => {
-    for (const l of [18, 19, 20, 21]) await look(`skill>=${l}`, { ...g, filters: no, stats: and([SK, l]) })
-    await look('vida 48+', { ...g, filters: no, stats: and([LIFE, 48]) })
-    await look('ev98 vida48 fogo33', { ...g, filters: no, stats: and([EV, 98], [LIFE, 48], [FIRE, 33]) })
-    await look('perfeito', { ...g, filters: no, stats: and([EV, 100], [LIFE, 50], [FIRE, 35]) })
-  },
-  b: async () => {
-    await look('corrompido', { ...g, filters: yes })
-    await look('raio de luz 31+', { ...g, stats: and([LR, 31]) })
-    await look('raio de luz 36+', { ...g, stats: and([LR, 36]) })
-    await look('2 soquetes', { ...g, filters: { equipment_filters: { filters: { rune_sockets: { min: 2 } } } } })
-    await look('skill20 + luz 33', { ...g, stats: and([SK, 20], [LR, 33]) })
-    await look('5 div+', { ...g, filters: price(5) }, { pages: 3 })
-  },
-  c: async () => {
-    const cat = (c: string) => ({ type_filters: { filters: { rarity: { option: 'rare' }, category: { option: c } } }, ...price(2) })
-    await look('arma pt', { filters: cat('weapon.crossbow') }, { lang: 'br', dump: 2 })
-    await look('peito pt', { filters: cat('armour.chest') }, { lang: 'br', dump: 2 })
-    await look('escudo pt', { filters: cat('armour.shield') }, { lang: 'br', dump: 1 })
-    await look('amuleto', { filters: cat('accessory.amulet') }, { dump: 1 })
-    await look('unico corrompido', { ...g, filters: yes, stats: and([SK, 1]) }, { dump: 1 })
-    for (const l of ['www', 'br']) {
-      const st: any = await (await fetch(`https://${l}.pathofexile.com/api/trade2/data/stats`, { headers: UA })).json()
-      for (const id of ['skill', 'enchant', 'pseudo']) console.log(l, id, JSON.stringify(st.result.find((x: any) => x.id === id).entries.slice(0, id === 'pseudo' ? 40 : 14).map((e: any) => [e.id, e.text])))
-      console.log(l, JSON.stringify(st.result.flatMap((x: any) => x.entries).filter((e: any) => /radiance$|stat_(1263695895|2614054500|124859000|3372524247|1671376347|4220027924|2923486259|2901986750|3299347043|2250533757|4080418644|3261801346|328541901|1379411836|1050105434|4052037485|2974417149|2768835289|3032590688|1509134228|210067635|518292764|3917489142)$/.test(e.id)).map((e: any) => [e.id, e.text])))
-    }
+    const chest = { type_filters: { filters: { rarity: { option: 'rare' }, category: { option: 'armour.chest' } } }, ...price(1) }
+    const f = (id: string, min?: number) => ({ id, ...(min ? { value: { min } } : {}) })
+    await look('explicit spirit E desecrated spirit', { filters: chest, stats: [{ type: 'and', filters: [f('explicit.stat_3981240776', 38), f('desecrated.stat_3981240776', 38)] }] })
+    const F = 'stat_3372524247'
+    await look('pseudo fogo so de runa', { filters: chest, stats: [{ type: 'and', filters: [f('pseudo.pseudo_total_fire_resistance', 10)] }, { type: 'not', filters: ['explicit', 'implicit', 'desecrated', 'crafted', 'fractured'].map((g) => f(`${g}.${F}`)) }, { type: 'and', filters: [f(`rune.${F}`)] }] }, { dump: 1 })
+    await look('pseudo vida sem vida, com forca', { filters: chest, stats: [{ type: 'and', filters: [f('pseudo.pseudo_total_life', 20)] }, { type: 'not', filters: ['explicit', 'implicit', 'desecrated', 'crafted', 'fractured', 'rune'].map((g) => f(`${g}.stat_3299347043`)) }] })
+    await look('muitos count', { filters: chest, stats: ['stat_3981240776', F, 'stat_3299347043', 'stat_1671376347', 'stat_4220027924', 'stat_2923486259'].map((x) => ({ type: 'count', value: { min: 1 }, filters: ['explicit', 'desecrated', 'crafted', 'fractured'].map((g) => f(`${g}.${x}`, 5)) })) })
+    await look('collapse', { ...g, filters: { ...no, trade_filters: { filters: { collapse: { option: 'true' } } } }, stats: and([SK, 18]) })
+    await look('1 dia', { ...g, filters: { ...no, trade_filters: { filters: { collapse: { option: 'true' }, indexed: { option: '1day' } } } }, stats: and([SK, 18]) })
+    const flt: any = await (await fetch('https://br.pathofexile.com/api/trade2/data/filters', { headers: UA })).json()
+    console.log(JSON.stringify(flt.result[1].filters[0].option.options.map((o: any) => [o.id, o.text])))
   }
 }
 await jobs[process.argv[2]]()
