@@ -1,3 +1,4 @@
+import type { AdjustData, AdjustResult, AdjustSearch } from './adjust'
 import type { MapLog } from './mapSession'
 
 /** Um item com preço, já normalizado a partir das respostas do poe.ninja. */
@@ -91,11 +92,24 @@ export type TradeResult =
       median: number | null
       suggested: number | null
       url: string
+      /** Os anúncios mais baratos, um por vendedor. */
+      rows?: ListingRow[]
       /** Com o que o preço foi comparado; ausente em gemas e itens brancos (mesma base ou mesmo nível). */
       compared?: Comparison
     }
   | { kind: 'wait'; seconds: number }
   | { kind: 'error'; message: string }
+
+/** Um anúncio do trade. */
+export interface ListingRow {
+  amount: number
+  /** Moeda como o jogador a chama: "ex", "div", "caos" ou o nome dela. */
+  currency: string
+  /** null quando a moeda não tem cotação. */
+  exalted: number | null
+  /** Quando foi anunciado (ISO). */
+  indexed?: string
+}
 
 export interface Comparison {
   /** equal = iguais ou melhores; near = um pouco abaixo do seu; loose = só parte do que ele tem. */
@@ -113,6 +127,8 @@ export interface PopupData {
   /** Nome em inglês quando o item veio do cliente em português. */
   englishName?: string
   trade?: TradeResult
+  /** Letra do atalho, para lembrar da janela ajustável. */
+  adjustKey?: string
   /** A etiqueta está acima do mouse (preenchido pela janela). */
   above?: boolean
   rates: import('./money').Rates
@@ -176,6 +192,11 @@ export interface OverlayApi {
   installUpdate(): Promise<void>
   getUpdateState(): Promise<UpdateState>
   onUpdate(cb: (state: UpdateState) => void): () => void
+  /** Ctrl+Alt+letra: um item para ajustar a busca. */
+  onAdjust(cb: (data: AdjustData) => void): () => void
+  searchAdjusted(search: AdjustSearch): Promise<AdjustResult>
+  openAdjustSite(): Promise<void>
+  closeAdjust(): Promise<void>
   onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>

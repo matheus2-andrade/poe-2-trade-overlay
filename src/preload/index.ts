@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AdjustData } from '../shared/adjust'
 import type { MapLog } from '../shared/mapSession'
 import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, TabId, UpdateState } from '../shared/types'
 
@@ -25,6 +26,10 @@ const api: OverlayApi = {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   getUpdateState: () => ipcRenderer.invoke('update:get'),
   onUpdate: (cb) => listen<UpdateState>('update:state', cb),
+  onAdjust: (cb) => listen<AdjustData>('adjust:show', cb),
+  searchAdjusted: (search) => ipcRenderer.invoke('adjust:search', search),
+  openAdjustSite: () => ipcRenderer.invoke('adjust:site'),
+  closeAdjust: () => ipcRenderer.invoke('adjust:close'),
   onPopup: (cb) => listen<PopupData>('popup:show', cb),
   onScreen: (cb) => listen<ScreenOverlayData>('screen:show', cb)
 }

@@ -3,7 +3,7 @@ import { uIOhook, UiohookKey } from 'uiohook-napi'
 
 /**
  * Atalho global (Ctrl + letra). Cada aperto faz UMA cópia do item sob o mouse
- * (ou, com Shift, UM print da região do mouse),
+ * (com Alt, para a janela ajustável; com Shift, UM print da região do mouse),
  * como as regras da GGG pedem: nada é lido sem uma tecla apertada pelo jogador.
  */
 export class PriceHotkey {
@@ -16,7 +16,8 @@ export class PriceHotkey {
     private readonly onEscape: () => void,
     private readonly onScreen: () => Promise<void>,
     private readonly mapKey: () => string,
-    private readonly onMapStart: () => Promise<void>
+    private readonly onMapStart: () => Promise<void>,
+    private readonly onAdjustText: (text: string) => void
   ) {}
 
   start(): void {
@@ -26,14 +27,18 @@ export class PriceHotkey {
         this.onEscape()
         return
       }
-      if (!e.ctrlKey || e.altKey) return
+      if (!e.ctrlKey) return
+      if (e.altKey) {
+        if (!e.shiftKey && e.keycode === UiohookKey[this.key() as keyof typeof UiohookKey]) void this.trigger(this.onAdjustText)
+        return
+      }
       if (e.shiftKey && e.keycode === UiohookKey[this.mapKey() as keyof typeof UiohookKey]) {
         void this.triggerScreen(this.onMapStart)
         return
       }
       if (e.keycode !== UiohookKey[this.key() as keyof typeof UiohookKey]) return
       if (e.shiftKey) void this.triggerScreen(this.onScreen)
-      else void this.trigger()
+      else void this.trigger(this.onItemText)
     })
     uIOhook.start()
     this.started = true
@@ -57,12 +62,12 @@ export class PriceHotkey {
     }
   }
 
-  private async trigger(): Promise<void> {
+  private async trigger(done: (text: string) => void): Promise<void> {
     if (this.busy) return
     this.busy = true
     try {
       const text = await copyItemUnderCursor()
-      if (text) this.onItemText(text)
+      if (text) done(text)
     } finally {
       this.busy = false
     }

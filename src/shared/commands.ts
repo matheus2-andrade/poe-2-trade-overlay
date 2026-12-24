@@ -29,6 +29,12 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
             'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); gemas e bases sem preço de tabela também são buscadas lá. Moedas e runas usam a tabela do poe.ninja.'
         },
         {
+          keys: ['Ctrl', 'Alt', priceKey],
+          title: 'Ajustar a busca de um item',
+          description:
+            'Com o mouse sobre o item. Abre uma janela para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
+        },
+        {
           keys: ['Ctrl', 'Shift', priceKey],
           title: 'Ver os preços de tudo que está aberto',
           description: 'O app reconhece sozinho as janelas abertas e mostra todas de uma vez. Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',

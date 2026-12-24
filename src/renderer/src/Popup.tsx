@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import { rollQuality, type Feature } from '../../shared/itemFeatures'
+import { stateNote } from '../../shared/itemText'
 import type { Comparison, PopupData, TradeResult } from '../../shared/types'
 
 type Listings = Extract<TradeResult, { kind: 'listings' }>
@@ -153,9 +154,11 @@ export function Popup(): React.JSX.Element | null {
       )}
       {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
       {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
+      {stateNote(item) && <div className="popup-note">{stateNote(item)}</div>}
       {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price">{average}</div>}
       {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
-      <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
+      <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)}
+        {data.adjustKey && ` · Ctrl+Alt+${data.adjustKey} ajusta a busca`} · Esc fecha</div>
     </div>
     </div>
   )

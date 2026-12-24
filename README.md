@@ -9,6 +9,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | Comando | O que faz |
 | --- | --- |
 | **Ctrl+D** | Preço do item sob o mouse |
+| **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
@@ -36,6 +37,10 @@ O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 E
 - Com menos de 3 anúncios assim, a busca aceita itens um pouco piores e depois bem piores, usa a mediana deles e marca o valor como **mínimo**. O nível da habilidade e a corrupção nunca são afrouxados.
 - São até 3 comparações por aperto (o dobro de buscas quando há milhares de anúncios, porque aí só os do último dia vêm na ordem certa). O mesmo item fica guardado por 10 minutos.
 - Sem resposta do trade, um único mostra o preço médio da tabela, com esse aviso. Nas leituras de tela (Ctrl+Shift+D) os únicos aparecem com **~**, que é essa média.
+
+#### Ajustar a busca (Ctrl+Alt+D)
+
+Abre com os mesmos atributos e limites da primeira comparação do Ctrl+D e já faz essa busca. Dali dá para marcar e desmarcar atributos (os que pesam pouco vêm desmarcados), mudar mínimo e máximo, exigir a mesma base, ignorar a corrupção e abrir a busca no site. A lista mostra os mais baratos, um por vendedor. O app só busca de novo quando você clica em Buscar, e uma busca repetida em 10 minutos não gasta outra. A ideia veio do [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (licença MIT); nenhum código dele foi copiado. As regras ficam em `src/shared/adjust.ts`.
 
 `npx tsx scripts/pricing-backtest.mts unicos` (ou `unicos2`, `armas`, `conjurador`, `armaduras`, `acessorios`) compara a sugestão com o preço pedido em anúncios reais. `npx tsx scripts/site-check.mts grief` (ou `unicos`, `armaduras`, `armas`) compara o app com uma busca do site montada à parte, com itens em português.
 

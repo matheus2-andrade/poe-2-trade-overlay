@@ -68,8 +68,9 @@ export interface Slack {
   value: number
 }
 
-function bound(f: Feature, slack: Slack): { min: number } | { max: number } | undefined {
+export function bound(f: Feature, slack: Slack): { min?: number; max?: number } | undefined {
   if (f.value === null) return undefined
+  if (f.limits) return f.limits
   const room = f.exact ? 0 : slack.roll !== undefined && f.range && f.range[0] !== f.range[1] ? slack.roll * (f.range[1] - f.range[0]) : slack.value * Math.abs(f.value)
   // Uma casa decimal, sempre para o lado que aceita o próprio item.
   if (f.lowerBetter) return { max: Math.ceil((f.value + room) * 10 - 1e-6) / 10 }
@@ -77,7 +78,7 @@ function bound(f: Feature, slack: Slack): { min: number } | { max: number } | un
 }
 
 /** Sem login, o trade recusa buscas com filtros demais. */
-const MAX_FILTERS = 12
+export const MAX_FILTERS = 12
 
 /**
  * Busca só itens iguais ou melhores em cada característica. Quem compra leva o mais barato deles:
@@ -86,7 +87,7 @@ const MAX_FILTERS = 12
 export function buildFeatureQuery(
   item: ParsedItem,
   features: Feature[],
-  opts: { slack: Slack; category?: string; baseType?: string; missing?: number; recent?: boolean }
+  opts: { slack: Slack; category?: string; baseType?: string; missing?: number; recent?: boolean; anyCorruption?: boolean }
 ): Record<string, unknown> {
   const used = features.filter((f) => !f.minor).slice(0, MAX_FILTERS)
   const query: Record<string, unknown> = { status: { option: 'securable' } }
@@ -104,7 +105,7 @@ export function buildFeatureQuery(
     ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}),
     ...(equipment.length ? { equipment_filters: { filters: Object.fromEntries(equipment.map((f) => [f.id, bound(f, opts.slack)])) } } : {}),
     // Corrompido vale outra coisa: compara só com itens no mesmo estado.
-    misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } },
+    ...(opts.anyCorruption ? {} : { misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } } }),
     ...(opts.recent ? { trade_filters: { filters: { indexed: { option: '1day' } } } } : {})
   }
   const filter = (f: Feature, id = f.id): Record<string, unknown> => ({ id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) })

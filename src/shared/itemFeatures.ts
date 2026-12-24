@@ -18,6 +18,8 @@ export interface Feature {
   exact?: boolean
   /** Quanto menor, melhor (requisitos, custo, dano recebido). */
   lowerBetter?: boolean
+  /** Limites escolhidos pelo jogador, no lugar dos calculados. */
+  limits?: { min?: number; max?: number }
   /** Pesa pouco no preço: fica fora da busca, mas é mostrado. */
   minor?: boolean
 }
