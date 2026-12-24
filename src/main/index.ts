@@ -107,8 +107,9 @@ async function onItemText(text: string): Promise<void> {
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
     rates: currentRates()
   }
-  // Raros e mágicos sempre; únicos, gemas e itens brancos quando o poe.ninja não tem preço.
-  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal' || item.rarity === 'Gem'))
+  // Raros, mágicos e únicos sempre, porque o preço depende dos atributos; gemas e itens brancos quando o poe.ninja não tem preço.
+  const needTrade =
+    result.kind === 'rare' || item.rarity === 'Unique' || (result.kind === 'unknown' && (item.rarity === 'Normal' || item.rarity === 'Gem'))
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
   // Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas.
@@ -263,7 +264,7 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    text: i.problem ? '?' : stackText(i.exalted!, currentRates()),
+    text: i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
@@ -293,7 +294,10 @@ function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {
   const unread = report.items.filter((i) => i.problem === 'count').length
   const unsure = report.items.filter((i) => i.problem === 'item').length
-  const others = report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
+  const others = [
+    report.items.some((i) => i.average) ? `~ é a média do único: confira com Ctrl+${settings.get().priceKey}` : '',
+    report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
+  ]
   return {
     stacks: gridStacks(at, grid, report),
     summary: {
@@ -302,7 +306,7 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
       area: below(at, grid),
       total: totalText(report.exalted, currentRates()),
       exalted: alsoInEx(report.exalted),
-      note: [mapLine, others].filter(Boolean).join(' · ') || undefined,
+      note: [mapLine, ...others].filter(Boolean).join(' · ') || undefined,
       missing: [
         ...(unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []),
         ...(unsure ? [unsure === 1 ? '1 item parecido demais com outro' : `${unsure} itens parecidos demais com outros`] : [])

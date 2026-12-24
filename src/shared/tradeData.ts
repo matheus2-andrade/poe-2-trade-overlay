@@ -120,9 +120,7 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
   for (const g of stats.result) {
     if (!groups.includes(g.id)) continue
     for (const e of g.entries) {
-      if (e.option || !e.text.includes('#')) continue
-      // Alguns textos têm várias linhas; só usamos os de uma linha.
-      if (e.text.includes('\n')) continue
+      if (e.option) continue
       const local = LOCAL_SUFFIX.test(e.text)
       const pattern = normLine(e.text.replace(LOCAL_SUFFIX, ''))
         .split('#')
@@ -140,13 +138,21 @@ export interface MatchedMod {
   group: string
   text: string
   value: number | null
+  /** Faixa da rolagem, quando a cópia detalhada mostra: "+33(29-33)". */
+  range?: [min: number, max: number]
+  /** Mod que age no próprio item (defesa ou dano da peça). */
+  local?: boolean
+  /** Outros stats com o mesmo texto: só pelo texto não dá para saber qual é o do item. */
+  alternatives?: string[]
 }
 
 const HEADER_GROUP: [RegExp, string][] = [
   [/impl[ií]cit/i, 'implicit'],
   [/(profanad|desecrat)/i, 'desecrated'],
   [/(fraturad|fractur)/i, 'fractured'],
-  [/(runa|rune|encant|enchant|cria|craft)/i, 'other']
+  [/(encant|enchant|corrup|corromp)/i, 'enchant'],
+  [/\b(runa|rune)/i, 'rune'],
+  [/\b(criad|craft)/i, 'crafted']
 ]
 
 const SUFFIX_GROUP: [RegExp, string][] = [
@@ -158,25 +164,88 @@ const SUFFIX_GROUP: [RegExp, string][] = [
   [/^(craft|cria|fabric)/i, 'crafted']
 ]
 
-/** Reconhece as linhas de mods do item e devolve o id do stat e o valor. */
+const GROUPS = ['explicit', 'implicit', 'desecrated', 'fractured', 'crafted', 'rune', 'enchant', 'skill']
+/** Grupos em que ainda procurar quando o mod não está no grupo indicado pelo item. */
+const FALLBACK: Record<string, string[]> = { desecrated: ['explicit'], fractured: ['explicit'], crafted: ['explicit'], explicit: ['enchant'] }
+const GRANTS_SKILL = /^(Grants Skill|Concede Habilidade):/i
+const RANGE = /\((-?\d+(?:[.,]\d+)?)-(-?\d+(?:[.,]\d+)?)\)/g
+const toNum = (s: string): number => parseFloat(s.replace(',', '.'))
+const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length
+
+/** Reconhece as linhas de mods do item e devolve o id do stat, o valor e a faixa da rolagem. */
 export function matchMods(lines: string[], matchers: StatMatcher[], opts: { preferLocal?: boolean } = {}): MatchedMod[] {
+  return readMods(lines, matchers, opts).mods
+}
+
+/** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. */
+export function readMods(lines: string[], matchers: StatMatcher[], opts: { preferLocal?: boolean } = {}): { mods: MatchedMod[]; unread: string[] } {
   const out: MatchedMod[] = []
+  const unread: string[] = []
   const byId = new Map<string, MatchedMod>()
   // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
   let headerGroup: string | null = null
-  for (const raw0 of lines) {
-    const t = raw0.trim()
+
+  const clean = (raw: string): { line: string; ranges: [number, number][] } => {
+    const ranges = [...raw.matchAll(RANGE)].map((m): [number, number] => [toNum(m[1]), toNum(m[2])])
+    return { line: normLine(raw.replace(RANGE, '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')), ranges }
+  }
+
+  const tryLine = (line: string, ranges: [number, number][], groups: string[]): boolean => {
+    const candidates: [string, number][] = [[line, 1]]
+    for (const [re, rep] of NEGATIONS) if (re.test(line)) candidates.push([line.replace(re, rep), -1])
+    for (const group of groups) {
+      for (const [text, sign] of candidates) {
+        // Mesmo texto pode existir como stat global e local; armas e armaduras usam o local.
+        const hits = matchers.filter((m) => m.group === group && m.regex.test(text))
+        hits.sort((a, b) => Number(b.local === !!opts.preferLocal) - Number(a.local === !!opts.preferLocal))
+        const m = hits[0]
+        if (!m) continue
+        const nums = m.regex.exec(text)!.slice(1).map(toNum).filter((n) => Number.isFinite(n))
+        const value = nums.length ? sign * mean(nums) : null
+        let range: [number, number] | undefined
+        // Só vale quando cada número do mod tem a sua faixa.
+        if (ranges.length && ranges.length === nums.length) {
+          const ends = [sign * mean(ranges.map((r) => r[0])), sign * mean(ranges.map((r) => r[1]))]
+          range = [Math.min(...ends), Math.max(...ends)]
+        }
+        const prev = byId.get(m.id)
+        if (!prev) {
+          const mod: MatchedMod = { id: m.id, group, text: line, value }
+          if (range) mod.range = range
+          if (m.local) mod.local = true
+          const same = [...new Set(hits.filter((h) => h.local === m.local && h.id !== m.id).map((h) => h.id))]
+          if (same.length) mod.alternatives = same
+          byId.set(m.id, mod)
+          out.push(mod)
+        } else if (prev.value !== null && value !== null) {
+          // O mesmo stat em dois mods (prefixo + sufixo, ou cópia detalhada): soma.
+          prev.value += value
+          prev.range = prev.range && range ? [prev.range[0] + range[0], prev.range[1] + range[1]] : undefined
+        }
+        return true
+      }
+    }
+    return false
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim()
     if (/^-{4,}$/.test(t)) {
       headerGroup = null
       continue
     }
     if (t.startsWith('{')) {
-      headerGroup = HEADER_GROUP.find(([re]) => re.test(t))?.[1] ?? 'explicit'
+      // O nome do afixo entre aspas pode conter qualquer palavra ("da Runa").
+      const header = t.replace(/["“”][^"“”]*["“”]/g, '')
+      headerGroup = HEADER_GROUP.find(([re]) => re.test(header))?.[1] ?? 'explicit'
       continue
     }
-    const raw = raw0.replace(/\(-?\d+(?:[.,]\d+)?--?\d+(?:[.,]\d+)?\)/g, '')
-    let line = normLine(raw.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1'))
+    let { line, ranges } = clean(lines[i])
     let group = headerGroup ?? 'explicit'
+    if (GRANTS_SKILL.test(line)) {
+      tryLine(line.replace(/\s*\([^)]+\)$/, ''), [], ['skill'])
+      continue
+    }
     const suffix = /\s*\(([^)]+)\)$/.exec(line)
     if (suffix) {
       const found = SUFFIX_GROUP.find(([re]) => re.test(suffix[1]))
@@ -184,36 +253,22 @@ export function matchMods(lines: string[], matchers: StatMatcher[], opts: { pref
       group = found[1]
       line = line.slice(0, suffix.index).trim()
     }
-    // Só procuramos explícitos, implícitos e profanados; runas e encantamentos pesam pouco no preço.
-    if (!['explicit', 'implicit', 'desecrated', 'fractured'].includes(group)) continue
-    const candidates: [string, number][] = [[line, 1]]
-    for (const [re, rep] of NEGATIONS) if (re.test(line)) candidates.push([line.replace(re, rep), -1])
-    let found = false
-    for (const [text, sign] of candidates) {
-      // Mesmo texto pode existir como stat global e local; armas e armaduras usam o local.
-      const hits = matchers.filter((m) => m.group === group && m.regex.test(text))
-      hits.sort((a, b) => Number(b.local === !!opts.preferLocal) - Number(a.local === !!opts.preferLocal))
-      for (const m of hits) {
-        const r = m.regex.exec(text)
-        if (!r) continue
-        const nums = r.slice(1).map((n) => parseFloat(n.replace(',', '.'))).filter((n) => Number.isFinite(n))
-        const value = nums.length ? (sign * nums.reduce((a, b) => a + b, 0)) / nums.length : null
-        const prev = byId.get(m.id)
-        if (!prev) {
-          const mod = { id: m.id, group, text: line, value }
-          byId.set(m.id, mod)
-          out.push(mod)
-        } else if (prev.value !== null && value !== null) {
-          // O mesmo stat em dois mods (prefixo + sufixo, ou cópia detalhada): soma.
-          prev.value += value
-        }
-        found = true
-        break
+    if (!GROUPS.includes(group)) continue
+    const groups = [group, ...(FALLBACK[group] ?? [])]
+    if (tryLine(line, ranges, groups)) continue
+    // Alguns mods ocupam duas linhas.
+    const next = lines[i + 1]?.trim()
+    if (next && !next.startsWith('{') && !/^-{4,}$/.test(next)) {
+      const more = clean(next)
+      if (tryLine(`${line} ${more.line.replace(/\s*\([^)]+\)$/, '')}`, [...ranges, ...more.ranges], groups)) {
+        i++
+        continue
       }
-      if (found) break
     }
+    // Só os que contam no preço; texto explicativo do jogo vem entre parênteses.
+    if (headerGroup && headerGroup !== 'implicit' && headerGroup !== 'rune' && !line.startsWith('(')) unread.push(line)
   }
-  return out
+  return { mods: out, unread }
 }
 
 /** Itens mágicos juntam afixos e base no nome ("Espada Mortuária do Caçador"): acha a base mais longa contida nele. */

@@ -1,3 +1,4 @@
+import type { Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import type { MatchedMod } from './tradeData'
 
@@ -59,6 +60,105 @@ export function buildTradeQuery(
   return { query, sort: { price: 'asc' } }
 }
 
+/** Quanto a busca aceita abaixo do seu item. */
+export interface Slack {
+  /** Parte da faixa da rolagem. Só nos únicos: num raro a faixa é a do tier, não a do mod. */
+  roll?: number
+  /** Parte do valor, quando não se usa a faixa. */
+  value: number
+}
+
+function bound(f: Feature, slack: Slack): { min: number } | { max: number } | undefined {
+  if (f.value === null) return undefined
+  const room = f.exact ? 0 : slack.roll !== undefined && f.range && f.range[0] !== f.range[1] ? slack.roll * (f.range[1] - f.range[0]) : slack.value * Math.abs(f.value)
+  // Uma casa decimal, sempre para o lado que aceita o próprio item.
+  if (f.lowerBetter) return { max: Math.ceil((f.value + room) * 10 - 1e-6) / 10 }
+  return { min: Math.floor((f.value - room) * 10 + 1e-6) / 10 }
+}
+
+/** Sem login, o trade recusa buscas com filtros demais. */
+const MAX_FILTERS = 12
+
+/**
+ * Busca só itens iguais ou melhores em cada característica. Quem compra leva o mais barato deles:
+ * é esse o preço que o seu item disputa.
+ */
+export function buildFeatureQuery(
+  item: ParsedItem,
+  features: Feature[],
+  opts: { slack: Slack; category?: string; baseType?: string; missing?: number; recent?: boolean }
+): Record<string, unknown> {
+  const used = features.filter((f) => !f.minor).slice(0, MAX_FILTERS)
+  const query: Record<string, unknown> = { status: { option: 'securable' } }
+  const type: Record<string, unknown> = {}
+  if (item.rarity === 'Unique') {
+    query.name = item.name
+    if (item.baseType) query.type = item.baseType
+  } else {
+    type.rarity = { option: 'nonunique' }
+    if (opts.category) type.category = { option: opts.category }
+    else if (opts.baseType) query.type = opts.baseType
+  }
+  const equipment = used.filter((f) => f.kind === 'equipment')
+  query.filters = {
+    ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}),
+    ...(equipment.length ? { equipment_filters: { filters: Object.fromEntries(equipment.map((f) => [f.id, bound(f, opts.slack)])) } } : {}),
+    // Corrompido vale outra coisa: compara só com itens no mesmo estado.
+    misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } },
+    // Um anúncio por vendedor, para ninguém ditar o preço sozinho.
+    trade_filters: { filters: { collapse: { option: 'true' }, ...(opts.recent ? { indexed: { option: '1day' } } : {}) } }
+  }
+  const filter = (f: Feature, id = f.id): Record<string, unknown> => ({ id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) })
+  const stats = used.filter((f) => f.kind === 'stat' && !f.alternatives?.length).map((f) => filter(f))
+  const groups: unknown[] = used
+    .filter((f) => f.alternatives?.length)
+    .map((f) => ({ type: 'count', value: { min: 1 }, filters: [f.id, ...f.alternatives!].slice(0, 3).map((id) => filter(f, id)) }))
+  if (stats.length) {
+    const need = stats.length - (opts.missing ?? 0)
+    groups.unshift(need < stats.length && need > 0 ? { type: 'count', value: { min: need }, filters: stats } : { type: 'and', filters: stats })
+  }
+  if (groups.length) query.stats = groups
+  return { query, sort: { price: 'asc' } }
+}
+
+export interface Step {
+  basis: 'equal' | 'near' | 'loose'
+  features: Feature[]
+  slack: Slack
+  /** Quantos stats podem faltar. */
+  missing?: number
+}
+
+/** Único: igual ou melhor em tudo; depois rolagens um pouco piores; por fim só o que não é rolagem. */
+export function uniqueSteps(features: Feature[]): Step[] {
+  const steps: Step[] = [{ basis: 'equal', features, slack: { roll: 0, value: 0 } }]
+  if (!features.length) return steps
+  if (features.some((f) => !f.exact)) steps.push({ basis: 'near', features, slack: { roll: 0.3, value: 0.12 } })
+  // O nível da habilidade e a corrupção mudam o preço muito mais que as rolagens.
+  const exact = features.filter((f) => f.exact)
+  if (exact.length < features.length) steps.push({ basis: 'loose', features: exact, slack: { roll: 0, value: 0 } })
+  return steps
+}
+
+/** Raro: quase igual em tudo que pesa; depois uns 25% abaixo; por fim, um dos mods pode faltar. */
+export function rareSteps(features: Feature[]): Step[] {
+  const steps: Step[] = [
+    { basis: 'equal', features, slack: { value: 0.08 } },
+    { basis: 'near', features, slack: { value: 0.25 } }
+  ]
+  if (features.filter((f) => f.kind === 'stat').length > 2) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: 1 })
+  return steps
+}
+
+/**
+ * Junta o preço dos itens um pouco piores (piso) com o dos iguais ou melhores (teto).
+ * Ninguém paga mais pelo seu do que por um melhor; e se o teto está logo acima do piso, dá para pedir o teto.
+ */
+export function settle(floor: number | null, ceiling: number | null): number | null {
+  if (floor === null || ceiling === null) return floor ?? ceiling
+  return ceiling <= floor * 1.5 ? ceiling : floor
+}
+
 export interface TradeListingPrice {
   amount: number
   currency: string
@@ -74,6 +174,8 @@ export function summarize(prices: number[]): { min: number; median: number; sugg
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
   const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
-  const anchor = clean[Math.min(1, clean.length - 1)]
+  // Só dois anúncios e um muito mais caro: o caro não diz quanto o item vale.
+  const lonely = sorted.length === 2 && sorted[1] > sorted[0] * 2
+  const anchor = clean[lonely ? 0 : Math.min(1, clean.length - 1)]
   return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }

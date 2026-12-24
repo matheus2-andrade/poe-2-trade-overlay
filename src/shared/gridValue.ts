@@ -16,6 +16,8 @@ export interface GridItem {
   /** Fora da soma: quantidade ilegível, ou desenho igual ao de outro item. */
   problem?: 'count' | 'item'
   best?: boolean
+  /** Único: o preço é a média da tabela, e o deste depende dos atributos. */
+  average?: boolean
 }
 
 export interface GridReport {
@@ -79,6 +81,7 @@ export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridRe
       for (let y = row; y < row + hit.h; y++) for (let x = col; x < col + hit.w; x++) taken[y][x] = true
       const rect = itemRect(grid, col, row, hit.w, hit.h)
       const item: GridItem = { rect, name: hit.ref.name }
+      if (hit.ref.category.startsWith('Unique')) item.average = true
       if (hit.unsure) {
         items.push({ ...item, problem: 'item' })
         continue

@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import { TradeClient } from '../src/main/trade/client'
+import { rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
+import { parseItemText } from '../src/shared/itemText'
+import { buildStatMatchers, readMods, type TradeStatsData } from '../src/shared/tradeData'
+import { buildFeatureQuery, rareSteps, settle, summarize, uniqueSteps } from '../src/shared/tradeQuery'
+
+const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
+const statsPt: TradeStatsData = {
+  result: [
+    {
+      id: 'explicit',
+      label: '',
+      entries: [
+        e('explicit', 124859000, 'Evasão aumentada em #% (Local)'),
+        e('explicit', 3299347043, '# de vida máxima'),
+        e('explicit', 1050105434, '# de mana máximo'),
+        e('explicit', 3372524247, '#% à resistência a dano de fogo'),
+        e('explicit', 4220027924, '#% à resistência a dano de frio'),
+        e('explicit', 2901986750, '#% a todas as resistências elementais'),
+        e('explicit', 4080418644, '# à Força'),
+        e('explicit', 1263695895, 'Campo de visão aumentado em #%'),
+        e('explicit', 2614054500, 'Aumentos e reduções de campo de visão também\nse aplicam à intensidade do incêndio'),
+        e('explicit', 1509134228, 'Dano físico aumentado em #%'),
+        e('explicit', 210067635, 'Velocidade de ataque aumentada em #% (Local)'),
+        e('explicit', 1, '# ao nível de todas as habilidades de projétil'),
+        e('explicit', 3639275092, 'Requisitos de atributo aumentados em #%')
+      ]
+    },
+    { id: 'enchant', label: '', entries: [e('enchant', 3981240776, '# de espírito')] },
+    { id: 'rune', label: '', entries: [e('rune', 3372524247, '#% à resistência a dano de fogo')] },
+    { id: 'skill', label: '', entries: [{ id: 'skill.radiance', text: 'Concede Habilidade: Radiância nível #', type: 'skill' }] }
+  ]
+}
+const ALL = ['explicit', 'implicit', 'desecrated', 'fractured', 'crafted', 'rune', 'enchant', 'skill']
+const matchers = buildStatMatchers(statsPt, ALL)
+
+const grief = (level: number, extra = ''): string => `Classe do Item: Elmos
+Raridade: Único
+Luto Radiante
+Capuz de Renda
+--------
+Evasão: 151 (augmented)
+--------
+Requer: Nível 16, 25 Des
+--------
+Nível do Item: 77
+--------
+Concede Habilidade: Radiância nível ${level}
+--------
+{ Modificador Único }
+Evasão aumentada em 87(80-100)%
+{ Modificador Único }
++48(30-50) de vida máxima
+{ Modificador Único }
++29(25-35)% à resistência a dano de fogo
+{ Modificador Único }
+Campo de visão aumentado em 30%
+{ Modificador Único }
+Aumentos e reduções de campo de visão também
+se aplicam à intensidade do incêndio
+--------
+Nenhum homem queima só.${extra}`
+
+const read = (text: string) => {
+  const item = parseItemText(text)!
+  const { mods, unread } = readMods(item.lines, matchers, { preferLocal: item.hasLocalMods })
+  return { item, mods, unread }
+}
+
+describe('únicos', () => {
+  it('lê o nível da habilidade e a faixa de cada rolagem', () => {
+    const { item, mods, unread } = read(grief(20))
+    const f = uniqueFeatures(item, mods)
+    expect(unread).toEqual([])
+    expect(f.map((x) => [x.id, x.value, x.exact])).toEqual(
+      expect.arrayContaining([
+        ['skill.radiance', 20, true],
+        ['explicit.stat_124859000', 87, false],
+        ['explicit.stat_3299347043', 48, false]
+      ])
+    )
+    expect(rollQuality(f.find((x) => x.id === 'explicit.stat_3299347043')!)).toBeCloseTo(0.9)
+  })
+
+  it('exige igual ou melhor em tudo, e nunca afrouxa o nível da habilidade', () => {
+    const { item, mods } = read(grief(20))
+    const steps = uniqueSteps(uniqueFeatures(item, mods))
+    const q = steps.map((s) => buildFeatureQuery(item, s.features, s) as any)
+    const min = (i: number, id: string): number | undefined => q[i].query.stats[0].filters.find((x: any) => x.id === id)?.value.min
+    expect(q[0].query).toMatchObject({ name: 'Luto Radiante', type: 'Capuz de Renda' })
+    expect([min(0, 'skill.radiance'), min(0, 'explicit.stat_3299347043')]).toEqual([20, 48])
+    expect([min(1, 'skill.radiance'), min(1, 'explicit.stat_3299347043')]).toEqual([20, 42])
+    expect([min(2, 'skill.radiance'), min(2, 'explicit.stat_3299347043')]).toEqual([20, undefined])
+  })
+
+  it('conta o que a corrupção trouxe', () => {
+    const { item, mods } = read(grief(18).replace('Evasão: 151 (augmented)', 'Evasão: 151 (augmented)\nSoquetes: S S').replace('{ Modificador Único }', '+27 de espírito (enchant)\n{ Modificador Único }') + '\n--------\nCorrompido')
+    const f = uniqueFeatures(item, mods)
+    expect(f).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'enchant.stat_3981240776', value: 27, exact: true }), expect.objectContaining({ id: 'rune_sockets', value: 2 })]))
+    expect((buildFeatureQuery(item, f, { slack: { value: 0 } }) as any).query.filters.misc_filters.filters.corrupted.option).toBe('true')
+  })
+})
+
+describe('raros', () => {
+  const boots = `Classe do Item: Botas
+Raridade: Raro
+Passo Sombrio
+Botas de Couro
+--------
+Qualidade: +10% (augmented)
+Evasão: 220 (augmented)
+--------
+{ Modificador de Prefixo "do Ágil"(Nível: 3) }
+Evasão aumentada em 60(56-67)%
+{ Modificador de Prefixo "da Runa"(Nível: 3) }
++90(80-99) de vida máxima
+{ Modificador de Prefixo "Azul"(Nível: 3) }
++40(35-44) de mana máximo
+{ Modificador de Sufixo "x"(Nível: 3) }
++30(26-30)% à resistência a dano de fogo
+{ Modificador de Sufixo "y"(Nível: 3) }
++12(10-12)% a todas as resistências elementais
+{ Modificador de Sufixo "z"(Nível: 3) }
++20(17-20) à Força
+--------
++10% à resistência a dano de fogo (runa)`
+
+  it('soma vida e resistências como o trade e usa a defesa da peça', () => {
+    const { item, mods } = read(boots)
+    const f = rareFeatures(item, mods)
+    const by = Object.fromEntries(f.map((x) => [x.id, x]))
+    expect(by.ev.value).toBe(240)
+    expect(by['pseudo.pseudo_total_life'].value).toBe(130)
+    expect(by['pseudo.pseudo_total_elemental_resistance'].value).toBe(76)
+    expect(by['pseudo.pseudo_total_mana'].minor).toBe(true)
+    // A evasão % já está na evasão da peça.
+    expect(by['explicit.stat_124859000']).toBeUndefined()
+    const q = buildFeatureQuery(item, f, { ...rareSteps(f)[0], category: tradeCategory(item.itemClass) }) as any
+    expect(q.query.type).toBeUndefined()
+    expect(q.query.filters.type_filters.filters.category.option).toBe('armour.boots')
+    expect(q.query.filters.equipment_filters.filters.ev.min).toBe(220.8)
+    expect(q.query.stats[0].filters.map((x: any) => x.id)).toEqual(['pseudo.pseudo_total_life', 'pseudo.pseudo_total_elemental_resistance'])
+  })
+
+  it('troca os mods de dano da arma pelo DPS', () => {
+    const { item, mods } = read(`Classe do Item: Bestas
+Raridade: Raro
+Núcleo
+Besta Gravada
+--------
+Dano Físico: 59-148 (augmented)
+Dano Elétrico: 4-221 (augmented)
+Ataques por Segundo: 1.40
+--------
+Dano físico aumentado em 90%
+Velocidade de ataque aumentada em 12%
++3 ao nível de todas as habilidades de projétil`)
+    const f = rareFeatures(item, mods)
+    // Mesma conta do trade: 173,9 físico (com 20% de qualidade) + 157,5 elemental.
+    expect(f.find((x) => x.id === 'dps')!.value).toBeCloseTo(331.4, 1)
+    expect(f.map((x) => x.id)).toEqual(['dps', 'explicit.stat_1'])
+    expect(f[1].exact).toBe(true)
+  })
+
+  it('reconhece as classes nas duas línguas e não inventa categoria', () => {
+    expect(['Anéis', 'Rings', 'Peitorais', 'Espadas de Uma Mão', 'Cajados'].map(tradeCategory)).toEqual(['accessory.ring', 'accessory.ring', 'armour.chest', 'weapon.onesword', 'weapon.staff'])
+    expect(tradeCategory('Joias')).toBeUndefined()
+  })
+})
+
+describe('stats com o mesmo texto', () => {
+  it('a busca aceita qualquer um deles', () => {
+    const twins = buildStatMatchers({ result: [{ id: 'explicit', label: '', entries: [e('explicit', 7, '#% more Spell Damage'), e('explicit', 8, '#% more Spell Damage')] }] }, ALL)
+    const item = parseItemText('Item Class: Wands\nRarity: Rare\nX\nWithered Wand\n--------\n46% more Spell Damage')!
+    const q = buildFeatureQuery(item, rareFeatures(item, readMods(item.lines, twins).mods), { slack: { value: 0 } }) as any
+    expect(q.query.stats).toEqual([{ type: 'count', value: { min: 1 }, filters: [{ id: 'explicit.stat_7', value: { min: 46 } }, { id: 'explicit.stat_8', value: { min: 46 } }] }])
+  })
+})
+
+describe('preço final', () => {
+  it('dois anúncios muito diferentes: vale o mais barato', () => {
+    expect(summarize([900, 39000])!.suggested).toBe(900)
+  })
+
+  it('o preço dos melhores é o teto', () => {
+    expect(settle(100, 130)).toBe(130)
+    expect(settle(100, 80)).toBe(80)
+    expect(settle(100, 9000)).toBe(100)
+    expect(settle(100, null)).toBe(100)
+  })
+
+  /** Trade de mentira: responde cada busca com os preços que a função der. */
+  function fake(answer: (query: any) => number[]) {
+    const searches: any[] = []
+    let prices: number[] = []
+    const json = (body: unknown) => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) })
+    const fetchFn = async (url: string, init?: { body?: string }) => {
+      if (url.includes('/data/stats')) return json(statsPt)
+      if (url.includes('/data/')) return json({ result: [] })
+      if (url.includes('/search/')) {
+        const q = JSON.parse(init!.body!).query
+        searches.push(q)
+        prices = answer(q)
+        return json({ id: 'x', total: prices.length, result: prices.map(String) })
+      }
+      return json({ result: prices.map((amount) => ({ listing: { price: { amount, currency: 'exalted' } } })) })
+    }
+    const client = new TradeClient(`/tmp/pricing-test-${Math.random()}`, fetchFn as never, () => 'teste')
+    return { client, searches }
+  }
+  const minLevel = (q: any): number => q.stats[0].filters.find((f: any) => f.id === 'skill.radiance').value.min
+
+  it('o mesmo único vale 2 ex no nível 18 e 27 divines no nível 20', async () => {
+    const { client } = fake((q) => (minLevel(q) >= 20 ? [7800, 8100, 8100, 8400, 8400] : [2, 2, 2, 3, 3]))
+    const price = async (level: number) => {
+      const r = await client.search(parseItemText(grief(level))!, 'L', (a) => a)
+      return r.kind === 'listings' && r.suggested
+    }
+    expect(await price(18)).toBe(2)
+    expect(await price(20)).toBe(8100)
+  })
+
+  it('sem nenhum igual ou melhor, usa os um pouco piores e avisa; repetir não busca de novo', async () => {
+    const { client, searches } = fake((q) => (q.stats[0].filters.some((f: any) => f.value.min === 48) ? [] : [20, 60, 70]))
+    const item = parseItemText(grief(19))!
+    const r = await client.search(item, 'L', (a) => a)
+    expect(r).toMatchObject({ kind: 'listings', suggested: 60, compared: { basis: 'near', better: { total: 0, min: null } } })
+    const n = searches.length
+    await client.search(item, 'L', (a) => a)
+    expect(searches.length).toBe(n)
+  })
+})

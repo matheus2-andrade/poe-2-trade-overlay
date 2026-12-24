@@ -24,10 +24,20 @@ Em Divine; se não chega a 1 Divine, em Caos; se não chega a 1 Caos, em Exalted
 Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e aperte **Ctrl+D**. O app envia um Ctrl+C ao jogo, lê o texto do item, devolve a sua área de transferência como estava e mostra o preço ao lado do mouse:
 
 - moedas, runas, fragmentos, gemas e itens de Ritual, Expedition, Delirium etc.: preço por unidade e total da pilha;
-- únicos: preço da versão normal ou corrompida;
-- raros e mágicos: o app reconhece os mods, faz **uma busca no site de trade da GGG** com itens parecidos (≥85% de cada valor) e mostra o menor preço e a mediana dos 10 mais baratos. O menu da bandeja tem "Abrir última busca do trade" para ver no navegador;
-- únicos sem preço no poe.ninja também vão para o trade;
+- **únicos, raros e mágicos**: preço pelos atributos do item, no site de trade (ver abaixo);
 - gemas de habilidade e de reforço: o poe.ninja só tem as não lapidadas e as de linhagem, então o app busca no trade a mesma gema, no **mesmo nível**, com a qualidade dela ou mais. Soquetes extras não entram na comparação.
+
+#### Como sai o preço de únicos e raros
+
+O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 Exalted com a habilidade no nível 18 e por 27 Divine no nível 20. Por isso o app procura os anúncios **iguais ou melhores que o seu em cada atributo** e sugere o segundo mais barato deles (ou o mais barato, se for o único).
+
+- **Únicos:** cada rolagem, o nível da habilidade concedida, os encantamentos e soquetes extras da corrupção, sempre no mesmo estado (corrompido ou não).
+- **Raros e mágicos:** a mesma categoria de item (não só a mesma base), DPS da arma, defesas da peça com 20% de qualidade, vida total, resistência elemental total e os outros mods. Mana, atributos, precisão, atordoamento e parecidos pesam pouco e ficam fora da busca; a etiqueta avisa quantos.
+- Com menos de 3 anúncios assim, a busca aceita itens um pouco piores e depois bem piores, usa a mediana deles e marca o valor como **mínimo**. O nível da habilidade e a corrupção nunca são afrouxados.
+- São até 3 comparações por aperto (o dobro de buscas quando há milhares de anúncios, porque aí só os do último dia vêm na ordem certa). O mesmo item fica guardado por 10 minutos.
+- Sem resposta do trade, um único mostra o preço médio da tabela, com esse aviso. Nas leituras de tela (Ctrl+Shift+D) os únicos aparecem com **~**, que é essa média.
+
+`npx tsx scripts/pricing-backtest.mts unicos` (ou `unicos2`, `armas`, `conjurador`, `armaduras`, `acessorios`) compara a sugestão com o preço pedido em anúncios reais.
 
 Com o cliente em português, os nomes copiados são traduzidos para inglês com os dados oficiais do trade (baixados 1x por dia) antes de buscar no poe.ninja. O app respeita os limites de busca que a GGG informa nos headers e avisa quando precisa esperar.
 
@@ -96,7 +106,7 @@ O token fica só no seu PC, em `settings.json`.
 
 Todo o build roda no GitHub Actions, num Windows na nuvem.
 
-1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer**.
+1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer** de um pull request (o arquivo fica 3 dias).
 2. Baixe o artefato **PoE2-Trade-Overlay-Setup** (vem em .zip) e rode o `.exe` de dentro.
 3. Depois do merge na `main`, o instalador também fica em **Releases**, numa release com o número da versão. Para publicar uma versão nova, suba o `version` do `package.json`.
 
@@ -117,4 +127,4 @@ npm run dist:win     # gera o instalador (no CI roda em windows-latest)
 
 - Leitura de tela ou área de transferência só por aperto manual de atalho (fases 2 e 3).
 - Nada de ler memória ou arquivos do jogo.
-- O site de trade só é consultado num aperto do atalho (uma busca + uma leitura dos anúncios por item; até 4 gemas nas telas de escolha), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.
+- O site de trade só é consultado num aperto do atalho (até 3 comparações por item, ou 6 buscas nos muito anunciados; até 4 gemas nas telas de escolha), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.

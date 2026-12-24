@@ -21,6 +21,14 @@ export interface ParsedItem {
   gemLevel?: number
   /** Qualidade da gema, em %. */
   gemQuality?: number
+  /** Qualidade de arma ou armadura, em %. */
+  quality?: number
+  unidentified?: boolean
+  /** Soquetes de runa. */
+  sockets?: number
+  /** Dano médio por golpe e ataques por segundo. */
+  weapon?: { physical: number; other: number; speed: number }
+  defences?: { ar?: number; ev?: number; es?: number }
   /** Arma ou armadura (tem dano físico, armadura, evasão ou escudo de energia): mods locais. */
   hasLocalMods: boolean
   /** Língua dos rótulos do cliente. */
@@ -37,7 +45,16 @@ const RARITY_LABEL = /^(Rarity|Raridade):\s*(.+)$/
 const STACK_LABEL = /^(Stack Size|Tamanho d[ao] [Pp]ilha|Tamanho de [Pp]ilha):\s*(.+)$/
 const CORRUPTED = /^(Corrupted|Corrompid[oa])$/
 const LEVEL_LABEL = /^(Level|Nível):\s*(\d+)/
-const QUALITY_LABEL = /^(Quality|Qualidade):\s*\+?(\d+)/
+const QUALITY_LABEL = /^(Quality|Qualidade)[^:]*:\s*\+?(\d+)/
+const UNIDENTIFIED = /^(Unidentified|Não [Ii]dentificad[oa])$/
+const SOCKETS_LABEL = /^(Sockets|Soquetes?|Encaixes?|Engastes?)[^:]*:\s*((?:[A-Z]\s*)+)$/
+const DAMAGE_LABEL = /^(Dano [^:]+|[^:]+ Damage):\s*(\d.*)$/
+const SPEED_LABEL = /^(Attacks per Second|Ataques por Segundo):\s*(\d+(?:[.,]\d+)?)/
+const DEFENCE_LABELS: ['ar' | 'ev' | 'es', RegExp][] = [
+  ['ar', /^(?:Armour|Armadura):\s*([\d.,]+)/],
+  ['ev', /^(?:Evasion Rating|Evasion|Evasão):\s*([\d.,]+)/],
+  ['es', /^(?:Energy Shield|Escudo de Energia):\s*([\d.,]+)/i]
+]
 const SUPERIOR = /^(Superior |Superiores? )/
 
 export function parseItemText(text: string): ParsedItem | null {
@@ -78,7 +95,50 @@ export function parseItemText(text: string): ParsedItem | null {
     /^(Physical Damage|Dano Físico|Armour|Armadura|Evasion Rating|Evasão|Energy Shield|Escudo de Energia|Chance to Block|Chance de Bloqueio)\b/i.test(l)
   )
 
-  return { itemClass, rarity, name, baseType, stackSize, corrupted, gemLevel, gemQuality, hasLocalMods, lang, lines: body }
+  return {
+    itemClass,
+    rarity,
+    name,
+    baseType,
+    stackSize,
+    corrupted,
+    gemLevel,
+    gemQuality,
+    ...(rarity === 'Gem' ? {} : equipment(body)),
+    hasLocalMods,
+    lang,
+    lines: body
+  }
+}
+
+/** Propriedades de arma e armadura que pesam no preço. */
+function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' | 'sockets' | 'weapon' | 'defences'> {
+  const first = (re: RegExp): RegExpExecArray | undefined => body.map((l) => re.exec(l)).find((m) => m !== null) ?? undefined
+  const quality = first(QUALITY_LABEL)
+  const sockets = first(SOCKETS_LABEL)
+  const speed = first(SPEED_LABEL)
+  let physical = 0
+  let other = 0
+  for (const l of body) {
+    const m = DAMAGE_LABEL.exec(l)
+    if (!m) continue
+    // Uma linha pode ter vários tipos: "Dano Elemental: 10-20 (augmented), 4-221 (augmented)".
+    const avg = [...m[2].matchAll(/(\d+)\s*[-–]\s*(\d+)/g)].reduce((t, r) => t + (Number(r[1]) + Number(r[2])) / 2, 0)
+    if (/physical|físico/i.test(m[1])) physical += avg
+    else other += avg
+  }
+  const defences: NonNullable<ParsedItem['defences']> = {}
+  for (const [k, re] of DEFENCE_LABELS) {
+    const m = first(re)
+    if (m) defences[k] = parseInt(m[1].replace(/[.,]/g, ''), 10)
+  }
+  return {
+    quality: quality ? parseInt(quality[2], 10) : undefined,
+    unidentified: body.some((l) => UNIDENTIFIED.test(l)) || undefined,
+    sockets: sockets ? sockets[2].replace(/\s/g, '').length : undefined,
+    weapon: speed && physical + other > 0 ? { physical, other, speed: parseFloat(speed[2].replace(',', '.')) } : undefined,
+    defences: Object.keys(defences).length ? defences : undefined
+  }
 }
 
 function toRarity(r: string): Rarity {

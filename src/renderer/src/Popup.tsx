@@ -1,6 +1,71 @@
 import { useEffect, useState } from 'react'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
-import type { PopupData, TradeResult } from '../../shared/types'
+import { rollQuality, type Feature } from '../../shared/itemFeatures'
+import type { Comparison, PopupData, TradeResult } from '../../shared/types'
+
+type Listings = Extract<TradeResult, { kind: 'listings' }>
+
+const count = (n: number, one: string, many: string): string => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`
+const number = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+
+/** De onde saiu o preço, em uma frase. */
+function basisText(c: Comparison, total: number): string {
+  if (c.basis === 'equal') return `${count(total, 'anúncio igual ou melhor', 'anúncios iguais ou melhores')} que o seu`
+  if (c.basis === 'near') return `${count(total, 'anúncio', 'anúncios')}, contando itens um pouco piores que o seu`
+  return `${count(total, 'anúncio', 'anúncios')}, contando itens bem piores que o seu`
+}
+
+function betterText(c: Comparison, fmt: (ex: number) => string): string | null {
+  if (!c.better) return null
+  const { total, min } = c.better
+  if (!total) return 'Nenhum anúncio igual ou melhor: trate o valor como mínimo e comece pedindo mais.'
+  return `Só ${count(total, 'igual ou melhor', 'iguais ou melhores')}${min !== null ? `, a partir de ${fmt(min)}: é o teto do que dá para pedir` : ''}.`
+}
+
+function FeatureRow({ f }: { f: Feature }): React.JSX.Element {
+  const q = rollQuality(f)
+  const side = q !== null ? `${number(f.range![0])} a ${number(f.range![1])}` : /\d/.test(f.label) || f.value === null ? '' : number(f.value)
+  return (
+    <div className={`popup-stat${q !== null && q >= 0.8 ? ' good' : ''}`}>
+      <span>{f.label}</span>
+      {side && <span>{side}</span>}
+    </div>
+  )
+}
+
+const MAX_ROWS = 6
+
+/** Preço de único, raro ou mágico, com os atributos que entraram na comparação. */
+function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Comparison; fmt: (ex: number) => string; rates: Rates }): React.JSX.Element {
+  const strong = c.features.filter((f) => !f.minor)
+  const minor = c.features.length - strong.length
+  const better = betterText(c, fmt)
+  const left = [
+    strong.length > MAX_ROWS ? `mais ${strong.length - MAX_ROWS} na busca` : '',
+    minor ? `${count(minor, 'atributo fraco', 'atributos fracos')} fora da conta` : '',
+    c.unread ? `${count(c.unread, 'mod não reconhecido', 'mods não reconhecidos')} fora da conta` : ''
+  ].filter(Boolean)
+  return (
+    <>
+      <div className="popup-price">{trade.suggested !== null ? salePrice(trade.suggested, rates) : '—'}</div>
+      <div className="popup-sell">Venda sugerida{c.basis !== 'equal' ? ' (mínimo)' : trade.total < 3 ? ' (poucos anúncios para confirmar)' : ''}</div>
+      <div className="popup-sub">
+        {trade.min !== null && `a partir de ${fmt(trade.min)} · `}
+        {trade.median !== null && `mediana ${fmt(trade.median)} · `}
+        {basisText(c, trade.total)}
+      </div>
+      {better && <div className="popup-note">{better}</div>}
+      {strong.length > 0 && (
+        <div className="popup-stats">
+          {strong.slice(0, MAX_ROWS).map((f) => (
+            <FeatureRow key={f.id} f={f} />
+          ))}
+        </div>
+      )}
+      {left.length > 0 && <div className="popup-sub">{left.join(' · ')}</div>}
+    </>
+  )
+}
 
 function TradeBlock({ trade, rates, gem }: { trade: TradeResult; rates: Rates; gem?: string }): React.JSX.Element {
   const fmt = (ex: number): string => gamePrice(ex, rates)
@@ -12,29 +77,26 @@ function TradeBlock({ trade, rates, gem }: { trade: TradeResult; rates: Rates; g
     case 'error':
       return <div className="popup-note">Trade: {trade.message}</div>
     case 'listings':
-      if (!trade.total) return <div className="popup-note">Nenhum anúncio parecido no trade agora.</div>
+      if (!trade.total) {
+        return (
+          <div className="popup-note">
+            {trade.compared ? 'Nenhum anúncio parecido no trade: não dá para estimar. Comece pedindo alto e baixe aos poucos.' : 'Nenhum anúncio parecido no trade agora.'}
+          </div>
+        )
+      }
       return (
         <>
-          <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
-          {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {salePrice(trade.suggested, rates)}</div>}
-          <div className="popup-sub">
-            {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
-            {trade.total.toLocaleString('pt-BR')} anúncios
-            {trade.mods
-              ? trade.relaxed
-                ? ` · busca folgada (metade dos ${trade.mods} mods, sem valor mínimo)`
-                : trade.need && trade.need < trade.mods
-                  ? ` com ${trade.need} dos ${trade.mods} mods`
-                  : ` com todos os ${trade.mods} mods`
-              : ''}
-          </div>
-          {trade.exact && (
-            <div className="popup-note">
-              Com todos os {trade.mods} mods:{' '}
-              {trade.exact.total === 0
-                ? 'nenhum anúncio.'
-                : `só ${trade.exact.total} ${trade.exact.total === 1 ? 'anúncio' : 'anúncios'}${trade.exact.min !== null ? `, a partir de ${fmt(trade.exact.min)}` : ''}. Pouco para confiar no preço.`}
-            </div>
+          {trade.compared ? (
+            <ComparedBlock trade={trade} c={trade.compared} fmt={fmt} rates={rates} />
+          ) : (
+            <>
+              <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
+              {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {salePrice(trade.suggested, rates)}</div>}
+              <div className="popup-sub">
+                {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
+                {count(trade.total, 'anúncio', 'anúncios')}
+              </div>
+            </>
           )}
           {gem && <div className="popup-note">Compara {gem}. Soquetes extras não entram na conta.</div>}
           <div className="popup-sub">Bandeja › “Abrir última busca do trade” para ver no site</div>
@@ -56,6 +118,9 @@ export function Popup(): React.JSX.Element | null {
   if (!data) return null
   const r = data.result
   const item = r.item
+  // Único: o preço da tabela é a média de todos, bons e ruins; o do trade olha os atributos deste.
+  const average = r.kind === 'priced' && item.rarity === 'Unique' ? gamePrice(r.entry.exalted, data.rates) : null
+  const answered = data.trade?.kind === 'listings' && data.trade.total > 0
 
   const gem =
     item.rarity === 'Gem'
@@ -65,13 +130,14 @@ export function Popup(): React.JSX.Element | null {
       : undefined
 
   return (
+    <div className={`popup-place${data.above ? ' above' : ''}`}>
     <div className="popup">
       <div className="popup-name">
         {item.name}
         {item.stackSize > 1 && <span className="popup-qty"> ×{item.stackSize}</span>}
       </div>
       {data.englishName && data.englishName !== item.name && <div className="popup-sub">{data.englishName}</div>}
-      {r.kind === 'priced' && (
+      {r.kind === 'priced' && !average && (
         <>
           <div className="popup-price">{r.total ?? r.unit}</div>
           <div className="popup-sell">
@@ -87,7 +153,10 @@ export function Popup(): React.JSX.Element | null {
       )}
       {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
       {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
+      {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price">{average}</div>}
+      {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
       <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)} · Esc fecha</div>
+    </div>
     </div>
   )
 }
