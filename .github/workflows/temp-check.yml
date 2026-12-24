@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
-      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs > sample.log
+      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs --allow-escape-sequences > sample.log
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npx tsx scripts/tmp/evaluate.mts sample.log
