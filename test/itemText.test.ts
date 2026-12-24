@@ -106,4 +106,30 @@ Corrompido`
   it('lê único corrompido', () => {
     expect(parseItemText(ptUnique)).toMatchObject({ rarity: 'Unique', name: 'Temporalis', corrupted: true })
   })
+  // Rótulos do cliente em português, conferidos na lista do Exiled Exchange 2.
+  const piece = (rarity: string, name: string, tail = ''): string => `Classe do Item: Elmos
+Raridade: ${rarity}
+${name}
+--------
+Evasão: 151
+--------
+${tail}`
+  it('lê item sem identificação, com ou sem nível', () => {
+    for (const t of ['Sem Identificação', 'Sem Identificação (Nível 3)', 'Unidentified (Tier 3)']) {
+      expect(parseItemText(piece('Raro', 'Capuz de Renda', t))!.unidentified).toBe(true)
+    }
+    expect(parseItemText(piece('Raro', 'Capuz de Renda'))!.unidentified).toBeUndefined()
+  })
+  it('corrompido duas vezes também é corrompido', () => {
+    for (const t of ['Corrompido Duas Vezes', 'Twice Corrupted']) expect(parseItemText(piece('Único', 'Dor Radiante\nCapuz de Renda', t))!.corrupted).toBe(true)
+  })
+  it('tira "Superior" e "Excepcional" do nome da base', () => {
+    for (const n of ['Capuz de Renda Superior', 'Capuz de Renda Excepcional']) expect(parseItemText(piece('Normal', n))!.name).toBe('Capuz de Renda')
+    expect(parseItemText(piece('Normal', 'Exceptional Lace Hood'))!.name).toBe('Lace Hood')
+    expect(parseItemText(piece('Moeda', 'Orbe Superior'))!.name).toBe('Orbe Superior')
+  })
+  it('percebe item espelhado e santificado', () => {
+    expect(parseItemText(piece('Raro', 'A\nCapuz de Renda', 'Espelhado'))).toMatchObject({ mirrored: true })
+    expect(parseItemText(piece('Raro', 'A\nCapuz de Renda', 'Santificado'))).toMatchObject({ sanctified: true })
+  })
 })

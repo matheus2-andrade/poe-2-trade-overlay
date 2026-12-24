@@ -18,6 +18,9 @@ export interface ParsedItem {
   baseType?: string
   stackSize: number
   corrupted: boolean
+  /** Cópia feita com o Espelho de Kalandra: não pode mais ser modificada. */
+  mirrored?: boolean
+  sanctified?: boolean
   gemLevel?: number
   /** Qualidade da gema, em %. */
   gemQuality?: number
@@ -43,10 +46,13 @@ const SEP = /^-{4,}$/
  * que é o caso do Matheus). Os rótulos aceitam as duas línguas. */
 const RARITY_LABEL = /^(Rarity|Raridade):\s*(.+)$/
 const STACK_LABEL = /^(Stack Size|Tamanho d[ao] [Pp]ilha|Tamanho de [Pp]ilha):\s*(.+)$/
-const CORRUPTED = /^(Corrupted|Corrompid[oa])$/
+const CORRUPTED = /^(Corrupted|Twice Corrupted|Corrompid[oa]( Duas Vezes)?)$/i
+const MIRRORED = /^(Mirrored|Espelhad[oa])$/
+const SANCTIFIED = /^(Sanctified|Santificad[oa])$/
 const LEVEL_LABEL = /^(Level|Nível):\s*(\d+)/
 const QUALITY_LABEL = /^(Quality|Qualidade)[^:]*:\s*\+?(\d+)/
-const UNIDENTIFIED = /^(Unidentified|Não [Ii]dentificad[oa])$/
+/** "Sem Identificação (Nível 3)": o nível aparece em alguns itens do fim do jogo. */
+const UNIDENTIFIED = /^(Unidentified|Sem Identificação|Não Identificad[oa])(\s*\((Tier|Nível)\s*\d+\))?$/i
 const SOCKETS_LABEL = /^(Sockets|Soquetes?|Encaixes?|Engastes?)[^:]*:\s*((?:[A-Z]\s*)+)$/
 const DAMAGE_LABEL = /^(Dano [^:]+|[^:]+ Damage):\s*(\d.*)$/
 const SPEED_LABEL = /^(Attacks per Second|Ataques por Segundo):\s*(\d+(?:[.,]\d+)?)/
@@ -55,7 +61,8 @@ const DEFENCE_LABELS: ['ar' | 'ev' | 'es', RegExp][] = [
   ['ev', /^(?:Evasion Rating|Evasion|Evasão):\s*([\d.,]+)/],
   ['es', /^(?:Energy Shield|Escudo de Energia):\s*([\d.,]+)/i]
 ]
-const SUPERIOR = /^(Superior |Superiores? )/
+/** Qualidade ou soquete a mais no nome da base: antes dela em inglês, depois em português. */
+const SUPERIOR = /^(Superior|Exceptional) | (Superior(es)?|Excepciona(l|is))$/
 
 export function parseItemText(text: string): ParsedItem | null {
   const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim())
@@ -83,8 +90,8 @@ export function parseItemText(text: string): ParsedItem | null {
   const quality = rarity === 'Gem' ? lines.map((l) => QUALITY_LABEL.exec(l)).find(Boolean) : undefined
   const gemQuality = quality ? parseInt(quality[2], 10) : undefined
 
-  // Itens com qualidade às vezes vêm como "Superior X".
-  if (rarity !== 'Unique' && rarity !== 'Rare') name = name.replace(SUPERIOR, '')
+  // Só em equipamento: há moedas e runas com nome próprio parecido.
+  if (rarity === 'Normal' || rarity === 'Magic') name = name.replace(SUPERIOR, '')
 
   const lang = lines[rarityIdx].startsWith('Raridade') ? 'pt' : 'en'
   const headerEnd = lines.findIndex((l, i) => i > rarityIdx && SEP.test(l))
@@ -102,6 +109,8 @@ export function parseItemText(text: string): ParsedItem | null {
     baseType,
     stackSize,
     corrupted,
+    mirrored: lines.some((l) => MIRRORED.test(l)) || undefined,
+    sanctified: lines.some((l) => SANCTIFIED.test(l)) || undefined,
     gemLevel,
     gemQuality,
     ...(rarity === 'Gem' ? {} : equipment(body)),
