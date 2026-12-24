@@ -13,8 +13,23 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
+| **F5** | Envia `/hideout` no chat |
+| **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
+| **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |
 
 A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
+
+### Atalhos que você monta
+
+Na aba **Atalhos** dá para ligar uma tecla (F1 a F12, ou Ctrl ou Alt com letra ou número) a:
+
+- um **comando de chat**, como `/hideout`, `/exit` ou `/remaining`: o app abre o chat, cola o texto e envia;
+- uma **busca no baú** ou no vendedor aberto;
+- uma ação com o **item sob o mouse**: procurar iguais no baú, abrir no poe2db (nos raros, mágicos e brancos, a lista de mods da categoria) ou na wiki.
+
+Só funcionam com a janela do Path of Exile 2 na frente (`src/main/foreground.ts`), para não digitar em outro programa. A tecla também chega ao jogo, então evite uma que ele já use. As regras ficam em `src/shared/quick.ts`. A ideia e as páginas do poe2db por categoria vieram do [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (licença MIT).
+
+O build confere isso no Windows com `--quick-selftest`: uma janela com o título do jogo recebe as teclas de verdade, e com outro título não pode receber nada.
 
 ### Em que moeda o valor aparece
 
@@ -131,6 +146,7 @@ npm run dist:win     # gera o instalador (no CI roda em windows-latest)
 
 ## Regras da GGG seguidas
 
+- Cada atalho faz uma ação só no jogo: uma mensagem ou uma busca por aperto, nunca uma sequência nem por conta própria.
 - Leitura de tela ou área de transferência só por aperto manual de atalho (fases 2 e 3).
 - Nada de ler memória ou arquivos do jogo.
 - O site de trade só é consultado num aperto do atalho (até 3 comparações por item, ou 6 buscas nos muito anunciados; até 4 gemas nas telas de escolha), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.
