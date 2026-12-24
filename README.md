@@ -1,4 +1,4 @@
-# PoE2 Trade Overlay
+# Vaalet
 
 Overlay pessoal de preços para **Path of Exile 2**, com preços do [poe.ninja](https://poe.ninja/poe2/economy) guardados num cache local. Não é afiliado nem endossado pela Grinding Gear Games.
 
@@ -101,7 +101,9 @@ O token fica só no seu PC, em `settings.json`.
 
 ### Onde ficam os dados
 
-`%APPDATA%\PoE2 Trade Overlay\`
+`%APPDATA%\Vaalet\`
+
+Até a v0.16.0 o app se chamava "PoE2 Trade Overlay". Ao abrir com o nome novo, ele copia os dados da pasta antiga (`%APPDATA%\PoE2 Trade Overlay\`) e não apaga nada nela.
 
 - `prices\prices.json`: o JSON único com todos os preços.
 - `prices\http-cache\`: respostas do poe.ninja com ETag.
@@ -113,7 +115,7 @@ O token fica só no seu PC, em `settings.json`.
 Todo o build roda no GitHub Actions, num Windows na nuvem.
 
 1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer** de um pull request (o arquivo fica 3 dias).
-2. Baixe o artefato **PoE2-Trade-Overlay-Setup** (vem em .zip) e rode o `.exe` de dentro.
+2. Baixe o artefato **Vaalet-Setup** (vem em .zip) e rode o `.exe` de dentro.
 3. Depois do merge na `main`, o instalador também fica em **Releases**, numa release com o número da versão. Para publicar uma versão nova, suba o `version` do `package.json`.
 
 O Windows pode mostrar o aviso do SmartScreen porque o instalador não é assinado: clique em "Mais informações" e "Executar assim mesmo".

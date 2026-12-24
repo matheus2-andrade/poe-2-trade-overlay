@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
 import { parseItemText } from '../src/shared/itemText'
 
-const UA = 'poe2-trade-overlay-cli/0.4 (uso pessoal)'
+const UA = 'vaalet-cli/0.4 (uso pessoal)'
 const league = process.env.LEAGUE ?? 'Conquerors of Wraeclast'
 const headers = { 'User-Agent': UA, 'Content-Type': 'application/json' }
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
