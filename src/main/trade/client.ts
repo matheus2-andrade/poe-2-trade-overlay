@@ -227,8 +227,19 @@ export class TradeClient {
     if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
-    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
-    const raw = (fetched.result ?? []).map((x) => x?.listing?.price)
+    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { price?: { amount?: number; currency?: string }; account?: { name?: string } } } | null)[] }
+    // Um preço por vendedor (o mais barato), para ninguém ditar o preço sozinho. O filtro do próprio trade
+    // para isso não garante que fique o mais barato de cada um.
+    const sellers = new Set<string>()
+    const raw = (fetched.result ?? [])
+      .filter((x) => {
+        const name = x?.listing?.account?.name
+        if (!name) return true
+        if (sellers.has(name)) return false
+        sellers.add(name)
+        return true
+      })
+      .map((x) => x?.listing?.price)
     this.lastPrices = raw.map((p) => (p ? `${p.amount} ${p.currency}` : '?'))
     const prices = raw
       .map((p) => (p?.amount && p.currency ? toExalted(p.amount, p.currency) : null))

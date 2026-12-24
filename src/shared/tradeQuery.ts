@@ -105,8 +105,7 @@ export function buildFeatureQuery(
     ...(equipment.length ? { equipment_filters: { filters: Object.fromEntries(equipment.map((f) => [f.id, bound(f, opts.slack)])) } } : {}),
     // Corrompido vale outra coisa: compara só com itens no mesmo estado.
     misc_filters: { filters: { corrupted: { option: item.corrupted ? 'true' : 'false' } } },
-    // Um anúncio por vendedor, para ninguém ditar o preço sozinho.
-    trade_filters: { filters: { collapse: { option: 'true' }, ...(opts.recent ? { indexed: { option: '1day' } } : {}) } }
+    ...(opts.recent ? { trade_filters: { filters: { indexed: { option: '1day' } } } } : {})
   }
   const filter = (f: Feature, id = f.id): Record<string, unknown> => ({ id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) })
   const stats = used.filter((f) => f.kind === 'stat' && !f.alternatives?.length).map((f) => filter(f))
@@ -168,14 +167,14 @@ export interface TradeListingPrice {
  * Resumo de preços dos anúncios mais baratos, em Exalted.
  * Venda sugerida: o preço do segundo anúncio mais barato, ignorando "iscas" (o menor
  * preço quando ele é menos da metade do seguinte). Fica entre os mais baratos sem
- * vender abaixo do mercado; a tela arredonda para uma moeda inteira.
+ * vender abaixo do mercado. Se o segundo custa mais de 1,5x o primeiro, vale o primeiro; a tela arredonda para uma moeda inteira.
  */
 export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
   const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
-  // Só dois anúncios e um muito mais caro: o caro não diz quanto o item vale.
-  const lonely = sorted.length === 2 && sorted[1] > sorted[0] * 2
-  const anchor = clean[lonely ? 0 : Math.min(1, clean.length - 1)]
+  // Se o segundo já é bem mais caro, ninguém paga isso com o primeiro à venda.
+  const steep = clean.length > 1 && clean[1] > clean[0] * 1.5
+  const anchor = clean[steep ? 0 : Math.min(1, clean.length - 1)]
   return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }

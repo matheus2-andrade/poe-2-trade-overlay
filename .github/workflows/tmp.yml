@@ -8,6 +8,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts && npm i --no-save playwright && npx playwright install chromium --with-deps --only-shell > /dev/null
+      - run: npm ci --ignore-scripts
       - run: |
-          echo "START npx tsx"; npx tsx scripts/site-check.mts ${{ matrix.j }} | tee out.txt; npx tsx scripts/tmp-page.mts || true
+          echo "START npx tsx"; npx tsx scripts/site-check.mts ${{ matrix.j }}

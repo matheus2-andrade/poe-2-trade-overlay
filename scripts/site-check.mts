@@ -110,5 +110,8 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
     console.log(`   ${c.features.map((f) => `${f.minor ? '~' : ''}${f.label}${/\d/.test(f.label) || f.value === null ? '' : ` ${f.value.toFixed(0)}`}`).join(' / ')}`)
   }
   const m = await site(manual(x.item))
+  // Todo anúncio desta busca também serviria para o app: nenhum pode ser mais barato que o mínimo dele.
+  const cheap = m.items.map((y) => ({ y, ex: toEx(y.listing.price.amount, y.listing.price.currency) })).filter((c) => c.ex !== null && r.kind === 'listings' && r.min !== null && c.ex < r.min * 0.9)
+  if (cheap.length) console.log(`   ALERTA: ${cheap.length} mais baratos no site`, cheap[0].ex, cheap[0].y.listing.indexed, clean(JSON.stringify([...(cheap[0].y.item.grantedSkills ?? []).map((g: any) => [g.hash, g.values[0][0]]), ...cheap[0].y.item.explicitMods.map((e: any) => [e.hash, e.description])])))
   console.log(`   SITE (à parte): ${m.total}${m.error ? ` ${m.error}` : ''} | ${m.items.map(priceOf).join(', ')}`)
 }
