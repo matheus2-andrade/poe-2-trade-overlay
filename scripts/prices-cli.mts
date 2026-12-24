@@ -11,7 +11,7 @@ const names = process.argv.slice(2)
 const svc = new PriceService({
   dataDir: join(process.cwd(), '.cache', 'prices'),
   fetchFn: (url, init) => fetch(url, init),
-  userAgent: () => 'poe2-trade-overlay-cli/0.1 (uso pessoal)',
+  userAgent: () => 'vaalet-cli/0.1 (uso pessoal)',
   league: () => process.env.LEAGUE ?? 'auto'
 })
 

@@ -5,7 +5,7 @@
 import { join } from 'node:path'
 import { buildStatMatchers, matchMods, type TradeStatsData } from '../src/shared/tradeData'
 
-const UA = 'poe2-trade-overlay-cli/0.3 (uso pessoal)'
+const UA = 'vaalet-cli/0.3 (uso pessoal)'
 const league = encodeURIComponent(process.env.LEAGUE ?? 'Conquerors of Wraeclast')
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const stats = (await (await fetch('https://br.pathofexile.com/api/trade2/data/stats', { headers: { 'User-Agent': UA } })).json()) as TradeStatsData

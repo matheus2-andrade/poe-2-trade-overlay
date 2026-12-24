@@ -1,8 +1,8 @@
 {
-  "name": "poe2-trade-overlay",
-  "productName": "PoE2 Trade Overlay",
+  "name": "vaalet",
+  "productName": "Vaalet",
   "version": "0.18.0",
-  "description": "Overlay pessoal de preços para Path of Exile 2 (preços do poe.ninja com cache local).",
+  "description": "Overlay para Path of Exile 2: preços e comandos rápidos.",
   "private": true,
   "main": "./out/main/index.js",
   "author": "matheus2-andrade",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "io.github.matheus2-andrade.poe2-trade-overlay",
-    "productName": "PoE2 Trade Overlay",
+    "productName": "Vaalet",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -44,7 +44,7 @@
         "nsis"
       ],
       "icon": "build/icon.ico",
-      "artifactName": "PoE2-Trade-Overlay-Setup-${version}.${ext}"
+      "artifactName": "Vaalet-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

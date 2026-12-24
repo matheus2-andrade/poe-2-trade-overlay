@@ -45,7 +45,7 @@ export function App(): React.JSX.Element {
   return (
     <div className="app">
       <header>
-        <h1>PoE2 Trade Overlay</h1>
+        <h1>Vaalet</h1>
         <Tabs tab={tab} setTab={setTab} />
       </header>
 

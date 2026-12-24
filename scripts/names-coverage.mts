@@ -9,7 +9,7 @@ import { alignNames } from '../src/shared/alignNames'
 import { normKey, type TradeItemsData } from '../src/shared/tradeData'
 
 const dir = join(process.cwd(), '.cache')
-const ua = (): string => 'poe2-trade-overlay-cli/0.8 (uso pessoal)'
+const ua = (): string => 'vaalet-cli/0.8 (uso pessoal)'
 const svc = new PriceService({ dataDir: join(dir, 'prices'), fetchFn: (u, i) => fetch(u, i), userAgent: ua, league: () => process.env.LEAGUE ?? 'auto' })
 await svc.loadFromDisk()
 const snap = svc.state.snapshot ?? (await svc.refresh()).snapshot
