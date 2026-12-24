@@ -106,7 +106,7 @@ O token fica só no seu PC, em `settings.json`.
 
 Todo o build roda no GitHub Actions, num Windows na nuvem.
 
-1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer**.
+1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer** de um pull request (o arquivo fica 3 dias).
 2. Baixe o artefato **PoE2-Trade-Overlay-Setup** (vem em .zip) e rode o `.exe` de dentro.
 3. Depois do merge na `main`, o instalador também fica em **Releases**, numa release com o número da versão. Para publicar uma versão nova, suba o `version` do `package.json`.
 
