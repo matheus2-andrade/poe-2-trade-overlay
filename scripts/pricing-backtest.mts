@@ -52,8 +52,8 @@ async function sample(query: any, at: number[]): Promise<any[]> {
   // Esta busca o cliente não conta: espera para não estourar o limite do trade.
   await sleep(10_000)
   const base = 'https://www.pathofexile.com/api/trade2'
-  const s: any = await (await fetch(`${base}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers, body: JSON.stringify({ query: { status: { option: 'securable' }, ...query }, sort: { price: 'asc' } }) })).json()
-  if (!s.result) console.log('amostra:', s.error?.message)
+  const s: any = await (await fetch(`${base}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers, body: JSON.stringify({ query: { status: { option: 'securable' }, ...query }, sort: { price: 'asc' } }) })).json().catch(() => ({}))
+  if (!s.result) console.log('amostra sem resposta:', s.error?.message ?? 'página de erro')
   const ids = at.map((i) => s.result?.[i]).filter(Boolean)
   if (!ids.length) return []
   const f: any = await (await fetch(`${base}/fetch/${ids.join(',')}?query=${s.id}`, { headers })).json()
@@ -73,6 +73,7 @@ const SETS: Record<string, [any, number[]][]> = {
     [unique('Radiant Grief', { filters: priced(1, 2) }), [0, 20]],
     [unique('Radiant Grief', { filters: { trade_filters: { filters: { indexed: { option: '1day' } } } } }), [0]]
   ],
+  conjurador: [[rare('weapon.wand', 3, 8), [0, 12, 30]], [rare('weapon.sceptre', 3, 8), [0]], [rare('weapon.staff', 3, 8), [3]]],
   armas: [[rare('weapon.crossbow', 3, 8), [0, 20]], [rare('weapon.wand', 3, 8), [0, 20]], [rare('weapon.warstaff', 1, 2), [3]], [rare('weapon.bow', 10, 20), [5]]],
   armaduras: [[rare('armour.chest', 3, 8), [0, 20]], [rare('armour.boots', 3, 8), [0, 20]], [rare('armour.helmet', 1, 2), [3]], [rare('armour.gloves', 10, 20), [5]]],
   acessorios: [[rare('accessory.amulet', 3, 8), [0, 20]], [rare('accessory.ring', 3, 8), [0, 20]], [rare('accessory.belt', 1, 2), [3]], [rare('jewel', 3, 8), [5]]]

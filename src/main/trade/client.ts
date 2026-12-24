@@ -219,8 +219,9 @@ export class TradeClient {
     const res = await this.fetchFn(`${base}/search/poe2/${leaguePath}`, { method: 'POST', headers, body: JSON.stringify(query) })
     this.readLimits(res.headers, res.status)
     if (res.status === 429) return { kind: 'wait', seconds: Math.ceil((this.blockedUntil - Date.now()) / 1000) }
-    const body = (await res.json()) as { id?: string; total?: number; result?: string[]; error?: { message?: string } }
-    if (!res.ok || !body.id) return { kind: 'error', message: body.error?.message ?? `HTTP ${res.status}` }
+    // Em manutenção ou sobrecarregado, o site responde uma página em vez dos dados.
+    const body = (await res.json().catch(() => ({}))) as { id?: string; total?: number; result?: string[]; error?: { message?: string } }
+    if (!res.ok || !body.id) return { kind: 'error', message: body.error?.message ?? `o site não respondeu direito (HTTP ${res.status}). Tente de novo.` }
 
     this.lastSearchUrl = `${host(item.lang)}/trade2/search/poe2/${leaguePath}/${body.id}`
     const ids = (body.result ?? []).slice(0, 10)
