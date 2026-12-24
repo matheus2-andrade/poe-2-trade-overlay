@@ -29,6 +29,8 @@ const STRATEGIES: Record<string, (f: Feature) => Feature> = {
   atual: (f) => f,
   // Mods fracos saem; os fracos por natureza entram quando são de tier 1.
   tier: (f) => (f.kind !== 'stat' || f.exact ? f : f.id.startsWith('pseudo') ? f : f.minor ? { ...f, minor: !(f.tier === 1 && !NEVER.test(f.label)) } : { ...f, minor: (f.tier ?? 1) >= 5 }),
+  // Os fracos também contam, mas basta ter 60% deles.
+  folga: (f) => (f.minor && f.value !== null && f.value > 0 && !f.lowerBetter ? { ...f, minor: false, limits: { min: Math.floor(f.value * 0.6) } } : f),
   tudo: (f) => ({ ...f, minor: false })
 }
 let change: (f: Feature) => Feature = STRATEGIES.atual
