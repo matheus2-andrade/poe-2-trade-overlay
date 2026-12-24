@@ -1,0 +1,18 @@
+name: temp-check
+on:
+  push:
+    branches: ['claude/project-thread-x5w63v']
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [a, b, c]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx tsx scripts/tmp/collect.mts ${{ matrix.set }}
