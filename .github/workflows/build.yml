@@ -56,9 +56,9 @@ jobs:
           if (-not $r.ok) { throw 'O autoteste dos atalhos falhou' }
           $end = 'área de transferência: guardado'
           $want = @{
-            chat = @('F5', 'Enter', 'Ctrl+KeyA', 'Ctrl+KeyV', '/hideout', 'Enter', $end)
-            search = @('Ctrl+Alt+KeyH', 'Ctrl+KeyF', 'Ctrl+KeyV', 'corrompido', 'Enter', $end)
-            same = @('Ctrl+Alt+KeyF', 'Ctrl+KeyC', 'Ctrl+KeyF', 'Ctrl+KeyV', '"Divine Orb"', 'Enter', $end)
+            chat = @('F5', 'ENTER', 'Ctrl+A', 'Ctrl+V', '/hideout', 'ENTER', $end)
+            search = @('Ctrl+Alt+H', 'Ctrl+F', 'Ctrl+V', 'corrompido', 'ENTER', $end)
+            same = @('Ctrl+Alt+F', 'Ctrl+C', 'Ctrl+F', 'Ctrl+V', '"Divine Orb"', 'ENTER', $end)
             outside = @('F5', $end)
           }
           foreach ($k in $want.Keys) { if (($r.$k -join '|') -ne ($want[$k] -join '|')) { throw "Atalho $k enviou: $($r.$k -join ' | ')" } }

@@ -574,9 +574,9 @@ async function quickSelfTest(output: string): Promise<void> {
   const item = 'Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 1/20'
   const page = `<textarea autofocus></textarea><script>
     window.got = []
-    onkeydown = (e) => { if (!['Control', 'Alt', 'Shift'].includes(e.key)) got.push([e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.code].filter(Boolean).join('+')) }
-    onpaste = (e) => got.push(e.clipboardData.getData('text'))
-    oncopy = (e) => { e.clipboardData.setData('text', ${JSON.stringify(item)}); e.preventDefault() }
+    document.addEventListener('keydown', (e) => { if (!['Control', 'Alt', 'Shift'].includes(e.key)) got.push([e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.key.toUpperCase()].filter(Boolean).join('+')) })
+    document.addEventListener('paste', (e) => got.push(e.clipboardData.getData('text')))
+    document.addEventListener('copy', (e) => { e.clipboardData.setData('text', ${JSON.stringify(item)}); e.preventDefault() })
   </script>`
   try {
     const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
