@@ -102,6 +102,13 @@ kbd { display: inline-block; min-width: 26px; margin: 0 3px; padding: 2px 7px; b
 /* Etiqueta de preço ao lado do mouse */
 body.popup-body { background: transparent; overflow: hidden; }
 .popup { margin: 6px; padding: 10px 14px; background: rgba(16, 13, 9, 0.94); border: 1px solid var(--gold); border-radius: 8px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }
+.popup-place { height: 100vh; display: flex; flex-direction: column; }
+.popup-place.above { justify-content: flex-end; }
+.popup-stats { margin: 6px 0 4px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 12px; }
+.popup-stat { display: flex; justify-content: space-between; gap: 10px; color: var(--text); }
+.popup-stat > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.popup-stat > :last-child:not(:first-child) { color: var(--dim); white-space: nowrap; }
+.popup-stat.good > :first-child { color: #9fd38a; }
 .popup-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .popup-qty { color: var(--dim); font-weight: 400; }
 .popup-price { color: var(--gold); font-size: 26px; font-weight: 700; margin-top: 2px; }

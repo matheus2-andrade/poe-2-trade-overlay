@@ -3,10 +3,10 @@ on: { push: { branches: ['claude/project-thread-67l7td'] } }
 jobs:
   t:
     runs-on: ubuntu-latest
-    strategy: { matrix: { j: [a] } }
+    strategy: { matrix: { j: [unicos, armas, armaduras, acessorios] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
-      - run: npx tsx scripts/tmp-market.mts ${{ matrix.j }}
+      - run: npx tsx scripts/pricing-backtest.mts ${{ matrix.j }}

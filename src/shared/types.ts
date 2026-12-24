@@ -91,15 +91,21 @@ export type TradeResult =
       median: number | null
       suggested: number | null
       url: string
-      mods: number
-      relaxed?: boolean
-      /** Quantos mods a busca exigiu (todos ou ~70%). */
-      need?: number
-      /** Busca com TODOS os mods, quando ela teve poucos anúncios e o resumo veio da busca parecida. */
-      exact?: { total: number; min: number | null; url: string }
+      /** Com o que o preço foi comparado; ausente em gemas e itens brancos (mesma base ou mesmo nível). */
+      compared?: Comparison
     }
   | { kind: 'wait'; seconds: number }
   | { kind: 'error'; message: string }
+
+export interface Comparison {
+  /** equal = iguais ou melhores; near = um pouco abaixo do seu; loose = só parte do que ele tem. */
+  basis: 'equal' | 'near' | 'loose'
+  features: import('./itemFeatures').Feature[]
+  /** Os iguais ou melhores, quando foram poucos para dar o preço: é o teto do que dá para pedir. */
+  better?: { total: number; min: number | null }
+  /** Mods do item que o app não reconheceu e ficaram fora da busca. */
+  unread: number
+}
 
 export interface PopupData {
   result: import('./priceCheck').PriceCheckResult
@@ -107,6 +113,8 @@ export interface PopupData {
   /** Nome em inglês quando o item veio do cliente em português. */
   englishName?: string
   trade?: TradeResult
+  /** A etiqueta está acima do mouse (preenchido pela janela). */
+  above?: boolean
   rates: import('./money').Rates
 }
 

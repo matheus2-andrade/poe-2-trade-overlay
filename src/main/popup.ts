@@ -2,8 +2,8 @@ import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import type { PopupData } from '../shared/types'
 
-const WIDTH = 320
-const HEIGHT = 260
+const WIDTH = 340
+const HEIGHT = 440
 
 /** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
 export class PricePopup {
@@ -11,6 +11,8 @@ export class PricePopup {
   private ready: Promise<void> | null = null
   private hideTimer: NodeJS.Timeout | null = null
   private watchTimer: NodeJS.Timeout | null = null
+  /** A janela está acima do mouse: a etiqueta encosta embaixo dela, perto do item. */
+  private above = true
 
   private create(): Promise<void> {
     this.win = new BrowserWindow({
@@ -50,9 +52,10 @@ export class PricePopup {
     let x = cursor.x + 24
     let y = cursor.y - HEIGHT - 12
     if (x + WIDTH > area.x + area.width) x = cursor.x - WIDTH - 24
-    if (y < area.y) y = cursor.y + 24
+    this.above = y >= area.y
+    if (!this.above) y = Math.min(cursor.y + 24, area.y + area.height - HEIGHT)
     win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIDTH, height: HEIGHT })
-    win.webContents.send('popup:show', data)
+    win.webContents.send('popup:show', { ...data, above: this.above })
     win.showInactive()
 
     this.clearTimers()
@@ -66,7 +69,7 @@ export class PricePopup {
 
   /** Atualiza o conteúdo sem mexer na posição (ex.: quando a busca no trade termina). */
   update(data: PopupData): void {
-    if (this.win?.isVisible()) this.win.webContents.send('popup:show', data)
+    if (this.win?.isVisible()) this.win.webContents.send('popup:show', { ...data, above: this.above })
   }
 
   hide(): void {

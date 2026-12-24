@@ -107,8 +107,9 @@ async function onItemText(text: string): Promise<void> {
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
     rates: currentRates()
   }
-  // Raros e mágicos sempre; únicos, gemas e itens brancos quando o poe.ninja não tem preço.
-  const needTrade = result.kind === 'rare' || (result.kind === 'unknown' && (item.rarity === 'Unique' || item.rarity === 'Normal' || item.rarity === 'Gem'))
+  // Raros, mágicos e únicos sempre, porque o preço depende dos atributos; gemas e itens brancos quando o poe.ninja não tem preço.
+  const needTrade =
+    result.kind === 'rare' || item.rarity === 'Unique' || (result.kind === 'unknown' && (item.rarity === 'Normal' || item.rarity === 'Gem'))
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
   // Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas.
