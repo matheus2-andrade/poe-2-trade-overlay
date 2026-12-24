@@ -156,6 +156,7 @@ async function onAdjustText(text: string): Promise<void> {
     corrupted: compared ? item.corrupted : undefined,
     notes: [
       stateNote(item) ?? '',
+      compared && (item.quality ?? 0) < 20 && features.some((f) => /^(p?dps|ar|ev|es)$/.test(f.id)) ? 'DPS e defesas contam com 20% de qualidade, como no site.' : '',
       compared && unread ? `${unread === 1 ? '1 mod não reconhecido ficou' : `${unread} mods não reconhecidos ficaram`} de fora.` : ''
     ].filter(Boolean),
     rates: currentRates()
