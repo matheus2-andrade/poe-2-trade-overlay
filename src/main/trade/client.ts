@@ -10,9 +10,7 @@ import { CachedHttp, type FetchFn } from '../prices/http'
 
 const DAY = 24 * 60 * 60_000
 /** Anúncios iguais ou melhores que bastam para confiar no preço deles. */
-const ENOUGH = 5
-/** O mesmo, depois de já ter afrouxado a busca. */
-const FEW = 3
+const ENOUGH = 3
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
@@ -197,13 +195,14 @@ export class TradeClient {
       }
       if (i === 0) better = r
       if (!last || r.total > last.r.total) last = { r, basis: step.basis }
-      if (r.total >= (i === 0 ? ENOUGH : FEW)) break
+      if (r.total >= ENOUGH) break
     }
     const { r, basis } = last!
     const compared: Comparison = { basis, features, unread: unread.length }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
-    return { ...r, suggested: settle(r.suggested, better.suggested), compared }
+    // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.
+    return { ...r, suggested: settle(r.median, better.suggested), compared }
   }
 
   private async runSearch(
@@ -228,7 +227,7 @@ export class TradeClient {
     if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
-    const fetched = (await f.json()) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
+    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { price?: { amount?: number; currency?: string } } } | null)[] }
     const raw = (fetched.result ?? []).map((x) => x?.listing?.price)
     this.lastPrices = raw.map((p) => (p ? `${p.amount} ${p.currency}` : '?'))
     const prices = raw

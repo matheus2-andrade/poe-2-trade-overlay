@@ -26,14 +26,14 @@ export function commandGroups({ priceKey, mapKey }: Pick<Settings, 'priceKey' | 
           keys: ['Ctrl', priceKey],
           title: 'Ver o preço de um item',
           description:
-            'Com o mouse sobre o item. Moedas, runas e únicos usam a tabela do poe.ninja; raros, mágicos, gemas e os únicos ou bases fora dela são buscados no site de trade.'
+            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); gemas e bases sem preço de tabela também são buscadas lá. Moedas e runas usam a tabela do poe.ninja.'
         },
         {
           keys: ['Ctrl', 'Shift', priceKey],
           title: 'Ver os preços de tudo que está aberto',
           description: 'O app reconhece sozinho as janelas abertas e mostra todas de uma vez. Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',
           cases: [
-            { where: 'Inventário', result: 'valor de cada item, total e lucro do mapa atual' },
+            { where: 'Inventário', result: 'valor de cada item, total e lucro do mapa atual; ~ é o preço médio de um único, sem olhar os atributos' },
             { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa' },
             { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso' },
             { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total da aba' },
