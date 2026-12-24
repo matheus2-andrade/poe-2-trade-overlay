@@ -6,9 +6,10 @@ import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
 import { Maps } from './Maps'
 import { DEFAULT_FILTERS, Prices } from './Prices'
+import { Quick } from './Quick'
 import { SettingsPage } from './SettingsPage'
 
-const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', maps: 'Lucro por mapa', settings: 'Configurações' }
+const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', maps: 'Lucro por mapa', settings: 'Configurações' }
 
 export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabId>('prices')
@@ -73,7 +74,8 @@ export function App(): React.JSX.Element {
 
       <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
         {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
-        {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} />}
+        {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
+        {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
         {tab === 'maps' && settings && maps && <Maps log={maps} rates={ratesOf(snap)} settings={settings} />}
         {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
       </main>

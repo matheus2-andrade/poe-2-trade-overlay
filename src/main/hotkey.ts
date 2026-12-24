@@ -77,7 +77,7 @@ export class PriceHotkey {
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** Envia Ctrl+C ao jogo, espera o texto do item e devolve a área de transferência como estava. */
-async function copyItemUnderCursor(): Promise<string | null> {
+export async function copyItemUnderCursor(): Promise<string | null> {
   const previous = await clipboard.readText()
   await clipboard.writeText('')
   uIOhook.keyTap(UiohookKey.C, [UiohookKey.Ctrl])
@@ -88,6 +88,7 @@ async function copyItemUnderCursor(): Promise<string | null> {
     if (text) break
   }
   // Devolve o que o jogador tinha copiado antes.
-  setTimeout(() => void clipboard.writeText(previous), 50)
+  await sleep(50)
+  await clipboard.writeText(previous)
   return /^(Rarity|Raridade):/m.test(text) ? text : null
 }

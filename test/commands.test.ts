@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_QUICK } from '../src/shared/quick'
 import { commandGroups } from '../src/shared/commands'
 
 describe('lista de comandos', () => {
   it('usa as letras configuradas em todos os textos', () => {
-    const groups = commandGroups({ priceKey: 'G', mapKey: 'K' })
+    const groups = commandGroups({ priceKey: 'G', mapKey: 'K', quick: DEFAULT_QUICK })
     const keys = groups.flatMap((g) => g.commands.flatMap((c) => (c.keys ? [c.keys.join('+')] : [])))
-    expect(keys).toEqual(['Ctrl+G', 'Ctrl+Alt+G', 'Ctrl+Shift+G', 'Ctrl+Shift+K', 'Esc'])
+    expect(keys).toEqual(['Ctrl+G', 'Ctrl+Alt+G', 'Ctrl+Shift+G', 'Ctrl+Shift+K', 'Esc', 'F5', 'Ctrl+Alt+F', 'Ctrl+Alt+B'])
     expect(JSON.stringify(groups)).toContain('Ctrl+Shift+G')
     expect(JSON.stringify(groups)).not.toMatch(/Ctrl\+((Shift|Alt)\+)?[DM]\b/)
   })

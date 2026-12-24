@@ -1,7 +1,7 @@
 {
   "name": "poe2-trade-overlay",
   "productName": "PoE2 Trade Overlay",
-  "version": "0.16.0",
+  "version": "0.18.0",
   "description": "Overlay pessoal de preços para Path of Exile 2 (preços do poe.ninja com cache local).",
   "private": true,
   "main": "./out/main/index.js",
@@ -96,6 +96,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "koffi": "^3.5.1",
     "tesseract.js": "^7.0.0",
     "uiohook-napi": "^1.5.5"
   }
