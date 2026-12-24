@@ -29,7 +29,7 @@ Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e a
 
 #### Como sai o preço de únicos e raros
 
-O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 Exalted com a habilidade no nível 18 e por 27 Divine no nível 20. Por isso o app procura os anúncios **iguais ou melhores que o seu em cada atributo** e sugere o segundo mais barato deles (ou o mais barato, se for o único).
+O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 Exalted com a habilidade no nível 18 e por 27 Divine no nível 20. Por isso o app procura os anúncios **iguais ou melhores que o seu em cada atributo** e sugere o segundo mais barato deles. Se o segundo custa mais de 1,5 vez o primeiro, sugere o primeiro: ninguém paga mais com ele à venda.
 
 - **Únicos:** cada rolagem, o nível da habilidade concedida, os encantamentos e soquetes extras da corrupção, sempre no mesmo estado (corrompido ou não).
 - **Raros e mágicos:** a mesma categoria de item (não só a mesma base), DPS da arma, defesas da peça com 20% de qualidade, vida total, resistência elemental total e os outros mods. Mana, atributos, precisão, atordoamento e parecidos pesam pouco e ficam fora da busca; a etiqueta avisa quantos.
@@ -37,7 +37,7 @@ O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 E
 - São até 3 comparações por aperto (o dobro de buscas quando há milhares de anúncios, porque aí só os do último dia vêm na ordem certa). O mesmo item fica guardado por 10 minutos.
 - Sem resposta do trade, um único mostra o preço médio da tabela, com esse aviso. Nas leituras de tela (Ctrl+Shift+D) os únicos aparecem com **~**, que é essa média.
 
-`npx tsx scripts/pricing-backtest.mts unicos` (ou `unicos2`, `armas`, `conjurador`, `armaduras`, `acessorios`) compara a sugestão com o preço pedido em anúncios reais.
+`npx tsx scripts/pricing-backtest.mts unicos` (ou `unicos2`, `armas`, `conjurador`, `armaduras`, `acessorios`) compara a sugestão com o preço pedido em anúncios reais. `npx tsx scripts/site-check.mts grief` (ou `unicos`, `armaduras`, `armas`) compara o app com uma busca do site montada à parte, com itens em português.
 
 Com o cliente em português, os nomes copiados são traduzidos para inglês com os dados oficiais do trade (baixados 1x por dia) antes de buscar no poe.ninja. O app respeita os limites de busca que a GGG informa nos headers e avisa quando precisa esperar.
 

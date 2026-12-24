@@ -119,7 +119,9 @@ Adiciona 3 a 8 de dano de fogo a ataques
   })
 
   it('resume preços', () => {
-    expect(summarize([30, 10, 20, 40])).toEqual({ min: 10, median: 20, suggested: 20 })
+    expect(summarize([30, 15, 20, 40])).toEqual({ min: 15, median: 20, suggested: 20 })
+    // Escada íngreme: com um a 8 à venda, ninguém paga 16.
+    expect(summarize([2, 8, 16, 30])!.suggested).toBe(8)
     // Isca de 1 ex quando o resto está em 10+: ignorada.
     expect(summarize([1, 10, 12, 15])!.suggested).toBe(12)
     expect(summarize([])).toBeNull()
