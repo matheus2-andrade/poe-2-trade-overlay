@@ -1,0 +1,24 @@
+name: temp-check
+on:
+  push:
+    branches: ['claude/project-thread-x5w63v']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [159670831192,159670831533,159670831643,159670831647,159670831661,159738257061,159738257350,159738257372,159738257469,159738257480,159738257482,159738257491,159738257537,159738257553,159738257597]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs --allow-escape-sequences > sample.log
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npx tsx scripts/tmp/evaluate.mts sample.log
