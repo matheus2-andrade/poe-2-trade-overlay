@@ -1,7 +1,7 @@
 name: tmp
 on:
   push:
-    branches: [cajado, cajado2, luva, luva2, joia, joia2]
+    branches: [claude/project-thread-67l7td]
 jobs:
   t:
     runs-on: ubuntu-latest
