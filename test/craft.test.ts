@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkCraft } from '../src/main/craft'
-import { evaluate, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
+import { evaluate, modClass, modRows, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
 import craftMods from '../src/shared/craftMods.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, type TradeStatsData } from '../src/shared/tradeData'
@@ -35,9 +35,12 @@ const table: ModTable = {
     ['Strength', 's', 20, 1000, '+(13-16) to Strength'],
     ['Evasion', 'p', 60, 1000, '100% increased Evasion Rating'],
     ['FlatEvasion', 'p', 60, 1000, '+100 to Evasion Rating'],
-    ['Unmeasured', 's', 1, 0, '(5-10)% increased Physical Damage']
+    ['Unmeasured', 's', 1, 0, '(5-10)% increased Physical Damage'],
+    ['Fire', 's', 71, 0, '+(34-39)% to Fire Resistance'],
+    ['Strength', 's', 20, 0, '+(13-16) to Strength'],
+    ['New', 's', 1, 0, 'Something new']
   ],
-  classes: { Rings: [0, 1, 2, 3, 4, 5, 6, 9], Boots_dex: all, Bows: [7], Claws: [9] }
+  classes: { Rings: [0, 1, 2, 3, 4, 5, 6, 9], Boots_dex: all, Bows: [7], Claws: [9], Spears: [2, 3, 6], One_Hand_Axes: [10, 11, 12] }
 }
 
 const PRE = '{ Modificador de Prefixo "do Sufixo" (Nível: 1) }'
@@ -67,6 +70,21 @@ describe('o que cabe no item', () => {
     expect(why(ring([], '', 82, 'Normal'))).toBe('rarity')
     expect(why(parseItemText(`Classe do Item: Garras\nRaridade: Raro\nX\nY\n--------\nNível do Item: 82\n--------\n${fire}`))).toBe('weights')
     expect(why(parseItemText(`Classe do Item: Joias\nRaridade: Raro\nX\nY\n--------\nNível do Item: 82\n--------\n${fire}`))).toBe('class')
+  })
+
+  it('empresta as chances de um tipo parecido quando ninguém mediu', () => {
+    const axe = modRows(table, 'One_Hand_Axes')!
+    expect(axe.borrowed).toBe(true)
+    expect(axe.rows.map((r) => r[3])).toEqual([1000, 1000, 0])
+    expect(modRows(table, 'Rings')!.borrowed).toBe(false)
+    // Todos os tipos da tabela de verdade ficam com chance.
+    const real = craftMods as unknown as ModTable
+    for (const c of Object.keys(real.classes)) expect(modRows(real, c)!.rows.some((r) => r[3]), c).toBe(true)
+  })
+
+  it('separa os escudos pela defesa', () => {
+    const shield = (d: string): any => parseItemText(`Classe do Item: Escudos\nRaridade: Raro\nX\nY\n--------\n${d}`)
+    expect(['Armadura: 90', 'Armadura: 50\nEvasão: 40', 'Armadura: 50\nEscudo de Energia: 20'].map((d) => modClass(shield(d)))).toEqual(['Tower_Shields', 'Targes', 'Crest_Shields'])
   })
 
   it('tira os mods de lado cheio, família repetida e nível acima do item', () => {
@@ -135,27 +153,27 @@ describe('a conta', () => {
 
 describe('buscas', () => {
   const listing = (suggested: number, rows = 5): TradeResult => ({ kind: 'listings', total: 5, min: suggested, median: suggested, suggested, url: '', rows: Array(rows).fill({ amount: 1, currency: 'ex', exalted: 1 }) })
-  const run = (answers: TradeResult[], alive = () => true) => {
+  const run = (today: TradeResult, answers: TradeResult[], alive = () => true) => {
     let n = 0
     const next = async (): Promise<TradeResult> => answers[Math.min(n++, answers.length - 1)]
-    const trade = { ensureData: async () => undefined, statMatchers: (l: string) => (l === 'pt' ? pt : en), search: next, priceFeatures: next }
-    return checkCraft(ring([...FULL_PREFIXES, fire]), { trade: trade as never, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
+    const trade = { ensureData: async () => undefined, statMatchers: (l: string) => (l === 'pt' ? pt : en), priceFeatures: next }
+    return checkCraft(ring([...FULL_PREFIXES, fire]), { trade: trade as never, today, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
   }
 
   it('espera o limite do trade e segue', async () => {
-    const { state } = await run([{ kind: 'wait', seconds: 8 }, listing(100), listing(500)])
+    const { state } = await run(listing(100), [{ kind: 'wait', seconds: 8 }, listing(500)])
     expect(state).toMatchObject({ kind: 'done', result: { now: 100, verdict: 'unsure' } })
   })
 
   it('um ou dois anúncios não fazem preço', async () => {
-    const { state } = await run([listing(300), listing(31167, 2)])
+    const { state } = await run(listing(300), [listing(31167, 2)])
     expect(state).toMatchObject({ kind: 'done', result: { after: [], thin: true } })
   })
 
   it('espera longa demais ou etiqueta fechada: para de buscar', async () => {
-    expect((await run([{ kind: 'wait', seconds: 300 }])).state).toMatchObject({ kind: 'error' })
+    expect((await run(listing(100), [{ kind: 'wait', seconds: 300 }])).state).toEqual({ kind: 'wait', seconds: 300 })
     let left = 1
-    expect(await run([listing(100)], () => left-- > 0)).toMatchObject({ state: null, n: 1 })
+    expect(await run(listing(100), [listing(100)], () => left-- > 0)).toMatchObject({ state: null, n: 1 })
   })
 })
 

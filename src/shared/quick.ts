@@ -18,7 +18,6 @@ export interface StashSearch {
 
 /** O que fazer com o item sob o mouse. */
 export const ITEM_ACTIONS = {
-  craft: 'Ver se compensa fazer crafting no item',
   same: 'Procurar no baú itens iguais a este',
   poe2db: 'Abrir o item no poe2db',
   wiki: 'Abrir o item na wiki'
@@ -54,7 +53,7 @@ export const DEFAULT_QUICK: QuickSettings = {
     { text: '/reset_xp', hotkey: '' }
   ],
   searches: [],
-  item: { craft: 'Ctrl+Alt+G', same: 'Ctrl+Alt+F', poe2db: 'Ctrl+Alt+B', wiki: '' },
+  item: { same: 'Ctrl+Alt+F', poe2db: 'Ctrl+Alt+B', wiki: '' },
   // O ajuste tem Alt porque o círculo de Presença só aparece com Alt apertado.
   ring: { toggle: 'F6', adjust: 'Alt+F6' }
 }
@@ -149,16 +148,13 @@ export function sanitizeQuick(value: unknown, letters: Letters): QuickSettings {
   const list = <T>(x: T[] | undefined, fallback: T[]): Partial<T>[] => (Array.isArray(x) ? x : fallback).filter((e) => e && typeof e === 'object').slice(0, MAX_ENTRIES)
   const item: Partial<Record<ItemAction, string>> = v.item && typeof v.item === 'object' ? v.item : DEFAULT_QUICK.item
   const ring: Partial<Record<RingAction, string>> = v.ring && typeof v.ring === 'object' ? v.ring : DEFAULT_QUICK.ring
-  const out: QuickSettings = {
+  return {
     chat: list(v.chat, DEFAULT_QUICK.chat).map((c) => ({ text: oneLine(c.text, MAX_CHAT), hotkey: hotkey(c.hotkey) })),
     searches: list(v.searches, DEFAULT_QUICK.searches).map((s) => ({ name: oneLine(s.name, 60), text: oneLine(s.text, MAX_SEARCH), hotkey: hotkey(s.hotkey) })),
-    item: { craft: '', same: hotkey(item.same), poe2db: hotkey(item.poe2db), wiki: hotkey(item.wiki) },
+    item: { same: hotkey(item.same), poe2db: hotkey(item.poe2db), wiki: hotkey(item.wiki) },
     // Por último: quem já usava estas teclas em outro atalho continua com ele.
     ring: { toggle: hotkey(ring.toggle), adjust: hotkey(ring.adjust) }
   }
-  // Quem atualizou o app ainda não tem este atalho salvo: ganha o padrão, se a tecla estiver livre.
-  out.item.craft = hotkey(item.craft ?? DEFAULT_QUICK.item.craft)
-  return out
 }
 
 // ---- Item sob o mouse ----

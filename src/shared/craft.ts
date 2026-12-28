@@ -2,7 +2,6 @@
  * Só reprova ("não compensa") ou fica em dúvida. Aprovar depende de uma precisão que o preço dos raros ainda não tem. */
 import { rareFeatures, tradeCategory, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
-import type { Rates } from './money'
 import { BY_ATTRIBUTE, POE2DB_PAGES } from './quick'
 import { readMods, type MatchedMod, type StatMatcher } from './tradeData'
 
@@ -34,6 +33,44 @@ export interface Orb {
 }
 
 const TIERS: [prefix: string, minLevel: number][] = [['', 0], ['Greater ', 35], ['Perfect ', 50]]
+
+/** Tipos novos da 1.0 que ninguém mediu → tipos parecidos já medidos. O mesmo mod costuma ter peso igual ou próximo entre eles. */
+const SIMILAR: Record<string, string[]> = {
+  One_Hand_Swords: ['One_Hand_Maces', 'Spears', 'Daggers'],
+  Two_Hand_Swords: ['Two_Hand_Maces', 'Quarterstaves', 'Spears'],
+  One_Hand_Axes: ['One_Hand_Maces', 'Spears', 'Daggers'],
+  Two_Hand_Axes: ['Two_Hand_Maces', 'Quarterstaves', 'Spears'],
+  Claws: ['Daggers', 'Spears'],
+  Flails: ['One_Hand_Maces', 'Spears', 'Daggers'],
+  Tower_Shields: ['Bucklers', 'Body_Armours_str'],
+  Crest_Shields: ['Bucklers', 'Body_Armours_str_int'],
+  Targes: ['Bucklers', 'Body_Armours_str_dex'],
+  Body_Armours_str_dex_int: ['Body_Armours_str_dex', 'Body_Armours_str_int', 'Body_Armours_dex_int']
+}
+/** Parte dos mods que precisa ter peso emprestado para a conta valer. */
+const BORROW_MIN = 0.6
+/** Quanto os pesos do mesmo mod variam entre armas parecidas: folga a mais na conta otimista. */
+const BORROW_DOUBT = 1.5
+
+/** Os mods de um tipo de item, com os pesos emprestados quando ninguém mediu os dele. */
+export function modRows(table: ModTable, cls: string): { rows: ModRow[]; borrowed: boolean } | null {
+  const rows = table.classes[cls]?.map((i) => table.mods[i])
+  if (!rows) return null
+  if (rows.some((r) => r[3])) return { rows, borrowed: false }
+  const key = ([family, side, level, , text]: ModRow): string => [family, side, level, text.replace(/[\d.()-]+/g, '#')].join('|')
+  const known = new Map<string, number[]>()
+  for (const like of SIMILAR[cls] ?? []) {
+    for (const i of table.classes[like] ?? []) {
+      const r = table.mods[i]
+      if (r[3]) known.set(key(r), [...(known.get(key(r)) ?? []), r[3]])
+    }
+  }
+  const lent = rows.map((r): ModRow => {
+    const list = [...(known.get(key(r)) ?? [])].sort((a, b) => a - b)
+    return [r[0], r[1], r[2], list.length ? list[Math.floor((list.length - 1) / 2)] : 0, r[4]]
+  })
+  return lent.filter((r) => r[3]).length >= rows.length * BORROW_MIN ? { rows: lent, borrowed: true } : { rows, borrowed: false }
+}
 
 /** Os orbs que acrescentam um mod a este item. */
 export function orbsFor(rarity: ParsedItem['rarity'], open: Record<Side, number>): Orb[] {
@@ -67,6 +104,8 @@ export type BlockReason = 'state' | 'unidentified' | 'rarity' | 'class' | 'weigh
 
 export interface CraftPlan {
   open: Record<Side, number>
+  /** As chances vieram de tipos de item parecidos. */
+  borrowed: boolean
   /** Tudo que pode sair, inclusive o que não muda o preço. */
   pool: Outcome[]
   targets: Target[]
@@ -106,9 +145,11 @@ export function readAffixes(lines: string[]): Affix[] {
 /** A página do poe2db com os mods deste item. */
 export function modClass(item: ParsedItem): string | undefined {
   const category = tradeCategory(item.itemClass)
+  const d = item.defences ?? {}
+  // Na 1.0 os escudos viraram três tipos, cada um com a sua defesa.
+  if (category === 'armour.shield') return d.es ? 'Crest_Shields' : d.ev ? 'Targes' : 'Tower_Shields'
   const page = category && POE2DB_PAGES[category]
   if (!page) return undefined
-  const d = item.defences ?? {}
   return BY_ATTRIBUTE.has(category) ? `${page}${d.ar ? '_str' : ''}${d.ev ? '_dex' : ''}${d.es ? '_int' : ''}` : page
 }
 
@@ -201,8 +242,9 @@ export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMat
   if (item.corrupted || item.mirrored || item.sanctified) return 'state'
   if (item.unidentified) return 'unidentified'
   if (item.rarity !== 'Rare' && item.rarity !== 'Magic') return 'rarity'
-  const rows = table.classes[modClass(item) ?? '']?.map((i) => table.mods[i])
-  if (!rows || !item.itemLevel) return 'class'
+  const found = modRows(table, modClass(item) ?? '')
+  if (!found || !item.itemLevel) return 'class'
+  const { rows, borrowed } = found
   if (!rows.some((r) => r[3])) return 'weights'
   const affixes = readAffixes(item.lines)
   if (!affixes.length) return 'headers'
@@ -259,7 +301,7 @@ export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMat
     for (const x of good) x.outcome.good = true
     return { key, label, outcomes: list.map((x) => x.outcome), features: good.reduce((a, b) => (b.gain < a.gain ? b : a)).features }
   })
-  return targets.length ? { open, pool, targets, orbs: orbsFor(item.rarity, open) } : 'useless'
+  return targets.length ? { open, borrowed, pool, targets, orbs: orbsFor(item.rarity, open) } : 'useless'
 }
 
 /**
@@ -327,6 +369,8 @@ export interface CraftResult {
   unlisted: string[]
   /** Faltou preço para a maior parte do que pode sair: não dá nem para reprovar. */
   thin: boolean
+  /** As chances vieram de tipos de item parecidos. */
+  borrowed: boolean
   /** Espaços que ainda sobram depois deste mod. */
   left: number
   /** Famílias de mods cuja chance ninguém mediu. */
@@ -361,7 +405,7 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
         chance: sum(known.filter((t) => lift(t) > 0).map(good)),
         net: sum(known.map((t) => good(t) * lift(t))) - total,
         // O preço do item pronto pode estar subestimado, e qualquer mod útil conta como bom.
-        hopeful: sum(plan.targets.map((t) => any(t) * (known.includes(t) ? lift(t) : topLift))) * PRICE_DOUBT - total,
+        hopeful: sum(plan.targets.map((t) => any(t) * (known.includes(t) ? lift(t) : topLift))) * PRICE_DOUBT * (plan.borrowed ? BORROW_DOUBT : 1) - total,
         covered: all ? sum(known.map(any)) / all : 0
       }
     ]
@@ -385,22 +429,21 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
       .sort((a, b) => b.price - a.price),
     unlisted: plan.targets.filter((t) => price.get(t.key) === null).map((t) => t.label),
     thin,
+    borrowed: plan.borrowed,
     left: plan.open.p + plan.open.s - 1,
     unmeasured: new Set(plan.pool.filter((o) => !o.weight).map((o) => o.family)).size,
     tableDate
   }
 }
 
-/** O que a etiqueta de crafting mostra. */
-export interface CraftPopup {
-  name: string
-  englishName?: string
-  rates: Rates
-  /** Nomes dos orbs e presságios na língua do jogador, pelo nome em inglês. */
+/** A seção de crafting da etiqueta de preço. */
+export interface CraftSection {
+  /** Nomes dos orbs na língua do jogador, pelo nome em inglês. */
   names: Record<string, string>
   state:
-    | { kind: 'working'; done: number; total: number; waiting?: boolean }
+    | { kind: 'working'; done: number; total: number }
     | { kind: 'blocked'; reason: BlockReason }
-    | { kind: 'error'; message: string }
+    /** O limite de buscas do trade não deixou terminar. */
+    | { kind: 'wait'; seconds: number }
     | { kind: 'done'; result: CraftResult }
 }

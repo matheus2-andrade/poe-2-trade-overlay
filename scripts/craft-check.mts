@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { checkCraft } from '../src/main/craft'
 import { PriceService } from '../src/main/prices/service'
 import { TradeClient } from '../src/main/trade/client'
-import { readAffixes, type ModTable } from '../src/shared/craft'
+import { modClass, readAffixes, type ModTable } from '../src/shared/craft'
 import table from '../src/shared/craftMods.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildIndex, findPrice } from '../src/shared/lookup'
@@ -56,9 +56,15 @@ for (const x of [f.result[1], f.result[7]].filter(Boolean)) {
   const text = ptText(x.item)
   const item = parseItemText(text)!
   console.log(`\n== ${item.name} (${item.baseType}) nível ${item.itemLevel} | anunciado por ${x.listing.price.amount} ${x.listing.price.currency} | ${readAffixes(item.lines).map((a) => a.side).join('')}`)
+  console.log(item.itemClass, modClass(item), JSON.stringify((trade as any).policy))
   console.log(text.split('--------').slice(-2).join('').replace(/\{[^}]*\}\n/g, ''))
   const t0 = Date.now()
   let searches = 0
-  const r = await checkCraft(item, { trade, league, toExalted: toEx, cost, alive: () => true, onState: () => searches++ })
+  let today = await trade.search(item, league, toEx)
+  while (today.kind === 'wait') {
+    await new Promise((ok) => setTimeout(ok, 5000))
+    today = await trade.search(item, league, toEx)
+  }
+  const r = await checkCraft(item, { trade, today, league, toExalted: toEx, cost, alive: () => true, onState: () => searches++ })
   console.log(`${Math.round((Date.now() - t0) / 1000)} s, ${searches} passos\n${JSON.stringify(r, null, 1)}`)
 }

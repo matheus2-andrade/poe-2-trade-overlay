@@ -15,6 +15,8 @@ const ENOUGH = 3
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
+/** Parte do limite de buscas que a conta de crafting pode usar. */
+const SPARE_SHARE = 0.75
 
 /** Itens cujo preço depende do que cada um tem: atributos ou, nos equipamentos brancos, nível, qualidade e soquetes. */
 export const isCompared = (item: ParsedItem): boolean =>
@@ -117,13 +119,16 @@ export class TradeClient {
     return this.translation.get(name.toLowerCase().normalize('NFC').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim())
   }
 
-  private waitSeconds(): number {
+  /** `share`: parte do limite que esta busca pode usar; o resto fica para os próximos preços. */
+  private waitSeconds(share = 1): number {
     const now = Date.now()
     if (now < this.blockedUntil) return Math.ceil((this.blockedUntil - now) / 1000)
     for (const rule of this.policy) {
       const inWindow = this.history.filter((t) => now - t < rule.period * 1000)
       // Deixa uma folga de 1 busca em cada janela.
-      if (inWindow.length >= Math.max(1, rule.hits - 1)) return Math.ceil((rule.period * 1000 - (now - inWindow[0])) / 1000)
+      const max = Math.max(1, Math.floor((rule.hits - 1) * share))
+      // Espera sair da janela a busca que abre a vaga.
+      if (inWindow.length >= max) return Math.ceil((rule.period * 1000 - (now - inWindow[inWindow.length - max])) / 1000)
     }
     return 0
   }
@@ -150,10 +155,10 @@ export class TradeClient {
     return null
   }
 
-  private cached(key: string): Listings | null {
+  private cached(key: string, remember = true): Listings | null {
     const known = this.recent.get(key)
     if (!known || Date.now() - known.at >= RESULT_TTL) return null
-    this.lastSearchUrl = known.result.url
+    if (remember) this.lastSearchUrl = known.result.url
     return known.result
   }
 
@@ -182,17 +187,20 @@ export class TradeClient {
     return this.matchers[lang] ?? []
   }
 
-  /** Preço dos itens iguais ou melhores que um conjunto de atributos: uma comparação só, sem afrouxar. */
+  /** Preço dos itens iguais ou melhores que um conjunto de atributos: uma comparação só, sem afrouxar nem usar o limite todo do trade. */
   async priceFeatures(item: ParsedItem, features: Feature[], league: string, toExalted: ToExalted): Promise<TradeResult> {
     const [step] = rareSteps(features)
     const query = (recent: boolean): Record<string, unknown> => buildFeatureQuery(item, step.features, { ...step, category: tradeCategory(item.itemClass), recent })
     const key = JSON.stringify([league, item.lang, query(false)])
-    const known = this.cached(key)
+    const known = this.cached(key, false)
     if (known) return known
-    const wait = this.waitSeconds()
+    const wait = this.waitSeconds(SPARE_SHARE)
     if (wait > 0) return { kind: 'wait', seconds: wait }
+    // O menu da bandeja abre a última busca: tem de continuar sendo a do preço, não a de um item que não existe.
+    const opened = this.lastSearchUrl
     const r = await this.cheapest(item, league, query, toExalted)
     this.keep(key, r)
+    this.lastSearchUrl = opened
     return r
   }
 

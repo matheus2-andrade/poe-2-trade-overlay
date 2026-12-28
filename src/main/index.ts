@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen,
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
-import type { CraftPopup } from '../shared/craft'
+import type { CraftSection } from '../shared/craft'
 import { adjustRows, startStep, type AdjustSearch, type AdjustStart } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
 import { parseItemText, stateNote } from '../shared/itemText'
@@ -130,7 +130,30 @@ async function onItemText(text: string): Promise<void> {
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
   const t = await searchTrade(gemInEnglish(item), snap?.league.id ?? 'Standard')
-  if (id === pressId) popup.update({ ...base, trade: t })
+  if (id !== pressId) return
+  popup.update({ ...base, trade: t })
+  await showCraft(item, { ...base, trade: t }, id)
+}
+
+/** Raros e mágicos: a seção de crafting entra na etiqueta depois do preço, e para se o jogador for embora. */
+async function showCraft(item: ParsedItem, shown: PopupData, id: number): Promise<void> {
+  if (!shown.trade || (item.rarity !== 'Rare' && item.rarity !== 'Magic') || item.unidentified) return
+  const alive = (): boolean => id === pressId && popup.visible
+  const seconds = Math.max(12, settings.get().popupSeconds)
+  const names = item.lang === 'pt' ? (trade.portugueseNames ?? {}) : {}
+  const update = (state: CraftSection['state']): void => {
+    popup.update({ ...shown, craft: { names, state } })
+    // Cada passo recomeça a contagem: a etiqueta não some no meio da conta nem antes de dar para ler o resultado.
+    popup.keep(state.kind === 'working' ? 25 : seconds)
+  }
+  try {
+    const cost = (name: string): number | null => findPrice(currentIndex(), name)?.exalted ?? null
+    const state = await checkCraft(item, { trade, today: shown.trade, league: prices.state.snapshot?.league.id ?? 'Standard', toExalted, cost, alive, onState: update })
+    if (state && alive()) update(state)
+  } catch (err) {
+    console.error('Falha ao avaliar o crafting', err)
+    if (alive()) popup.update(shown)
+  }
 }
 
 /** Gemas são buscadas pelo nome em inglês: na lista em português faltam algumas. */
@@ -559,42 +582,10 @@ const hotkey = new PriceHotkey(
   (text) => void onAdjustText(text)
 )
 
-/** Avaliar crafting faz várias buscas e pode esperar o limite do trade: a etiqueta fica até terminar. */
-const CRAFT_SECONDS = 120
-
-async function onCraftItem(item: ParsedItem): Promise<void> {
-  const id = ++pressId
-  adjustWindow.hide()
-  await trade.ensureData(item.lang).catch(() => undefined)
-  const content = (state: CraftPopup['state']): { craft: CraftPopup } => ({
-    craft: {
-      name: item.name,
-      englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
-      rates: currentRates(),
-      names: item.lang === 'pt' ? (trade.portugueseNames ?? {}) : {},
-      state
-    }
-  })
-  const alive = (): boolean => id === pressId && popup.visible
-  await popup.show(content({ kind: 'working', done: 0, total: 1 }), CRAFT_SECONDS, true)
-  const state = await checkCraft(item, {
-    trade,
-    league: prices.state.snapshot?.league.id ?? 'Standard',
-    toExalted,
-    cost: (name) => findPrice(currentIndex(), name)?.exalted ?? null,
-    alive,
-    onState: (s) => popup.update(content(s))
-  }).catch((err): CraftPopup['state'] => ({ kind: 'error', message: err instanceof Error ? err.message : String(err) }))
-  if (!state || !alive()) return
-  popup.update(content(state))
-  popup.keep(Math.max(20, settings.get().popupSeconds * 3))
-}
-
 /** Atalhos do item sob o mouse: procurar iguais no baú ou abrir a página dele no navegador. */
 async function onQuickItem(text: string, action: ItemAction): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
-  if (action === 'craft') return onCraftItem(item)
   // Sem os dados do trade ainda dá para usar o nome como o jogo mostra.
   await trade.ensureData(item.lang).catch(() => undefined)
   const baseType = item.rarity === 'Magic' ? trade.describe(item).baseType : undefined
