@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -188,6 +188,70 @@ describe('aba do Abismo do baú', () => {
       if (kept.item === 'Ancient Collarbone') continue
       const img = filled.filter((s) => s !== kept).reduce((i, s) => paint(i, slotRect(f, s), [12, 12, 12]), abyss)
       expect(readAbyss(img, 1)).toEqual({ [kept.item!]: expected[kept.item as keyof typeof expected] })
+    }
+  })
+})
+
+describe('aba da Expedição do baú', () => {
+  const expedition = load('aba-expedicao-pt.png')
+  /** Contadas no print; os espaços fora da lista estão vazios. O Verisium aparece como "36K". */
+  const expected = {
+    'Expedition Logbook': 17,
+    "Medved's Saga": 4,
+    "Vorana's Saga": 1,
+    "Olroth's Saga": 1,
+    Verisium: 36000,
+    'Exceptional Verisium': 34,
+    "Medved's Crest of the Circle": 35,
+    "Vorana's Crest of the Scythe": 20,
+    "Uhtred's Crest of the Chalice": 7,
+    "Olroth's Crest of the Sun": 1,
+    'Expansive Alloy': 4,
+    'Swift Alloy': 4,
+    'Cyclonic Alloy': 2,
+    'Prismatic Alloy': 3,
+    'Mystic Alloy': 15,
+    'Sovereign Alloy': 1,
+    'Blazing Flux': 4,
+    'Chilling Flux': 4,
+    'Crackling Flux': 5
+  }
+  const readExpedition = (img: Img): Record<string, unknown> => {
+    const f = findStashTab(img)!
+    expect(f.kind).toBe('expedition')
+    return Object.fromEntries(
+      EXPEDITION_TAB.flatMap((s) => {
+        const state = slotState(img, slotRect(f, s), f.scale)
+        return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
+      })
+    )
+  }
+
+  it('lê todas as pilhas do print do Matheus', () => {
+    expect(readExpedition(expedition)).toEqual(expected)
+  })
+
+  it.each([0.83, 0.9, 1.33, 2])('lê em outra resolução (%s×), e os milhares nunca viram dezenas', (k) => {
+    expect([36000, null]).toContain(readExpedition(resize(expedition, k)).Verisium)
+    expect({ ...readExpedition(resize(expedition, k)), Verisium: 36000 }).toEqual(expected)
+  })
+
+  it('soma os milhares e marca a pilha como aproximada', () => {
+    const index = new Map([['verisium', [{ id: 'v', name: 'Verisium', category: 'Verisium', exalted: 0.02, divine: 0 }]]])
+    const report = valueStash(expedition, findStashTab(expedition)!, { index, divineInExalted: 200, icons: null })
+    expect(report.stacks.find((s) => s.item === 'Verisium')).toMatchObject({ count: 36000, approx: true })
+    expect(report.exalted).toBeCloseTo(720)
+    expect(report.stacks.filter((s) => s.approx)).toHaveLength(1)
+  })
+
+  it('vê o item num dos espaços grandes', () => {
+    const f = findStashTab(expedition)!
+    for (const slot of EXPEDITION_TAB.filter((s) => s.size)) {
+      const r = slotRect(f, slot)
+      const img = paint(expedition, { x: r.x + 1, y: r.y + 1, width: r.width - 2, height: r.height - 2 }, [3, 3, 29])
+      expect(slotState(expedition, r, f.scale)).toBe('empty')
+      expect(slotState(img, r, f.scale)).toBe('filled')
+      expect(findStashTab(img)).toMatchObject({ kind: 'expedition' })
     }
   })
 })

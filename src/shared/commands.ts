@@ -56,7 +56,7 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
             { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa' },
             { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso' },
             { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total da aba' },
-            { where: 'Abas de moedas, de essências e do Abismo do baú', result: 'valor de cada pilha e total da aba' },
+            { where: 'Abas de moedas, de essências, do Abismo e da Expedição do baú', result: 'valor de cada pilha e total da aba' },
             { where: 'Aba de aprimoramentos do baú', result: 'valor de cada pilha e total da sub-aba que estiver aberta' },
             { where: 'Telas de escolha', result: 'preço ao lado de cada opção (runas, Expedição), com o mouse perto da lista' },
             { where: 'Gemas nas telas de escolha', result: 'preço do trade no nível escrito na linha, até 4 gemas por aperto: as mais perto do mouse primeiro, e as outras apertando de novo' }

@@ -342,7 +342,7 @@ function markBestLabel(labels: ScreenLabel[]): void {
   for (const l of labels) l.best = l.exalted === top
 }
 
-// ---- Abas especiais do baú (moedas, essências, Abismo, aprimoramentos): quanto valem ----
+// ---- Abas especiais do baú (moedas, essências, Abismo, Expedição, aprimoramentos): quanto valem ----
 
 const icons = new IconStore(
   join(app.getPath('userData'), 'prices'),
@@ -378,7 +378,7 @@ function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): Stas
   return {
     stacks: report.stacks.map((s) => ({
       ...toScreen(at, s.rect),
-      text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : stackText(s.exalted!, currentRates()),
+      text: s.problem ? (s.problem === 'price' ? 'sem preço' : '?') : `${s.approx ? '~' : ''}${stackText(s.exalted!, currentRates())}`,
       ok: !s.problem
     })),
     summary: {
@@ -387,6 +387,7 @@ function stashView(at: Place, img: Shot, fit: TabFit, snap: PriceSnapshot): Stas
       area: toScreen(at, { x: fit.x + a.x * fit.scale, y: fit.y + a.y * fit.scale, width: a.width * fit.scale, height: a.height * fit.scale }),
       total: totalText(report.exalted, currentRates()),
       exalted: alsoInEx(report.exalted),
+      note: report.stacks.some((s) => s.approx && !s.problem) ? '~ o jogo só mostra os milhares' : undefined,
       missing
     }
   }
