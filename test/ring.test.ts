@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_RING, dragHandle, groundPoint, handlePoint, ringMetres, ringPath, sanitizeRing } from '../src/shared/ring'
+import { DEFAULT_RING, dragHandle, groundPoint, handlePoint, newSkill, ringMetres, ringPath, sanitizeRing } from '../src/shared/ring'
 
 const screen = { width: 1920, height: 1080 }
 
-describe('anel do Radiance', () => {
+describe('anéis de alcance', () => {
   it('aumento de área vale pela raiz no raio', () => {
     expect(ringMetres({ radius: 2.4, increased: 0 })).toBe(2.4)
     expect(ringMetres({ radius: 2.4, increased: 44 })).toBeCloseTo(2.88)
@@ -32,7 +32,22 @@ describe('anel do Radiance', () => {
 
   it('arruma o que vem salvo', () => {
     expect(sanitizeRing(undefined)).toEqual(DEFAULT_RING)
-    expect(sanitizeRing({ radius: 'x', increased: NaN, color: 'red', x: 5, calibrated: 1 })).toEqual({ ...DEFAULT_RING, x: 1 })
-    expect(sanitizeRing({ ...DEFAULT_RING, radius: 2.8, calibrated: true })).toEqual({ ...DEFAULT_RING, radius: 2.8, calibrated: true })
+    expect(sanitizeRing({ skills: [{ name: 'Radiance', radius: 'x', increased: NaN, color: 'red' }], x: 5, calibrated: 1 })).toEqual({ ...DEFAULT_RING, x: 1 })
+    expect(sanitizeRing({ ...DEFAULT_RING, skills: [], calibrated: true })).toEqual({ ...DEFAULT_RING, skills: [], calibrated: true })
+  })
+
+  it('mantém o Radiance e o ajuste salvos quando o anel era só dele', () => {
+    const { skills: _, ...camera } = DEFAULT_RING
+    const old = { ...camera, radius: 2.8, increased: 40, color: '#ff0000', metre: 0.12, calibrated: true }
+    expect(sanitizeRing(old)).toEqual({
+      ...DEFAULT_RING,
+      metre: 0.12,
+      calibrated: true,
+      skills: [{ name: 'Radiance', radius: 2.8, increased: 40, color: '#ff0000', on: true }]
+    })
+  })
+
+  it('habilidade nova vem com cor livre', () => {
+    expect(newSkill(DEFAULT_RING.skills).color).not.toBe(DEFAULT_RING.skills[0].color)
   })
 })

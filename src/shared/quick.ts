@@ -24,11 +24,11 @@ export const ITEM_ACTIONS = {
 } as const
 export type ItemAction = keyof typeof ITEM_ACTIONS
 
-/** O anel que mostra o alcance do Radiance: só desenha na tela, não envia nada ao jogo. */
+/** Os anéis que mostram o alcance das habilidades: só desenha na tela, não envia nada ao jogo. */
 export const RING_ACTIONS = {
-  toggle: { title: 'Mostrar ou esconder o alcance do Radiance', description: 'Desenha um anel no chão em volta do personagem. O raio fica na aba Radiance.' },
+  toggle: { title: 'Mostrar ou esconder o alcance das habilidades', description: 'Desenha um anel no chão em volta do personagem para cada habilidade ligada na aba Alcance.' },
   adjust: {
-    title: 'Ajustar o anel do Radiance',
+    title: 'Ajustar o tamanho dos anéis de alcance',
     description: 'Tira um print e abre o ajuste sobre ele. Aperte com o círculo de Presença do jogo aparecendo: segure Alt e passe o mouse na palavra Presença, na descrição de um item.'
   }
 } as const

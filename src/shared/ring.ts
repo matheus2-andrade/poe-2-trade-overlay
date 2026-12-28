@@ -1,12 +1,20 @@
-/* Anel que mostra no chão o alcance do Radiance. Só um desenho por cima da tela: nada é lido do jogo, por isso o tamanho
+/* Anéis que mostram no chão o alcance de habilidades centradas no personagem. Só um desenho por cima da tela: nada é lido do jogo, por isso o tamanho
  * depende do raio informado e de um ajuste feito uma vez, sobre um print, com o círculo de Presença que o próprio jogo mostra. */
 
-export interface RingSettings {
+export interface RingSkill {
+  name: string
   /** Raio da habilidade, em metros (2,4 no Radiance sem qualidade). */
   radius: number
-  /** Soma dos aumentos de Raio de Luz e de Área de Efeito, em %. */
+  /** Soma dos aumentos de área, em %. */
   increased: number
   color: string
+  /** Aparece quando o jogador liga os anéis. */
+  on: boolean
+}
+
+/** O ajuste do tamanho é da câmera, não da habilidade: vale para todos os anéis. */
+export interface RingSettings {
+  skills: RingSkill[]
   /** Pés do personagem, em fração da tela. */
   x: number
   y: number
@@ -23,9 +31,7 @@ export interface RingSettings {
 /* x, y e flat foram medidos em prints 1920×1080 do refúgio (as juntas do piso de pedra são quadradas).
  * metre é palpite: nenhum print tinha um tamanho conhecido. */
 export const DEFAULT_RING: RingSettings = {
-  radius: 2.4,
-  increased: 0,
-  color: '#7fe3ff',
+  skills: [{ name: 'Radiance', radius: 2.4, increased: 0, color: '#7fe3ff', on: true }],
   x: 0.5,
   y: 0.43,
   metre: 0.1,
@@ -48,7 +54,7 @@ export interface Size {
 }
 
 /** Aumento de área não é aumento de raio: 40% a mais de área dão 18% a mais de raio. */
-export const ringMetres = (r: Pick<RingSettings, 'radius' | 'increased'>): number => r.radius * Math.sqrt(1 + r.increased / 100)
+export const ringMetres = (r: Pick<RingSkill, 'radius' | 'increased'>): number => r.radius * Math.sqrt(1 + r.increased / 100)
 
 /** Ponto da tela para um lugar do chão, em metros a partir dos pés (para a direita e para perto da câmera). */
 export function groundPoint(s: RingShape, screen: Size, right: number, near: number): Point {
@@ -92,17 +98,38 @@ export function dragHandle(s: RingShape, screen: Size, metres: number, handle: R
 
 export const resize = (s: RingShape, factor: number): RingShape => ({ x: s.x, y: s.y, flat: s.flat, metre: clamp(s.metre * factor, ...METRE) })
 
+export const MAX_SKILLS = 8
+const COLORS = ['#7fe3ff', '#ffb35c', '#c59bff', '#8be28b', '#ff8fa3', '#f4f4f4', '#ffe45c', '#5c9bff']
+
+/** Linha nova, com uma cor que ainda não está em uso. */
+export function newSkill(skills: RingSkill[]): RingSkill {
+  return { name: '', radius: 3, increased: 0, color: COLORS.find((c) => !skills.some((s) => s.color === c)) ?? COLORS[0], on: true }
+}
+
+type Loose = Record<string, unknown>
+const loose = (value: unknown): Loose => (value && typeof value === 'object' ? (value as Loose) : {})
+const number = (n: unknown, min: number, max: number, fallback: number): number =>
+  typeof n === 'number' && Number.isFinite(n) ? clamp(n, min, max) : fallback
+
+function sanitizeSkill(value: unknown): RingSkill {
+  const v = loose(value)
+  const [base] = DEFAULT_RING.skills
+  return {
+    name: typeof v.name === 'string' ? v.name.trim().slice(0, 40) : '',
+    radius: number(v.radius, 0.5, 20, base.radius),
+    increased: number(v.increased, -90, 1000, base.increased),
+    color: typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : base.color,
+    on: v.on !== false
+  }
+}
+
 /** Arruma o que veio do arquivo ou da tela. */
 export function sanitizeRing(value: unknown): RingSettings {
-  const v = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof RingSettings, unknown>>
-  const num = (key: keyof RingSettings, min: number, max: number): number => {
-    const n = v[key]
-    return typeof n === 'number' && Number.isFinite(n) ? clamp(n, min, max) : (DEFAULT_RING[key] as number)
-  }
+  const v = loose(value)
+  const num = (key: 'x' | 'y' | 'metre' | 'flat' | 'reference', min: number, max: number): number => number(v[key], min, max, DEFAULT_RING[key])
   return {
-    radius: num('radius', 0.5, 20),
-    increased: num('increased', -90, 1000),
-    color: typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : DEFAULT_RING.color,
+    // Até a v0.26 o anel era só do Radiance, com o raio e a cor soltos.
+    skills: Array.isArray(v.skills) ? v.skills.slice(0, MAX_SKILLS).map(sanitizeSkill) : [sanitizeSkill({ ...v, name: 'Radiance', on: true })],
     x: num('x', 0, 1),
     y: num('y', 0, 1),
     metre: num('metre', ...METRE),

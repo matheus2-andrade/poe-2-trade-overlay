@@ -3,7 +3,7 @@
 import { rareFeatures, tradeCategory, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import { BY_ATTRIBUTE, POE2DB_PAGES } from './quick'
-import { readMods, type MatchedMod, type StatMatcher } from './tradeData'
+import { readMods, readOptions, type MatchedMod, type StatMatcher } from './tradeData'
 
 export type Side = 'p' | 's'
 /** [família, prefixo ou sufixo, nível, peso (0 = ninguém mediu), texto em inglês] */
@@ -211,7 +211,7 @@ export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMat
   const open = { p: Math.max(0, RARE_SIDE - used('p')), s: Math.max(0, RARE_SIDE - used('s')) }
   if (!open.p && !open.s) return 'full'
 
-  const opts = { preferLocal: item.hasLocalMods }
+  const opts = readOptions(item)
   const read = rows.map((r) => {
     const lines = rolled(r[4]).split('\n')
     return { row: r, lines, mods: readMods(lines, english, opts).mods }

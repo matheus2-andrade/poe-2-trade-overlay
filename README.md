@@ -14,7 +14,7 @@ Overlay de preços para **Path of Exile 2**, com preços do [poe.ninja](https://
 | **F5** | Envia `/hideout` no chat |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
 | **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |
-| **F6** | Mostra ou esconde o anel com o alcance do Radiance |
+| **F6** | Mostra ou esconde os anéis com o alcance das habilidades |
 | **Alt+F6** | Tira um print e abre o ajuste do tamanho do anel |
 
 A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
@@ -37,9 +37,7 @@ Em Divine; se não chega a 1 Divine, em Caos; se não chega a 1 Caos, em Exalted
 
 ### Visual
 
-As cores, as fontes e as etiquetas ficam em `src/renderer/src/styles.css`. Vinho é a cor da marca e do que se destaca; dourado fica de fora, porque é a cor da interface do jogo. Nas etiquetas do baú e do inventário, a moeda decide o peso: Divine em fundo claro, Caos em fundo escuro, Exalted apagado e a melhor recompensa em vinho.
-
-O ícone é desenho próprio (`build/icon.svg`, e `build/icon-small.svg` até 24 px), sem material do jogo. A fonte é a [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), com licença OFL em `src/renderer/src/fonts/OFL.txt`.
+As regras de cores, letras, componentes e textos, com a fonte de cada uma, estão no [guia de design](docs/DESIGN.md). Toda função nova segue esse guia. A fonte do app é a [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), com licença OFL em `src/renderer/src/fonts/OFL.txt`.
 
 ## Estado atual: fase 2 (preço com Ctrl+D)
 
@@ -57,6 +55,9 @@ O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 E
 - **Raros e mágicos:** a mesma categoria de item (não só a mesma base), DPS da arma, defesas da peça com 20% de qualidade, vida total, resistência elemental total e os outros mods. Mana, atributos, precisão, atordoamento e parecidos pesam menos: contam, mas basta o outro item ter 60% deles. Só saem da busca na comparação mais folgada, e a etiqueta avisa.
 - **Bases brancas:** a mesma base, com nível do item igual ou maior (até 82, ou 81 em varinhas e cajados, porque acima disso não há mods melhores). Qualidade acima de 20% e soquetes acima do normal também contam.
 - Com menos de 3 anúncios assim, a busca aceita itens um pouco piores e depois bem piores, usa a mediana deles e marca o valor como **mínimo**. O nível da habilidade e a corrupção nunca são afrouxados.
+- Runas entram na primeira comparação (nos únicos, só as que dão nível ou liberam mods). Se faltarem anúncios, saem da busca e a etiqueta diz quais são: elas valem à parte.
+- Antes de aceitar que falte um mod, a busca de raros tenta itens com todos os mods e valores até 40% menores.
+- Únicos com mods sorteados (Pale Sovereign's Demand): a combinação exata raramente está à venda, então o app busca cada grupo de mods e usa o mais caro. Isso costuma gastar 4 buscas do limite do trade.
 - São até 3 comparações por aperto (o dobro de buscas quando há milhares de anúncios, porque aí só os do último dia vêm na ordem certa). O mesmo item fica guardado por 10 minutos.
 - Sem resposta do trade, um único mostra o preço médio da tabela, com esse aviso. Nas leituras de tela (Ctrl+Shift+D) os únicos aparecem com **~**, que é essa média.
 
@@ -100,13 +101,13 @@ Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Rar
 
 Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, abra o inventário e aperte **Ctrl+Shift+M** de novo: o mapa é encerrado e o lucro aparece. No meio do mapa, **Ctrl+Shift+D** mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 
-### Anel do Radiance
+### Anéis de alcance
 
-**F6** liga e desliga um anel no chão em volta do personagem, com o alcance do Radiance. O app não lê a posição nem o equipamento: o raio (2,4 m, mais a qualidade) e os aumentos de Raio de Luz e Área de Efeito são informados na aba **Radiance**. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
+**F6** liga e desliga os anéis no chão em volta do personagem, um para cada habilidade ligada na aba **Alcance** (até 8). Servem para habilidades centradas no personagem. O app não lê a posição nem o equipamento: o nome, o raio e os aumentos de área são informados pelo jogador, e o ajuste do tamanho vale para todas. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
 
 O tamanho de 1 metro na tela é uma estimativa até o ajuste ser feito. Com o inventário aberto, segure Alt e passe o mouse na palavra Presença, na descrição de um item: o jogo mostra um círculo de 4 m. Aperte **Alt+F6** e, sobre o print, faça o anel amarelo coincidir com ele. A inclinação da câmera e a perspectiva saíram das juntas do piso em prints 1920×1080 (`src/shared/ring.ts`).
 
-O anel some quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
+Os anéis somem quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
 
 ### Potencial de crafting
 
@@ -123,7 +124,9 @@ As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of 
 
 ### Checar atualizações
 
-O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
+O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e avisa que tem versão nova, com o que mudou desde a versão instalada. Dá para atualizar na hora ou adiar para o dia seguinte; nada é instalado sem o clique. Com a janela na bandeja, o aviso vem pelo Windows, e nunca durante o jogo. Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
+
+O texto do aviso sai do `CHANGELOG.md`: a cada versão, escreva as novidades nele ao subir o número no `package.json` (um teste confere).
 
 ## Fase 1 (módulo de preços)
 

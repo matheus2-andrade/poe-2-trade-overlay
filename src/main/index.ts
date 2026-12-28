@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
@@ -16,10 +16,11 @@ import { missingText, tabHasItems, valueStash, type StashPrices } from '../share
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { endMap, openMap, readDuringMap, readInventory, startMap } from '../shared/mapSession'
-import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
+import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
+import { isSnoozed } from '../shared/changelog'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
-import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
+import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
 import { AdjustWindow } from './adjustWindow'
 import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
@@ -42,6 +43,8 @@ const APP_UA = `vaalet/${app.getVersion()} (uso pessoal)`
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
+// Guardado aqui para o clique continuar valendo enquanto o aviso está na central do Windows.
+let updateNotice: Notification | null = null
 
 // Antes de abrir qualquer arquivo: traz os dados de quando o app tinha outro nome.
 copyOldData(app.getPath('appData'), app.getPath('userData'))
@@ -210,7 +213,7 @@ async function onAdjustStart(id: number): Promise<AdjustStart> {
   current.url = result.url
   const c = result.compared
   if (!c) return { result }
-  return { result, rows: adjustRows(current.item, c.features, c.basis), oneMissing: c.basis === 'loose' && startStep(current.item, c.features, c.basis).missing === 1 }
+  return { result, rows: adjustRows(current.item, c.features, c.step), oneMissing: startStep(current.item, c.features, c.step).missing === 1 }
 }
 
 async function onAdjustSearch(search: AdjustSearch): Promise<TradeResult> {
@@ -266,7 +269,7 @@ function cleanCapture(): Promise<Capture | null> {
 
 const NO_CAPTURE = 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)'
 
-/** Atalhos do anel do Radiance. O ajuste tira um print por aperto, como as outras leituras. */
+/** Atalhos dos anéis de alcance. O ajuste tira um print por aperto, como as outras leituras. */
 async function onRingKey(action: RingAction): Promise<void> {
   if (ringOverlay.adjusting) return
   if (action === 'toggle') return ringOverlay.toggle(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds)
@@ -514,8 +517,7 @@ async function onScreenKey(): Promise<void> {
   // Abas especiais, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
   const snap = prices.state.snapshot
-  const found = findStashTab(img, img.height / 1080)
-  const fit = found && tabHasItems(img, found, icons.matcher) ? found : null
+  const fit = findStashTabs(img, img.height / 1080).find((f) => tabHasItems(img, f, icons.matcher)) ?? null
   const grids = findItemGrids(img, cellFor(img.height))
   if (!snap && (fit || grids.length)) {
     await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
@@ -709,9 +711,10 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     const syncMs = Date.now() - syncStart
     const started = Date.now()
     const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
-    const fit = findStashTab(img, 1)
-    if (!fit) throw new Error('nenhuma aba conhecida encontrada')
-    if (!tabHasItems(img, fit, icons.matcher)) throw new Error(`os ícones não são os da aba ${fit.kind}`)
+    const fits = findStashTabs(img, 1)
+    if (!fits.length) throw new Error('nenhuma aba conhecida encontrada')
+    const fit = fits.find((f) => tabHasItems(img, f, icons.matcher))
+    if (!fit) throw new Error(`os ícones não são os da aba ${fits.map((f) => f.kind).join(', ')}`)
     const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
     const ms = Date.now() - started
     // Confere também os espaços fixos: o ícone de lá tem que ser o do item esperado.
@@ -780,7 +783,7 @@ function createWindow(): void {
     minWidth: 720,
     minHeight: 480,
     title: 'Vaalet',
-    backgroundColor: '#1e1c20',
+    backgroundColor: '#18191d',
     icon: resource('window.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }
@@ -804,6 +807,15 @@ function showWindow(): void {
   if (!win) createWindow()
   win!.show()
   win!.focus()
+}
+
+/** Com a janela na bandeja, um aviso do Windows leva até as novidades. Durante o jogo, elas esperam a janela ser aberta. */
+function notifyUpdate(version: string): void {
+  if (win?.isVisible() || isSnoozed(settings.get().updateSnooze, version, Date.now())) return
+  if (!Notification.isSupported() || (process.platform === 'win32' && gameInFront())) return
+  updateNotice = new Notification({ title: `Vaalet ${version} está pronto`, body: 'Clique para ver o que mudou.' })
+  updateNotice.on('click', showWindow)
+  updateNotice.show()
 }
 
 function openTab(tab: TabId): void {
@@ -876,7 +888,10 @@ function registerIpc(): void {
     win?.webContents.send('prices:state', state)
     if (state.status.state === 'idle') void loadNames()
   })
-  updater.on('state', (state) => win?.webContents.send('update:state', state))
+  updater.on('state', (state: UpdateState) => {
+    win?.webContents.send('update:state', state)
+    if (state.state === 'ready') notifyUpdate(state.version)
+  })
 }
 
 const selfTest = process.argv.indexOf('--ocr-selftest')

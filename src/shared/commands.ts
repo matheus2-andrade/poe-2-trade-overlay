@@ -8,6 +8,8 @@ export interface Command {
   action?: string
   title: string
   description: string
+  /** Detalhes que só aparecem quando o jogador abre a explicação. */
+  more?: string
   /** O que o mesmo atalho faz em cada tela do jogo. */
   cases?: { where: string; result: string }[]
 }
@@ -39,18 +41,23 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
           keys: ['Ctrl', priceKey],
           title: 'Ver o preço de um item',
           description:
-            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item e se não compensa. Ela faz até 5 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
+            'Com o mouse sobre o item. Mostra por quanto vender e quanto custam os itens parecidos.',
+          more:
+            'Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item e se não compensa. Ela faz até 5 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
         },
         {
           keys: ['Ctrl', 'Alt', priceKey],
           title: 'Ajustar a busca de um item',
           description:
-            'Com o mouse sobre o item. Abre uma janela já na busca que deu resultado, onde dá para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
+            'Com o mouse sobre o item. Abre uma janela para escolher o que conta no preço e ver os anúncios mais baratos.',
+          more:
+            'A janela abre na busca que deu resultado. Nela dá para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
         },
         {
           keys: ['Ctrl', 'Shift', priceKey],
           title: 'Ver os preços de tudo que está aberto',
-          description: 'O app reconhece sozinho as janelas abertas e mostra todas de uma vez. Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',
+          description: 'Reconhece sozinho as janelas abertas e mostra todas de uma vez. Deixe o mouse fora dos itens, para a descrição deles não cobrir nada.',
+          more: 'Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted.',
           cases: [
             { where: 'Inventário', result: 'valor de cada item, total e lucro do mapa atual; ~ é o preço médio de um único, sem olhar os atributos' },
             { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa' },
@@ -65,7 +72,8 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
         {
           keys: ['Ctrl', 'Shift', mapKey],
           title: 'Começar ou encerrar um mapa',
-          description: `Com o inventário aberto. O primeiro aperto começa o mapa; o seguinte, antes de guardar os itens no baú, encerra e mostra o lucro. No meio do mapa, Ctrl+Shift+${priceKey} mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro.`
+          description: `Com o inventário aberto. O primeiro aperto começa o mapa; o seguinte, antes de guardar os itens no baú, encerra e mostra o lucro.`,
+          more: `No meio do mapa, Ctrl+Shift+${priceKey} mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro.`
         },
         {
           keys: ['Esc'],

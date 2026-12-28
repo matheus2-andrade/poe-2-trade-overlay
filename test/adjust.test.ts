@@ -46,10 +46,10 @@ describe('janela ajustável', () => {
   })
 
   it('abre na comparação que deu resultado', () => {
-    const near = adjustRows(ring, features, 'near')
+    const near = adjustRows(ring, features, 1)
     expect([near[0].min, near[1].max]).toEqual([75, -15])
-    const loose = adjustRows(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose')
-    expect(startStep(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 'loose').missing).toBe(1)
+    const loose = adjustRows(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 3)
+    expect(startStep(ring, [...features, { id: 'explicit.x', kind: 'stat', label: '', value: 10 }], 3).missing).toBe(1)
     expect(loose.every((r, i) => r.on === !features[i]?.minor)).toBe(true)
     const q = buildAdjustedQuery(ring, features, { rows: near, ...all, oneMissing: true }, base) as any
     expect(q.query.stats[0]).toMatchObject({ type: 'count', value: { min: 3 } })

@@ -4,7 +4,7 @@ import { baseFeatures, rareFeatures, tradeCategory, uniqueFeatures, type Feature
 import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
-import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
+import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, readOptions, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
 import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
@@ -172,7 +172,7 @@ export class TradeClient {
   /** Os atributos que contam no preço e a base do item. Precisa dos dados da língua (ensureData). */
   describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string } {
     if (item.rarity === 'Normal') return { features: baseFeatures(item), unread: 0, baseType: item.name }
-    const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], { preferLocal: item.hasLocalMods })
+    const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], readOptions(item))
     const unique = item.rarity === 'Unique'
     return {
       features: unique ? uniqueFeatures(item, mods) : rareFeatures(item, mods),
@@ -258,8 +258,10 @@ export class TradeClient {
 
     const steps = stepsFor(item, features)
     let better: Listings | null = null
-    let last: { r: Listings; basis: Comparison['basis'] } | null = null
+    let last: { r: Listings; i: number } | null = null
     for (const [i, step] of steps.entries()) {
+      // Já há preço com todos os mods menos um: quem só tem um deles vale menos.
+      if (step.basis === 'part' && last && last.r.total >= ENOUGH && steps[last.i].basis === 'part' && step.features.length < steps[last.i].features.length) break
       // Sem folga no limite do trade: mostra o que já achou.
       if (i > 0 && this.waitSeconds() > 0) break
       const r = await run(step.features, step)
@@ -268,15 +270,23 @@ export class TradeClient {
         return r
       }
       if (i === 0) better = r
-      if (!last || r.total > last.r.total) last = { r, basis: step.basis }
+      if (step.basis === 'part') {
+        // O seu item tem tudo o que cada grupo destes tem: vale pelo menos o mais caro deles.
+        // Com um ou dois anúncios, o preço é o que um vendedor quis pedir: só serve se não houver outro.
+        const rank = (x: Listings): number => (x.total >= ENOUGH ? 1e12 : 0) + (x.suggested ?? 0)
+        if (r.total && (!last || steps[last.i].basis !== 'part' || rank(r) > rank(last.r))) last = { r, i }
+        continue
+      }
+      if (!last || r.total > last.r.total) last = { r, i }
       if (r.total >= ENOUGH) break
     }
-    const { r, basis } = last!
-    const compared: Comparison = { basis, features, weak: steps.find((s) => s.basis === basis)!.features.filter((f) => f.minor).length, unread }
+    const { r, i } = last!
+    const { basis } = steps[i]
+    const compared: Comparison = { basis, step: i, features, weak: steps[i].features.filter((f) => f.minor && !f.addon).length, unread }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.
-    return { ...r, suggested: settle(r.median, better.suggested), compared }
+    return { ...r, suggested: settle(basis === 'part' ? r.suggested : r.median, better.suggested), compared }
   }
 
   private async runSearch(

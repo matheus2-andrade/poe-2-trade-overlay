@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { MapLog } from '../../shared/mapSession'
+import { isSnoozed, SNOOZE_MS } from '../../shared/changelog'
 import { ratesOf } from '../../shared/money'
 import { TABS, type PriceState, type Settings, type TabId, type UpdateState } from '../../shared/types'
 import mark from './mark.svg'
 import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
 import { Maps } from './Maps'
+import { NavIcon } from './NavIcon'
 import { DEFAULT_FILTERS, Prices } from './Prices'
 import { Quick } from './Quick'
-import { Radiance } from './Radiance'
+import { Range } from './Range'
 import { SettingsPage } from './SettingsPage'
+import { UpdateDialog } from './UpdateDialog'
 
-const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Radiance', maps: 'Lucro por mapa', settings: 'Configurações' }
+const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', settings: 'Configurações' }
 
 export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabId>('prices')
@@ -22,6 +25,8 @@ export function App(): React.JSX.Element {
   const [version, setVersion] = useState('')
   const [maps, setMaps] = useState<MapLog | null>(null)
   const [update, setUpdate] = useState<UpdateState>({ state: 'idle' })
+  const [showNotes, setShowNotes] = useState(false)
+  const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
     void window.overlay.getState().then(setState)
@@ -41,12 +46,32 @@ export function App(): React.JSX.Element {
     return () => off.forEach((f) => f())
   }, [])
 
+  // A janela pode ficar dias aberta: o aviso adiado volta sem precisar reabrir o app.
+  useEffect(() => {
+    const tick = (): void => setNow(Date.now())
+    const timer = setInterval(tick, 5 * 60_000)
+    window.addEventListener('focus', tick)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', tick)
+    }
+  }, [])
+
   const snap = state?.snapshot
   const status = state?.status
   const save = async (patch: Partial<Settings>): Promise<void> => setSettings(await window.overlay.setSettings(patch))
 
+  const ready = update.state === 'ready' ? update : null
+  const asking = ready && settings && (showNotes || !isSnoozed(settings.updateSnooze, ready.version, now))
+  const postpone = (version: string): void => {
+    setShowNotes(false)
+    setNow(Date.now())
+    void save({ updateSnooze: { version, until: Date.now() + SNOOZE_MS } })
+  }
+
   return (
     <div className="app">
+      {asking && <UpdateDialog update={ready} installed={version} onPostpone={() => postpone(ready.version)} />}
       <aside className="rail">
         <h1>
           <img src={mark} alt="" />
@@ -60,11 +85,11 @@ export function App(): React.JSX.Element {
       </aside>
 
       <div className="content">
-        {update.state === 'ready' && (
+        {ready && (
           <div className="banner action">
-            <span>A versão {update.version} está pronta.</span>
-            <button className="small" onClick={() => void window.overlay.installUpdate()}>
-              Reiniciar e atualizar
+            <span>A versão {ready.version} está pronta.</span>
+            <button className="ghost small" onClick={() => setShowNotes(true)}>
+              Ver novidades e atualizar
             </button>
           </div>
         )}
@@ -83,11 +108,12 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
+        {tab !== 'prices' && <h2 className="page-title">{TAB_NAMES[tab]}</h2>}
         <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
           {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
           {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
           {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
-          {tab === 'ring' && settings && <Radiance settings={settings} save={save} />}
+          {tab === 'ring' && settings && <Range settings={settings} save={save} />}
           {tab === 'maps' && settings && maps && <Maps log={maps} rates={ratesOf(snap)} settings={settings} />}
           {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
         </main>
@@ -109,6 +135,7 @@ function Tabs({ tab, setTab }: { tab: TabId; setTab: (t: TabId) => void }): Reac
     <div className="tabs" role="tablist" aria-orientation="vertical" onKeyDown={onKeyDown}>
       {TABS.map((t) => (
         <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="panel" tabIndex={t === tab ? 0 : -1} onClick={() => setTab(t)}>
+          <NavIcon tab={t} />
           {TAB_NAMES[t]}
         </button>
       ))}

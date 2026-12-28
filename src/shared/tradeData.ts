@@ -2,6 +2,7 @@
  * Servem para traduzir nomes do cliente em português e para reconhecer os mods. */
 
 import { alignNames } from './alignNames'
+import type { ParsedItem } from './itemText'
 
 export interface TradeItemEntry {
   type: string
@@ -112,6 +113,8 @@ export interface StatMatcher {
   local: boolean
 }
 
+/** Locais só nas armas: precisão, velocidade de ataque e Golpe Aniquilador. Em luvas ou elmos, o mesmo texto é o stat global. */
+const WEAPON_LOCAL = new Set(['stat_691932474', 'stat_210067635', 'stat_1574531783'])
 const LOCAL_SUFFIX = /\s*\((local|Local)\)$/
 
 const NUM = '([+-]?\\d+(?:[.,]\\d+)?)'
@@ -169,18 +172,30 @@ const SUFFIX_GROUP: [RegExp, string][] = [
 const GROUPS = ['explicit', 'implicit', 'desecrated', 'fractured', 'crafted', 'rune', 'enchant', 'skill']
 /** Grupos em que ainda procurar quando o mod não está no grupo indicado pelo item. */
 const FALLBACK: Record<string, string[]> = { desecrated: ['explicit'], fractured: ['explicit'], crafted: ['explicit'], explicit: ['enchant'] }
+/** Na cópia detalhada, os mods sem número terminam com um aviso: "Grants Greater Arcana Affinity — Unscalable Value". */
+const DASH_NOTE = /\s+[—–]\s.*$/
 const GRANTS_SKILL = /^(Grants Skill|Concede Habilidade):/i
 const RANGE = /\((-?\d+(?:[.,]\d+)?)-(-?\d+(?:[.,]\d+)?)\)/g
 const toNum = (s: string): number => parseFloat(s.replace(',', '.'))
 const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length
 
+export interface ReadOptions {
+  /** Arma ou armadura: prefere os stats da própria peça. */
+  preferLocal?: boolean
+  /** A peça é uma arma. Sem isto, vale o mesmo que preferLocal. */
+  weapon?: boolean
+}
+
+/** Como ler os mods de um item. */
+export const readOptions = (item: Pick<ParsedItem, 'hasLocalMods' | 'weapon'>): ReadOptions => ({ preferLocal: item.hasLocalMods, weapon: !!item.weapon })
+
 /** Reconhece as linhas de mods do item e devolve o id do stat, o valor e a faixa da rolagem. */
-export function matchMods(lines: string[], matchers: StatMatcher[], opts: { preferLocal?: boolean } = {}): MatchedMod[] {
+export function matchMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): MatchedMod[] {
   return readMods(lines, matchers, opts).mods
 }
 
 /** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. */
-export function readMods(lines: string[], matchers: StatMatcher[], opts: { preferLocal?: boolean } = {}): { mods: MatchedMod[]; unread: string[] } {
+export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): { mods: MatchedMod[]; unread: string[] } {
   const out: MatchedMod[] = []
   const unread: string[] = []
   const byId = new Map<string, MatchedMod>()
@@ -189,7 +204,7 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
 
   const clean = (raw: string): { line: string; ranges: [number, number][] } => {
     const ranges = [...raw.matchAll(RANGE)].map((m): [number, number] => [toNum(m[1]), toNum(m[2])])
-    return { line: normLine(raw.replace(RANGE, '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')), ranges }
+    return { line: normLine(raw.replace(DASH_NOTE, '').replace(RANGE, '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')), ranges }
   }
 
   const tryLine = (line: string, ranges: [number, number][], groups: string[]): boolean => {
@@ -199,7 +214,8 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: { prefe
       for (const [text, sign] of candidates) {
         // Mesmo texto pode existir como stat global e local; armas e armaduras usam o local.
         const hits = matchers.filter((m) => m.group === group && m.regex.test(text))
-        hits.sort((a, b) => Number(b.local === !!opts.preferLocal) - Number(a.local === !!opts.preferLocal))
+        const local = !!opts.preferLocal && (opts.weapon !== false || !hits.some((m) => m.local && WEAPON_LOCAL.has(m.id.slice(m.id.indexOf('.') + 1))))
+        hits.sort((a, b) => Number(b.local === local) - Number(a.local === local))
         const m = hits[0]
         if (!m) continue
         const nums = m.regex.exec(text)!.slice(1).map(toNum).filter((n) => Number.isFinite(n))

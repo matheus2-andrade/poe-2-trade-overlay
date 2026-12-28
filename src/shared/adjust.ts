@@ -3,7 +3,7 @@ import { rollQuality, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import type { Rates } from './money'
 import { bound, buildFeatureQuery, MAX_FILTERS, stepsFor, type Step } from './tradeQuery'
-import type { Comparison, TradeResult } from './types'
+import type { TradeResult } from './types'
 
 export { MAX_FILTERS }
 
@@ -55,12 +55,11 @@ export interface AdjustStart {
 export type AdjustResult = Exclude<TradeResult, { kind: 'searching' }>
 
 /** A comparação do Ctrl+letra que deu resultado, para a janela abrir nela. */
-export const startStep = (item: ParsedItem, features: Feature[], basis: Comparison['basis'] = 'equal'): Step =>
-  stepsFor(item, features).find((s) => s.basis === basis)!
+export const startStep = (item: ParsedItem, features: Feature[], step = 0): Step => stepsFor(item, features)[step]
 
 /** O que entrou na comparação vem marcado, com os mesmos limites. */
-export function adjustRows(item: ParsedItem, features: Feature[], basis?: Comparison['basis']): AdjustRow[] {
-  const step = startStep(item, features, basis)
+export function adjustRows(item: ParsedItem, features: Feature[], index?: number): AdjustRow[] {
+  const step = startStep(item, features, index)
   const used = step.features.slice(0, MAX_FILTERS)
   return features.map((f) => {
     const limits: { min?: number; max?: number } = bound(f, step.slack) ?? {}

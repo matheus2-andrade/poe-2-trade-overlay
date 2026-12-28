@@ -1,0 +1,23 @@
+# Novidades
+
+O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
+
+## 0.28.0
+
+- **Preços mais fáceis de ler no jogo.** Todas as etiquetas têm o mesmo fundo escuro, com letra maior e uma cor para cada moeda. A melhor recompensa ganha uma estrela.
+- **Janela reorganizada.** Menu com ícones, opções agrupadas e explicações longas que só abrem quando você clica.
+- **Alcance de qualquer habilidade.** A aba Radiance virou Alcance e desenha até 8 anéis, cada um com nome, raio e cor. O ajuste que você já fez continua valendo.
+- **Abas do baú com poucas pilhas.** Abismo, Essências, Expedição e Aprimoramentos às vezes não mostravam nenhum valor, dependendo de quais espaços estavam ocupados. Agora aparecem, com o jogo em português ou em inglês.
+- **Preço de itens raros bons.** As runas de nível e as que liberam mods agora contam, e um item forte em tudo é comparado com outros que têm os mesmos mods. Antes ele podia sair por uma fração do valor.
+- **Preço das joias com mods sorteados.** O Pale Sovereign's Demand agora é avaliado pelas afinidades que tem, e não pelo preço médio.
+- **Precisão e velocidade de ataque em luvas.** O app procurava esses atributos do jeito errado e não achava itens parecidos.
+- **Aviso de versão nova.** O app mostra o que mudou e deixa você atualizar na hora ou adiar.
+
+## 0.27.0
+
+- **Visual e ícone novos.** Uma etiqueta de preço com gravata-borboleta no lugar do ícone antigo.
+
+## 0.26.0
+
+- **Atualização sem token.** O app não pede mais nada do GitHub para se atualizar.
+- **Dica de crafting desligada por padrão.** Quem quiser usar liga em Configurações.

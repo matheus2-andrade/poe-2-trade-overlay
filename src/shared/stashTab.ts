@@ -280,36 +280,49 @@ const MAX_HIDDEN_SPARSE = 0.15
 /** Um encaixe possível, com o que decide entre dois deles. */
 interface Candidate {
   fit: TabFit
-  share: number
   hidden: number
 }
 
+/** Quantos encaixes vale a pena conferir pelos ícones. */
+const MAX_FITS = 6
+
+/** O encaixe mais provável de `findStashTabs`. */
+export function findStashTab(img: Img, uiScale?: number): TabFit | null {
+  return findStashTabs(img, uiScale)[0] ?? null
+}
+
 /**
- * Procura no print uma aba de desenho conhecido. Devolve null nas outras: abas especiais têm espaços
- * do mesmo tamanho e distância, e um encaixe parcial cobraria um item pelo preço de outro.
+ * Procura no print as abas de desenho conhecido, da mais para a menos provável. Vazio nas outras: abas especiais têm
+ * espaços do mesmo tamanho e distância, e um encaixe parcial cobraria um item pelo preço de outro. Pelo mesmo motivo,
+ * poucas pilhas podem caber em mais de um lugar da mesma aba: quem chama confere os ícones com `tabHasItems`.
  *
  * `uiScale` é a altura da tela dividida por 1080. Com ela, abas com menos de quatro pilhas também são achadas.
  */
-export function findStashTab(img: Img, uiScale?: number): TabFit | null {
+export function findStashTabs(img: Img, uiScale?: number): TabFit[] {
   const squares = navySquares(navyMask(img), img.width, img.height)
   const kinds = Object.keys(TABS) as TabKind[]
-  const full = kinds.flatMap((kind) => fitTab(img, squares, kind) ?? [])
-  if (full.length) {
-    return full.reduce((a, b) => (b.fit.matched - a.fit.matched || a.hidden - b.hidden) > 0 ? b : a).fit
+  const full = kinds.flatMap((kind) => fitTab(img, squares, kind))
+  const sparse = uiScale ? kinds.flatMap((kind) => fitSparse(img, squares, kind, uiScale)) : []
+  const out: TabFit[] = []
+  for (const { fit } of [...full.sort(byScore), ...sparse.sort(byScore)]) {
+    const near = 5 * fit.scale
+    if (!out.some((o) => o.kind === fit.kind && Math.abs(o.x - fit.x) < near && Math.abs(o.y - fit.y) < near)) out.push(fit)
   }
-  if (!uiScale) return null
-  const sparse = kinds.flatMap((kind) => fitSparse(img, squares, kind, uiScale) ?? [])
-  return sparse.length ? sparse.reduce((a, b) => (b.hidden < a.hidden ? b : a)).fit : null
+  return out.slice(0, MAX_FITS)
 }
 
-/** Parte dos espaços sem moldura à vista; para de contar quando passa de `max`. */
-function hiddenShare(img: Img, fit: TabFit, max: number): number {
-  const { slots } = TABS[fit.kind]
+/** Pilha no lugar conta a favor; moldura que devia estar ali e não está, contra. */
+const scoreOf = (c: Candidate): number => c.fit.matched - c.hidden
+const visible = (c: Candidate): number => TABS[c.fit.kind].slots.length - c.hidden
+const byScore = (a: Candidate, b: Candidate): number => scoreOf(b) - scoreOf(a) || visible(b) - visible(a)
+
+/** Quantos espaços não têm moldura à vista; null quando passa de `max`. */
+function countHidden(img: Img, fit: TabFit, max: number): number | null {
   let hidden = 0
-  for (const s of slots) {
-    if (slotState(img, slotRect(fit, s), fit.scale) === 'hidden' && ++hidden > max * slots.length) return 1
+  for (const s of TABS[fit.kind].slots) {
+    if (slotState(img, slotRect(fit, s), fit.scale) === 'hidden' && ++hidden > max) return null
   }
-  return hidden / slots.length
+  return hidden
 }
 
 /** Em volta, inclusive à esquerda do primeiro espaço, quase todo quadrado azul tem que cair num espaço conhecido. */
@@ -319,17 +332,11 @@ function shareInside(same: Rect[], pairs: Pair[], at: { x: number; y: number; sc
   return pairs.length / Math.max(1, inside)
 }
 
-function fitTab(img: Img, squares: Rect[], kind: TabKind): Candidate | null {
+function fitTab(img: Img, squares: Rect[], kind: TabKind): Candidate[] {
   const { slots } = TABS[kind]
   // Muitos pares levam ao mesmo encaixe, e conferir as molduras é a parte demorada.
-  const checked = new Map<string, number>()
-  const hiddenIn = (fit: TabFit): number => {
-    const key = `${Math.round(fit.x)},${Math.round(fit.y)},${fit.scale.toFixed(2)}`
-    let share = checked.get(key)
-    if (share === undefined) checked.set(key, (share = hiddenShare(img, fit, MAX_HIDDEN)))
-    return share
-  }
-  let best: Candidate | null = null
+  const checked = new Map<string, Candidate | null>()
+  let best = 0
   for (const scale of new Set(squares.map((s) => (s.width + s.height) / 2 / SLOT))) {
     const same = squares.filter((s) => Math.abs((s.width + s.height) / 2 / SLOT / scale - 1) < 0.05)
     if (same.length < MIN_PAIRS) continue
@@ -339,21 +346,24 @@ function fitTab(img: Img, squares: Rect[], kind: TabKind): Candidate | null {
         const ox = a.x - slot.x * scale
         const oy = a.y - slot.y * scale
         const pairs = pairUp(slots, same, ox, oy, scale, tol)
-        if (pairs.length < MIN_PAIRS || (best && pairs.length < best.fit.matched)) continue
+        if (pairs.length < MIN_PAIRS || pairs.length < best) continue
         const at = refine(pairs) ?? { x: ox, y: oy, scale }
-        const share = shareInside(same, pairs, at)
-        if (share < 0.8 || (best && pairs.length === best.fit.matched && share <= best.share)) continue
+        if (shareInside(same, pairs, at) < 0.8) continue
+        const key = `${Math.round(at.x)},${Math.round(at.y)},${at.scale.toFixed(2)},${pairs.length}`
+        if (checked.has(key)) continue
         const fit: TabFit = { kind, ...at, matched: pairs.length }
-        const hidden = hiddenIn(fit)
-        if (hidden <= MAX_HIDDEN) best = { fit, share, hidden }
+        const hidden = countHidden(img, fit, MAX_HIDDEN * slots.length)
+        const found = hidden === null ? null : { fit, hidden }
+        checked.set(key, found)
+        if (found) best = Math.max(best, scoreOf(found))
       }
     }
   }
-  return best
+  return [...checked.values()].filter((c) => c !== null)
 }
 
 /** Aba com poucas pilhas: a escala vem da tela, e cada pilha é testada em cada espaço. */
-function fitSparse(img: Img, squares: Rect[], kind: TabKind, uiScale: number): Candidate | null {
+function fitSparse(img: Img, squares: Rect[], kind: TabKind, uiScale: number): Candidate[] {
   const { slots, text } = TABS[kind]
   const scale = uiScale / text
   const side = SLOT * scale
@@ -361,19 +371,18 @@ function fitSparse(img: Img, squares: Rect[], kind: TabKind, uiScale: number): C
   const same = squares
     .filter((s) => Math.abs((s.width + s.height) / 2 / side - 1) < 0.08)
     .map((s) => ({ x: s.x + (s.width - side) / 2, y: s.y + (s.height - side) / 2, width: side, height: side }))
-  let best: Candidate | null = null
+  const out: Candidate[] = []
   for (const a of same) {
     for (const slot of slots) {
       const at = { x: a.x - slot.x * scale, y: a.y - slot.y * scale, scale }
       const pairs = pairUp(slots, same, at.x, at.y, scale, 3 * scale)
-      const share = shareInside(same, pairs, at)
-      if (share < 0.8) continue
+      if (shareInside(same, pairs, at) < 0.8) continue
       const fit: TabFit = { kind, ...at, matched: pairs.length }
-      const hidden = hiddenShare(img, fit, best ? best.hidden : MAX_HIDDEN_SPARSE)
-      if (hidden <= MAX_HIDDEN_SPARSE && (!best || hidden < best.hidden)) best = { fit, share, hidden }
+      const hidden = countHidden(img, fit, MAX_HIDDEN_SPARSE * slots.length)
+      if (hidden !== null) out.push({ fit, hidden })
     }
   }
-  return best
+  return out
 }
 
 type Pair = { s: Rect; slot: TabSlot }

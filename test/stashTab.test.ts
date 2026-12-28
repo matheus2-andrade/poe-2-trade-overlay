@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type TabSlot, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -360,6 +360,87 @@ describe('outras sub-abas de Aprimoramentos', () => {
     expect(missingText(report)).toEqual([])
     expect(report.stacks.find((s) => s.item === 'Ancient Rune of Splinters')?.count).toBe(6)
     expect(report.exalted).toBe(subs.ancient.counts.reduce((t, n) => t + n, 0))
+  })
+})
+
+describe('jogo em inglês (prints de um amigo do Matheus, reduzidos para 1600x899)', () => {
+  const readTab = (file: string, kind: TabKind): Record<string, unknown> => {
+    const img = load(file)
+    const f = findStashTab(img)!
+    expect(f.kind).toBe(kind)
+    return Object.fromEntries(
+      TABS[kind].slots.flatMap((s: TabSlot) => {
+        const state = slotState(img, slotRect(f, s), f.scale)
+        return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
+      })
+    )
+  }
+
+  it('lê a aba do Abismo, em que as pilhas também cabem uma coluna para o lado', () => {
+    expect(readTab('aba-abismo-en.png', 'abyss')).toEqual({
+      'Preserved Jawbone': 6,
+      'Preserved Collarbone': 1,
+      'Preserved Rib': 8,
+      'Omen of the Sovereign': 46,
+      'Omen of the Liege': 5,
+      'Omen of Putrefaction': 3
+    })
+  })
+
+  it('lê a aba de essências, em que as pilhas também cabem duas linhas abaixo', () => {
+    /** Greater e Perfect; null = o print reduzido borrou o número. */
+    const counts: Record<string, (number | null)[]> = {
+      'the Body': [37, 6],
+      'the Mind': [7, 8],
+      Enhancement: [20, 6],
+      Flames: [5, 3],
+      Insulation: [7, 3],
+      Ice: [8, 1],
+      Thawing: [10, 4],
+      Electricity: [5, 4],
+      Grounding: [9, 1],
+      Ruin: [5],
+      Command: [7, null],
+      Abrasion: [12, 4],
+      Sorcery: [9, 6],
+      Haste: [7, 2],
+      Alacrity: [9, null],
+      Seeking: [4],
+      Battle: [4, 3],
+      'the Infinite': [5, 4],
+      Opulence: [3, 2]
+    }
+    const all = Object.entries(counts).flatMap(([name, n]) => n.map((v, i) => [`${['Greater', 'Perfect'][i]} Essence of ${name}`, v]))
+    expect(readTab('aba-essencias-en.png', 'essence')).toEqual({ ...Object.fromEntries(all), 'Essence of Horror': 1, 'Essence of Insanity': 1 })
+  })
+})
+
+describe('abas com poucas pilhas', () => {
+  const files: [TabKind, string][] = [
+    ['currency', 'aba-moedas-pt.png'],
+    ['essence', 'aba-essencias-pt.png'],
+    ['abyss', 'aba-abismo-pt.png'],
+    ['expedition', 'aba-expedicao-pt.png'],
+    ['rune', 'aba-runas-pt.png'],
+    ['ancient', 'aba-runas-antigas-pt.png'],
+    ['soulCore', 'aba-nucleos-pt.png'],
+    ['idol', 'aba-idolos-pt.png']
+  ]
+
+  it.each(files)('acha o lugar certo com 4 a 6 pilhas em qualquer combinação (%s)', (kind, file) => {
+    const img = load(file)
+    const f = findStashTab(img, 1)!
+    const filled = TABS[kind].slots.filter((s: TabSlot) => slotState(img, slotRect(f, s), f.scale) === 'filled')
+    let seed = 7
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    for (const size of [4, 5, 6, 6]) {
+      const kept = new Set<TabSlot>()
+      while (kept.size < size) kept.add(filled[random(filled.length)])
+      const few = filled.filter((s) => !kept.has(s)).reduce((i, s) => paint(i, slotRect(f, s), [12, 12, 12]), img)
+      const got = findStashTab(few, 1)
+      expect(got?.kind).toBe(kind)
+      expect(Math.hypot(got!.x - f.x, got!.y - f.y)).toBeLessThan(5)
+    }
   })
 })
 

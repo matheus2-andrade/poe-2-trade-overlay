@@ -15,6 +15,8 @@ const number = (v: number): string => v.toLocaleString('pt-BR', { maximumFractio
 function basisText(c: Comparison, total: number): string {
   if (c.basis === 'equal') return `${count(total, 'anúncio igual ou melhor', 'anúncios iguais ou melhores')} que o seu`
   if (c.basis === 'near') return `${count(total, 'anúncio', 'anúncios')}, contando itens um pouco piores que o seu`
+  if (c.basis === 'wide') return `${count(total, 'anúncio', 'anúncios')} com os mesmos mods, contando valores bem piores que os seus`
+  if (c.basis === 'part') return `${count(total, 'anúncio', 'anúncios')} com parte dos mods do seu`
   return `${count(total, 'anúncio', 'anúncios')}, contando itens bem piores que o seu`
 }
 
@@ -64,8 +66,9 @@ function Range({ trade, fmt }: { trade: Listings; fmt: (ex: number) => string })
 
 /** Preço de único, raro ou mágico, com os atributos que entraram na comparação. */
 function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Comparison; fmt: (ex: number) => string; rates: Rates }): React.JSX.Element {
-  const strong = c.features.filter((f) => !f.minor)
-  const out = c.features.length - strong.length - c.weak
+  const addons = c.features.filter((f) => f.addon)
+  const strong = [...c.features.filter((f) => !f.minor), ...(c.basis === 'equal' ? addons : [])]
+  const out = c.features.filter((f) => f.minor && !f.addon).length - c.weak
   const better = betterText(c, fmt)
   const left = [
     strong.length > MAX_ROWS ? `mais ${strong.length - MAX_ROWS} na busca` : '',
@@ -88,6 +91,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
         </div>
       )}
       {left.length > 0 && <div className="popup-sub">{sentence(left)}</div>}
+      {c.basis !== 'equal' && addons.length > 0 && <div className="popup-note">Runas e óleos valem à parte: {addons.map((f) => f.label).join('; ')}.</div>}
     </>
   )
 }

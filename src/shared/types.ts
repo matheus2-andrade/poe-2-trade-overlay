@@ -1,4 +1,5 @@
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
+import type { ReleaseNote, UpdateSnooze } from './changelog'
 import type { MapLog } from './mapSession'
 import type { QuickSettings } from './quick'
 import type { RingSettings, RingView } from './ring'
@@ -56,8 +57,10 @@ export interface Settings {
   showCraft: boolean
   /** Comandos de chat, buscas no baú e páginas do item, cada um com seu atalho. */
   quick: QuickSettings
-  /** Anel com o alcance do Radiance. */
+  /** Anéis com o alcance das habilidades. */
   ring: RingSettings
+  /** Aviso de versão nova que o jogador adiou. */
+  updateSnooze?: UpdateSnooze
 }
 
 /** Abas da janela do app, na ordem em que aparecem. */
@@ -70,7 +73,7 @@ export type UpdateState =
   | { state: 'checking' }
   | { state: 'none'; checkedAt: string }
   | { state: 'downloading'; version: string; percent: number }
-  | { state: 'ready'; version: string }
+  | { state: 'ready'; version: string; notes: ReleaseNote[] }
   | { state: 'error'; message: string }
 
 export type PriceStatus =
@@ -118,8 +121,10 @@ export interface ListingRow {
 }
 
 export interface Comparison {
-  /** equal = iguais ou melhores; near = um pouco abaixo do seu; loose = só parte do que ele tem. */
-  basis: 'equal' | 'near' | 'loose'
+  /** equal = iguais ou melhores; near = um pouco abaixo do seu; wide = os mesmos mods, bem mais fracos; part = parte dos mods sorteados de um único; loose = só parte do que ele tem. */
+  basis: 'equal' | 'near' | 'wide' | 'part' | 'loose'
+  /** Qual das comparações do item (stepsFor) deu o preço. */
+  step: number
   features: import('./itemFeatures').Feature[]
   /** Quantos atributos fracos contaram, com folga no mínimo. */
   weak: number

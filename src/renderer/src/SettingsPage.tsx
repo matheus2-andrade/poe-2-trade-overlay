@@ -13,39 +13,43 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
       <p className="hint">As mudanças são salvas quando você sai do campo ou aperta Enter.</p>
       <section>
         <h2>Atalhos</h2>
-        <Row label="Letra dos preços" help={`Ctrl+${settings.priceKey} no item e Ctrl+Shift+${settings.priceKey} na tela aberta.`}>
-          {(id) => <Field id={id} letter value={settings.priceKey} commit={(v) => save({ priceKey: v })} />}
-        </Row>
-        <Row label="Letra do começo e fim de mapa" help={`Ctrl+Shift+${settings.mapKey}. Precisa ser diferente da letra dos preços.`}>
-          {(id) => <Field id={id} letter value={settings.mapKey} commit={(v) => save({ mapKey: v })} />}
-        </Row>
-        <Row label="Tempo do preço na tela" help="De 2 a 60 segundos. As leituras de tela inteira ficam o dobro, com mínimo de 12.">
-          {(id) => <Field id={id} type="number" unit="s" value={String(settings.popupSeconds)} commit={(v) => save({ popupSeconds: Number(v) })} />}
-        </Row>
+        <div className="rows">
+          <Row label="Letra dos preços" help={`Ctrl+${settings.priceKey} no item e Ctrl+Shift+${settings.priceKey} na tela aberta.`}>
+            {(id) => <Field id={id} letter value={settings.priceKey} commit={(v) => save({ priceKey: v })} />}
+          </Row>
+          <Row label="Letra do começo e fim de mapa" help={`Ctrl+Shift+${settings.mapKey}. Precisa ser diferente da letra dos preços.`}>
+            {(id) => <Field id={id} letter value={settings.mapKey} commit={(v) => save({ mapKey: v })} />}
+          </Row>
+          <Row label="Tempo do preço na tela" help="De 2 a 60 segundos. As leituras de tela inteira ficam o dobro, com mínimo de 12.">
+            {(id) => <Field id={id} type="number" unit="s" value={String(settings.popupSeconds)} commit={(v) => save({ popupSeconds: Number(v) })} />}
+          </Row>
+        </div>
       </section>
       <section>
         <h2>Preços</h2>
-        <Row label="Liga">
-          {(id) => (
-            <select id={id} value={settings.league} onChange={(e) => void save({ league: e.target.value })}>
-              <option value="auto">Automática (liga atual)</option>
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Row>
-        <Row label="Atualizar a cada" help="Mínimo de 30 minutos.">
-          {(id) => <Field id={id} type="number" unit="min" value={String(settings.refreshMinutes)} commit={(v) => save({ refreshMinutes: Number(v) })} />}
-        </Row>
-        <Row label="Contato para o poe.ninja" help="Opcional. Vai junto nos pedidos de preço, como o site pede.">
-          {(id) => <Field id={id} placeholder="ex.: seu Discord ou e-mail" value={settings.contact} commit={(v) => save({ contact: v })} />}
-        </Row>
-        <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos: diz quando não compensa pôr mais um mod. Ligada, faz até 5 buscas a mais no trade por item.`}>
-          {(id) => <input id={id} type="checkbox" checked={settings.showCraft} onChange={(e) => void save({ showCraft: e.target.checked })} />}
-        </Row>
+        <div className="rows">
+          <Row label="Liga">
+            {(id) => (
+              <select id={id} value={settings.league} onChange={(e) => void save({ league: e.target.value })}>
+                <option value="auto">Automática (liga atual)</option>
+                {leagues.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Row>
+          <Row label="Atualizar a cada" help="Mínimo de 30 minutos.">
+            {(id) => <Field id={id} type="number" unit="min" value={String(settings.refreshMinutes)} commit={(v) => save({ refreshMinutes: Number(v) })} />}
+          </Row>
+          <Row label="Contato para o poe.ninja" help="Opcional. Vai junto nos pedidos de preço, como o site pede.">
+            {(id) => <Field id={id} placeholder="ex.: seu Discord ou e-mail" value={settings.contact} commit={(v) => save({ contact: v })} />}
+          </Row>
+          <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos: diz quando não compensa pôr mais um mod. Ligada, faz até 5 buscas a mais no trade por item.`}>
+            {(id) => <input id={id} type="checkbox" checked={settings.showCraft} onChange={(e) => void save({ showCraft: e.target.checked })} />}
+          </Row>
+        </div>
       </section>
     </div>
   )

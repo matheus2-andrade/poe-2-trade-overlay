@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { TradeClient } from '../src/main/trade/client'
 import { baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
-import { buildStatMatchers, readMods, type TradeStatsData } from '../src/shared/tradeData'
+import { buildStatMatchers, readMods, readOptions, type TradeStatsData } from '../src/shared/tradeData'
 import { baseSteps, buildFeatureQuery, rareSteps, settle, stepsFor, summarize, uniqueSteps } from '../src/shared/tradeQuery'
+import { BEHEMOTH_PALM, DIRE_PILLAR, PALE_SOVEREIGN, VERTEX } from './fixtures/itens-en'
 
 const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
 const statsPt: TradeStatsData = {
@@ -64,7 +65,7 @@ Nenhum homem queima só.${extra}`
 
 const read = (text: string) => {
   const item = parseItemText(text)!
-  const { mods, unread } = readMods(item.lines, matchers, { preferLocal: item.hasLocalMods })
+  const { mods, unread } = readMods(item.lines, matchers, readOptions(item))
   return { item, mods, unread }
 }
 
@@ -213,6 +214,91 @@ describe('stats com o mesmo texto', () => {
   })
 })
 
+describe('runas, mods sem número e stats locais', () => {
+  const both = (n: number, text: string) => [e('explicit', n, text), e('rune', n, text)]
+  const lists: Record<string, string[]> = {
+    en: ['# to Level of all Spell Skills', '# to Level of all Curse Skills', '#% increased Withered Magnitude', 'Can roll Decay modifiers', '# to Accuracy Rating', '# to Accuracy Rating (Local)', 'Has no Attribute Requirements', 'Skill Gems have no Attribute Requirements'],
+    pt: ['# ao nível de todas as habilidades de magia', '# ao nível de todas as habilidades de maldição', 'Intensidade de Atrofia aumentada em #%', 'Pode gerar modificadores da Podridão', '# de precisão', '# de precisão (Local)', 'Não possui requisitos de atributo', 'Gemas de habilidade não têm requisitos de atributo']
+  }
+  const NUMBERS = [124131830, 805298720, 3973629633, 2547063279, 803737631, 691932474, 2739148464, 4245256219]
+  const affinity = (pt: boolean) =>
+    [
+      ['1867001943|11', 'Grants Lesser Aegis Affinity', 'Concede Afinidade de Égide Menor'],
+      ['3850797892|58', 'Grants Moderate Ruination Affinity', 'Concede Afinidade de Ruína Moderada'],
+      ['2541588780|16', 'Grants Greater Arcana Affinity', 'Concede Afinidade Arcana Maior']
+    ].map(([n, a, b]) => ({ id: `explicit.stat_${n}`, text: pt ? b : a, type: 'explicit' }))
+  const matchersOf = (lang: 'en' | 'pt') => {
+    const entries = lists[lang].flatMap((t, i) => both(NUMBERS[i], t))
+    return buildStatMatchers({ result: ['explicit', 'rune'].map((id) => ({ id, label: '', entries: [...entries.filter((x) => x.type === id), ...(id === 'explicit' ? affinity(lang === 'pt') : [])] })) }, ALL)
+  }
+  const readAs = (text: string, lang: 'en' | 'pt' = 'en') => {
+    const item = parseItemText(text)!
+    return { item, ...readMods(item.lines, matchersOf(lang), readOptions(item)) }
+  }
+
+  it('cajado: as runas de nível entram na primeira comparação e saem nas seguintes', () => {
+    const { item, mods } = readAs(DIRE_PILLAR)
+    const f = rareFeatures(item, mods)
+    expect(f.filter((x) => x.addon).map((x) => x.label)).toEqual(['+1 to Level of all Spell Skills', '+1 to Level of all Curse Skills'])
+    const [equal, ...rest] = rareSteps(f)
+    const q = buildFeatureQuery(item, equal.features, equal) as any
+    expect(q.query.stats[0].filters.find((x: any) => x.id === 'rune.stat_124131830').value.min).toBeGreaterThan(0)
+    expect(rest.every((s) => !s.features.some((x) => x.addon))).toBe(true)
+  })
+
+  it('luvas: precisão é o stat global, e "pode gerar" conta mesmo sem número', () => {
+    const { item, mods } = readAs(BEHEMOTH_PALM)
+    expect(mods.map((m) => m.id)).toContain('explicit.stat_803737631')
+    expect(mods.map((m) => m.id)).not.toContain('explicit.stat_691932474')
+    expect(rareFeatures(item, mods).filter((x) => x.addon).map((x) => x.id)).toEqual(['rune.stat_2547063279', 'rune.stat_3973629633'])
+  })
+
+  it('luvas em português: o mesmo', () => {
+    const { item, mods } = readAs(`Classe do Item: Luvas
+Raridade: Raro
+Palma
+Luvas Vaal
+--------
+Escudo de Energia: 234 (augmented)
+--------
+Pode gerar modificadores da Podridão (runa)
+Intensidade de Atrofia aumentada em 20% (runa)
+--------
+{ Modificador de Prefixo }
++418 de precisão`, 'pt')
+    expect(rareFeatures(item, mods).map((x) => [x.id, !!x.addon])).toEqual(
+      expect.arrayContaining([['explicit.stat_803737631', false], ['rune.stat_2547063279', true], ['rune.stat_3973629633', true]])
+    )
+  })
+
+  const PALE_PT = `Classe do Item: Joias
+Raridade: Único
+Exigência do Soberano Pálido
+Diamante
+--------
+{ Modificador Único }
+Concede Afinidade de Égide Menor — Valor não escalável
+{ Modificador Único }
+Concede Afinidade de Ruína Moderada — Valor não escalável
+{ Modificador Único }
+Concede Afinidade Arcana Maior — Valor não escalável`
+
+  it('joia com mods sorteados: lê os três nas duas línguas e busca primeiro o par que mais vale', () => {
+    for (const [text, lang] of [[PALE_SOVEREIGN, 'en'], [PALE_PT, 'pt']] as const) {
+      const { item, mods, unread } = readAs(text, lang)
+      expect(unread).toEqual([])
+      const steps = uniqueSteps(uniqueFeatures(item, mods))
+      expect(steps.map((s) => s.features.map((f) => f.id.split('|')[1]))).toEqual([['11', '58', '16'], ['58', '16'], ['11', '16'], ['11', '58'], ['16'], ['58'], ['11']])
+    }
+  })
+
+  it('mods fixos de um único são reconhecidos, mas não viram filtro', () => {
+    const { item, mods, unread } = readAs(VERTEX)
+    expect(unread.filter((l) => /Requirements/.test(l))).toEqual([])
+    expect(uniqueFeatures(item, mods).some((f) => /Requirements/.test(f.label))).toBe(false)
+  })
+})
+
 describe('preço final', () => {
   it('dois anúncios muito diferentes: vale o mais barato', () => {
     expect(summarize([900, 39000])!.suggested).toBe(900)
@@ -264,5 +350,16 @@ describe('preço final', () => {
     const n = searches.length
     await client.search(item, 'L', (a) => a)
     expect(searches.length).toBe(n)
+  })
+
+  it('joia com mods sorteados: vale o grupo mais caro, e ignora preço de um vendedor só', async () => {
+    const entries = ['11 A', '58 B', '16 C'].map((x) => ({ id: `explicit.stat_1|${x.split(' ')[0]}`, text: `Concede Afinidade ${x.split(' ')[1]}`, type: 'explicit' }))
+    statsPt.result[0].entries.push(...entries)
+    const table: Record<string, number[]> = { '11,58,16': [], '58,16': [105, 105, 110], '11,16': [102, 105, 109], '11,58': [9999] }
+    const { client, searches } = fake((q) => table[q.stats[0].filters.map((f: any) => f.id.split('|')[1]).join()] ?? [30, 30, 30])
+    const item = parseItemText('Classe do Item: Joias\nRaridade: Único\nExigência\nDiamante\n--------\n{ Modificador Único }\nConcede Afinidade A\n{ Modificador Único }\nConcede Afinidade B\n{ Modificador Único }\nConcede Afinidade C')!
+    const r = await client.search(item, 'L', (a) => a)
+    expect(r).toMatchObject({ kind: 'listings', suggested: 105, compared: { basis: 'part', step: 1 } })
+    expect(searches.length).toBe(4)
   })
 })

@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { sanitizeSnooze } from '../shared/changelog'
 import { DEFAULT_QUICK, sanitizeQuick } from '../shared/quick'
 import { DEFAULT_RING, sanitizeRing } from '../shared/ring'
 import type { Settings } from '../shared/types'
@@ -60,6 +61,7 @@ function sanitize(s: Settings): Settings {
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
     showCraft: s.showCraft === true,
     quick: sanitizeQuick(s.quick, { priceKey, mapKey }),
-    ring: sanitizeRing(s.ring)
+    ring: sanitizeRing(s.ring),
+    updateSnooze: sanitizeSnooze(s.updateSnooze)
   }
 }
