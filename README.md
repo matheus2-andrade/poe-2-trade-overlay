@@ -14,7 +14,7 @@ Overlay de preços para **Path of Exile 2**, com preços do [poe.ninja](https://
 | **F5** | Envia `/hideout` no chat |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
 | **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |
-| **F6** | Mostra ou esconde o anel com o alcance do Radiance |
+| **F6** | Mostra ou esconde os anéis com o alcance das habilidades |
 | **Alt+F6** | Tira um print e abre o ajuste do tamanho do anel |
 
 A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
@@ -105,13 +105,13 @@ Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Rar
 
 Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, abra o inventário e aperte **Ctrl+Shift+M** de novo: o mapa é encerrado e o lucro aparece. No meio do mapa, **Ctrl+Shift+D** mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 
-### Anel do Radiance
+### Anéis de alcance
 
-**F6** liga e desliga um anel no chão em volta do personagem, com o alcance do Radiance. O app não lê a posição nem o equipamento: o raio (2,4 m, mais a qualidade) e os aumentos de Raio de Luz e Área de Efeito são informados na aba **Radiance**. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
+**F6** liga e desliga os anéis no chão em volta do personagem, um para cada habilidade ligada na aba **Alcance** (até 8). Servem para habilidades centradas no personagem. O app não lê a posição nem o equipamento: o nome, o raio e os aumentos de área são informados pelo jogador, e o ajuste do tamanho vale para todas. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
 
 O tamanho de 1 metro na tela é uma estimativa até o ajuste ser feito. Com o inventário aberto, segure Alt e passe o mouse na palavra Presença, na descrição de um item: o jogo mostra um círculo de 4 m. Aperte **Alt+F6** e, sobre o print, faça o anel amarelo coincidir com ele. A inclinação da câmera e a perspectiva saíram das juntas do piso em prints 1920×1080 (`src/shared/ring.ts`).
 
-O anel some quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
+Os anéis somem quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
 
 ### Potencial de crafting
 

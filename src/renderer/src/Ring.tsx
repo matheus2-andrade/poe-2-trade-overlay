@@ -13,7 +13,7 @@ function useScreen(): Size {
   return size
 }
 
-/** Anel do Radiance sobre o jogo e, durante o ajuste, o print congelado com as alças. */
+/** Anéis de alcance sobre o jogo e, durante o ajuste, o print congelado com as alças. */
 export function Ring(): React.JSX.Element | null {
   const [view, setView] = useState<RingView | null>(null)
   useEffect(() => window.overlay.onRing(setView), [])
@@ -21,14 +21,34 @@ export function Ring(): React.JSX.Element | null {
   if (!view) return null
   if (view.shot) return <Adjusting key={view.shot} view={view} shot={view.shot} screen={screen} />
   const { ring } = view
-  const metres = ringMetres(ring)
-  const front = handlePoint(ring, screen, metres, 'flat')
+  const shown = ring.skills.filter((s) => s.on)
+  const widest = Math.max(0, ...shown.map(ringMetres))
+  const front = handlePoint(ring, screen, widest, 'flat')
   return (
     <div className="screen">
       <svg width={screen.width} height={screen.height}>
-        <Circle d={ringPath(ring, screen, metres)} color={ring.color} />
+        {shown.map((s, i) => (
+          <Circle key={i} d={ringPath(ring, screen, ringMetres(s))} color={s.color} />
+        ))}
       </svg>
-      {!ring.calibrated && (
+      {/* Com mais de um anel, o nome diz qual é qual. */}
+      {shown.length > 1 &&
+        shown.map((s, i) => {
+          const side = handlePoint(ring, screen, ringMetres(s), 'size')
+          return (
+            s.name && (
+              <div key={i} className="ring-name" style={{ left: side.x + 6, top: side.y, color: s.color }}>
+                {s.name}
+              </div>
+            )
+          )
+        })}
+      {!shown.length && (
+        <div className="ring-note" style={{ left: front.x, top: front.y + 10 }}>
+          Nenhuma habilidade ligada na aba Alcance
+        </div>
+      )}
+      {shown.length > 0 && !ring.calibrated && (
         <div className="ring-note" style={{ left: front.x, top: front.y + 10 }}>
           Tamanho estimado{view.adjustKey && `: ajuste com ${view.adjustKey}`}
         </div>
@@ -62,7 +82,7 @@ function Adjusting({ view, shot, screen }: { view: RingView; shot: string; scree
     <div className="ring-adjust" onWheel={(e) => setRing((r) => ({ ...r, ...resize(r, e.deltaY < 0 ? 1.005 : 1 / 1.005) }))}>
       <img src={shot} alt="" draggable={false} />
       <svg width={screen.width} height={screen.height} onPointerMove={drag} onPointerUp={() => setDragging(null)} onPointerCancel={() => setDragging(null)}>
-        <Circle d={ringPath(ring, screen, ringMetres(ring))} color={ring.color} dashed />
+        {ring.skills.map((s, i) => s.on && <Circle key={i} d={ringPath(ring, screen, ringMetres(s))} color={s.color} dashed />)}
         <Circle d={ringPath(ring, screen, ring.reference)} color="#ffd54a" />
         {(Object.keys(HANDLES) as RingHandle[]).map((h) => {
           const p = handlePoint(ring, screen, ring.reference, h)
@@ -85,7 +105,7 @@ function Adjusting({ view, shot, screen }: { view: RingView; shot: string; scree
         })}
       </svg>
       <div className="ring-panel" onWheel={(e) => e.stopPropagation()}>
-        <h2>Ajustar o anel</h2>
+        <h2>Ajustar o tamanho</h2>
         <p>
           Faça o anel <b className="ring-ref">amarelo</b> coincidir com o círculo de Presença do print. Alça do meio move, a da direita muda o tamanho e a de
           baixo o achatamento. A roda do mouse muda o tamanho aos poucos.
@@ -100,7 +120,7 @@ function Adjusting({ view, shot, screen }: { view: RingView; shot: string; scree
             +
           </button>
         </div>
-        <p>A Presença tem 4 m, se nada no personagem muda a área dela. O tracejado é o seu Radiance, com {decimal(ringMetres(ring))} m.</p>
+        <p>A Presença tem 4 m, se nada no personagem muda a área dela. O tracejado mostra as suas habilidades ligadas.</p>
         <div className="ring-actions">
           <button
             className="ghost"

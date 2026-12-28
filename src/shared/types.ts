@@ -56,7 +56,7 @@ export interface Settings {
   showCraft: boolean
   /** Comandos de chat, buscas no baú e páginas do item, cada um com seu atalho. */
   quick: QuickSettings
-  /** Anel com o alcance do Radiance. */
+  /** Anéis com o alcance das habilidades. */
   ring: RingSettings
 }
 

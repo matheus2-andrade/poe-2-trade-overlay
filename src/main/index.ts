@@ -266,7 +266,7 @@ function cleanCapture(): Promise<Capture | null> {
 
 const NO_CAPTURE = 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)'
 
-/** Atalhos do anel do Radiance. O ajuste tira um print por aperto, como as outras leituras. */
+/** Atalhos dos anéis de alcance. O ajuste tira um print por aperto, como as outras leituras. */
 async function onRingKey(action: RingAction): Promise<void> {
   if (ringOverlay.adjusting) return
   if (action === 'toggle') return ringOverlay.toggle(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds)

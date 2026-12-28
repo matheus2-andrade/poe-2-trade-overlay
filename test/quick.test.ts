@@ -17,7 +17,7 @@ describe('atalhos do jogador', () => {
     expect(hotkeyOwner('Ctrl+Alt+D', letters)).toBe('os preços')
     expect(hotkeyOwner('Ctrl+F', letters)).toBe('o jogo ou o Windows')
     expect(hotkeyOwner('F5', letters, DEFAULT_QUICK)).toBe('/hideout')
-    expect(hotkeyOwner('F6', letters, DEFAULT_QUICK)).toContain('Radiance')
+    expect(hotkeyOwner('F6', letters, DEFAULT_QUICK)).toContain('alcance')
     expect(hotkeyOwner('F8', letters, DEFAULT_QUICK)).toBeNull()
   })
 

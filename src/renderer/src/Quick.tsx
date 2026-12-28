@@ -69,7 +69,7 @@ export function Quick({ settings, save }: Props): React.JSX.Element {
   )
 }
 
-function Remove({ label, onClick }: { label: string; onClick: () => void }): React.JSX.Element {
+export function Remove({ label, onClick }: { label: string; onClick: () => void }): React.JSX.Element {
   return (
     <button className="ghost small" aria-label={`Remover ${label || 'linha vazia'}`} onClick={onClick}>
       ✕
@@ -78,7 +78,7 @@ function Remove({ label, onClick }: { label: string; onClick: () => void }): Rea
 }
 
 /** Salva ao sair do campo ou com Enter. */
-function Text(p: { label: string; value: string; placeholder: string; max: number; commit: (v: string) => void }): React.JSX.Element {
+export function Text(p: { label: string; value: string; placeholder: string; max: number; commit: (v: string) => void }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null)
   const done = (): void => {
     if (draft !== null && draft !== p.value) p.commit(draft)

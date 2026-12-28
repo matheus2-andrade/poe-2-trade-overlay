@@ -157,13 +157,24 @@ section > h2 { margin-bottom: 8px; }
 .row input[type='number'] { width: 84px; }
 .row input.letter { width: 46px; text-align: center; font-weight: 650; }
 .row input[type='color'] { width: 84px; padding: 3px; }
-.row input[type='checkbox'] { appearance: none; flex-shrink: 0; position: relative; width: 42px; height: 22px; margin: 0; padding: 0; background: var(--sunken); border: 1px solid var(--control); border-radius: 11px; cursor: pointer; }
-.row input[type='checkbox']::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform 0.12s; }
-.row input[type='checkbox']:checked { background: var(--brand); border-color: var(--brand); }
-.row input[type='checkbox']:checked::after { background: #fff; transform: translateX(20px); }
+:is(.row, .skill) input[type='checkbox'] { appearance: none; flex-shrink: 0; position: relative; width: 42px; height: 22px; margin: 0; padding: 0; background: var(--sunken); border: 1px solid var(--control); border-radius: 11px; cursor: pointer; }
+:is(.row, .skill) input[type='checkbox']::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform 0.12s; }
+:is(.row, .skill) input[type='checkbox']:checked { background: var(--brand); border-color: var(--brand); }
+:is(.row, .skill) input[type='checkbox']:checked::after { background: #fff; transform: translateX(20px); }
 .field { display: flex; align-items: center; gap: 8px; }
 .saved { color: var(--good); font-size: 14px; }
 .unit { color: var(--dim); }
+.skill-list { padding: 6px 16px 10px; }
+.skill { display: grid; grid-template-columns: 42px minmax(0, 1fr) 62px 64px 56px 42px 26px; align-items: center; gap: 9px; padding: 5px 0; }
+.skill-head { color: var(--dim); font-size: 14px; }
+.skill input { width: 100%; }
+.skill input[type='color'] { padding: 3px; }
+.skill output { text-align: right; white-space: nowrap; }
+.skill.off output { color: var(--dim); }
+.skill > button.small { height: 30px; padding: 0; background: transparent; border-color: transparent; color: var(--dim); }
+.skill > button.small:hover { background: var(--hover); color: var(--text); }
+.range-page section > button { margin-top: 10px; }
+.range-page section > .hint { margin-bottom: 8px; }
 .ring-steps { line-height: 1.6; margin-top: 8px; }
 .ring-steps li { padding: 2px 0; }
 
@@ -278,9 +289,10 @@ body.popup-body { background: transparent; overflow: hidden; }
 .adjust-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .adjust-summary b { font-size: 20px; font-weight: 700; }
 
-/* Anel do Radiance */
+/* Anéis de alcance */
 .screen svg, .ring-adjust svg { position: absolute; inset: 0; }
 .ring-note { position: absolute; transform: translateX(-50%); padding: 2px 9px; background: var(--overlay); border-radius: 4px; font-size: 16px; white-space: nowrap; }
+.ring-name { position: absolute; transform: translateY(-50%); padding: 0 7px; background: var(--overlay); border-radius: 4px; font-size: 16px; font-weight: 600; white-space: nowrap; }
 .ring-adjust { position: fixed; inset: 0; background: #000; user-select: none; }
 .ring-adjust > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ring-handle { fill: #ffd54a; stroke: #121316; stroke-width: 2; }
