@@ -36,7 +36,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^(quivers?|aljavas?)$/, 'armour.quiver'],
   [/^(foci|focus(es)?|focos?)$/, 'armour.focus'],
   [/^(bucklers?|broque(l|is))$/, 'armour.buckler'],
-  [/^((tower |crest )?shields?|targes?|escudos?.*)$/, 'armour.shield'],
+  [/^((tower |crest )?shields?|targes?|tarjas?|escudos?.*)$/, 'armour.shield'],
   [/^(amulets?|amuletos?)$/, 'accessory.amulet'],
   [/^(belts?|cintos?)$/, 'accessory.belt'],
   [/^(rings?|ane(l|is))$/, 'accessory.ring'],

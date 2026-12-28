@@ -83,8 +83,11 @@ describe('o que cabe no item', () => {
   })
 
   it('separa os escudos pela defesa', () => {
-    const shield = (d: string): any => parseItemText(`Classe do Item: Escudos\nRaridade: Raro\nX\nY\n--------\n${d}`)
+    const shield = (d: string, c = 'Escudos'): any => parseItemText(`Classe do Item: ${c}\nRaridade: Raro\nX\nY\n--------\n${d}`)
     expect(['Armadura: 90', 'Armadura: 50\nEvasão: 40', 'Armadura: 50\nEscudo de Energia: 20'].map((d) => modClass(shield(d)))).toEqual(['Tower_Shields', 'Targes', 'Crest_Shields'])
+    // Nomes dos três tipos em português no poe2db.
+    expect(modClass(shield('Armadura: 50\nEvasão: 40', 'Tarjas'))).toBe('Targes')
+    expect(modClass(shield('Armadura: 90', 'Escudos Torreões'))).toBe('Tower_Shields')
   })
 
   it('tira os mods de lado cheio, família repetida e nível acima do item', () => {
@@ -163,6 +166,10 @@ describe('buscas', () => {
   it('espera o limite do trade e segue', async () => {
     const { state } = await run(listing(100), [{ kind: 'wait', seconds: 8 }, listing(500)])
     expect(state).toMatchObject({ kind: 'done', result: { now: 100, verdict: 'unsure' } })
+  })
+
+  it('sem anúncios nos dois mods mais prováveis, não gasta o resto das buscas', async () => {
+    expect(await run(listing(100), [listing(0, 0)])).toMatchObject({ n: 2, state: { kind: 'done', result: { thin: true, verdict: 'unsure' } } })
   })
 
   it('um ou dois anúncios não fazem preço', async () => {

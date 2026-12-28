@@ -36,6 +36,8 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
   let waited = 0
   const priced: PricedTarget[] = []
   for (const [done, t] of targets.entries()) {
+    // Se nem os dois mods que mais saem têm anúncios para comparar, o resto não salva a conta: não gasta mais buscas.
+    if (done === 2 && priced.length === 2 && priced.every((p) => p.price === null)) break
     for (;;) {
       if (!d.alive()) return null
       d.onState({ kind: 'working', done, total: targets.length })
