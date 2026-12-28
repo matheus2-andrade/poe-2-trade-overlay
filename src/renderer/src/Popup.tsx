@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CraftCard } from './CraftCard'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import { rollQuality, type Feature } from '../../shared/itemFeatures'
 import { stateNote } from '../../shared/itemText'
@@ -115,9 +116,14 @@ const ago = (iso: string | null): string => {
 
 /** Etiqueta de preço mostrada ao lado do mouse depois do Ctrl+D. */
 export function Popup(): React.JSX.Element | null {
-  const [data, setData] = useState<PopupData | null>(null)
+  const [data, setData] = useState<Parameters<Parameters<typeof window.overlay.onPopup>[0]>[0] | null>(null)
   useEffect(() => window.overlay.onPopup(setData), [])
   if (!data) return null
+  if ('craft' in data) return <div className={`popup-place${data.above ? ' above' : ''}`}><CraftCard craft={data.craft} /></div>
+  return <PriceCard data={data} />
+}
+
+function PriceCard({ data }: { data: PopupData }): React.JSX.Element {
   const r = data.result
   const item = r.item
   // Único: o preço da tabela é a média de todos, bons e ruins; o do trade olha os atributos deste.
