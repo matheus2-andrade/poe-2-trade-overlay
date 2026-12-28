@@ -643,6 +643,8 @@ async function quickSelfTest(output: string): Promise<void> {
   try {
     const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
     const keys = new QuickKeys(() => actions, onQuickItem, onRingKey)
+    // Baixados antes: o atalho "same" espera estes dados, e com a rede lenta a leitura abaixo chegava no meio da colagem.
+    await trade.ensureData('en').catch(() => undefined)
     keys.listen()
     uIOhook.start()
     const game = new BrowserWindow({ width: 500, height: 300, alwaysOnTop: true })
