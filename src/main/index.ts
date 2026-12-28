@@ -775,13 +775,13 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
 
 function createWindow(): void {
   win = new BrowserWindow({
-    width: 980,
+    width: 1080,
     height: 720,
     minWidth: 720,
     minHeight: 480,
     title: 'Vaalet',
-    backgroundColor: '#14110c',
-    icon: resource('tray.png'),
+    backgroundColor: '#1e1c20',
+    icon: resource('window.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }
   })

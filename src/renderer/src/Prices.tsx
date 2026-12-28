@@ -4,6 +4,7 @@ import { nameFilter } from '../../shared/nameSearch'
 import { normKey } from '../../shared/tradeData'
 import type { PriceEntry, PriceState } from '../../shared/types'
 import { categoryName, fmtWhen } from './format'
+import { Price } from './Price'
 
 type SortKey = 'name' | 'category' | 'exalted' | 'volume'
 const LIMIT = 500
@@ -69,21 +70,19 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
   return (
     <>
       <div className="meta">
+        <h2>{snap?.league.name ?? 'Preços'}</h2>
         <span>
-          Liga: <b>{snap?.league.name ?? '—'}</b>
-        </span>
-        <span>
-          1 Divine = <b>{snap ? `${snap.divineInExalted.toLocaleString('pt-BR')} ex` : '—'}</b>
+          1 div = <b>{snap ? `${snap.divineInExalted.toLocaleString('pt-BR')} ex` : '—'}</b>
         </span>
         {rates.chaosInExalted && (
           <span>
-            1 Caos = <b>{rates.chaosInExalted.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ex</b>
+            1 caos = <b>{rates.chaosInExalted.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ex</b>
           </span>
         )}
         <span title={`Próxima atualização: ${fmtWhen(state?.nextRefreshAt)}`}>
-          Atualizado: <b>{fmtWhen(snap?.fetchedAt)}</b>
+          Atualizado <b>{fmtWhen(snap?.fetchedAt)}</b>
         </span>
-        <button className="small" disabled={updating} onClick={() => void window.overlay.refresh()}>
+        <button className="ghost small" disabled={updating} onClick={() => void window.overlay.refresh()}>
           {updating ? `Atualizando ${status.done}/${status.total}…` : 'Atualizar agora'}
         </button>
       </div>
@@ -127,8 +126,8 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
                 {head('name', 'Item')}
                 {head('category', 'Categoria')}
                 {head('exalted', 'Preço', true)}
-                <th className="num">Exalted</th>
-                <th className="num">Divine</th>
+                <th className="num wide">em ex</th>
+                <th className="num wide">em div</th>
                 {head('volume', 'Volume', true)}
               </tr>
             </thead>
@@ -146,9 +145,9 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
                     <PortugueseName en={i.name} pt={names?.[normKey(i.name)]} />
                   </td>
                   <td className="cat">{categoryName(i.category)}</td>
-                  <td className="num price">{formatPrice(i.exalted, rates)}</td>
-                  <td className="num">{i.exalted.toLocaleString('pt-BR')}</td>
-                  <td className="num">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
+                  <td className="num price"><Price text={formatPrice(i.exalted, rates)} /></td>
+                  <td className="num wide dim">{i.exalted.toLocaleString('pt-BR')}</td>
+                  <td className="num wide dim">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
                   <td className="num dim">{i.volume?.toLocaleString('pt-BR') ?? '—'}</td>
                 </tr>
               ))}
