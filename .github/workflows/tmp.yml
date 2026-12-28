@@ -1,14 +1,14 @@
 name: tmp
 on:
   push:
-    branches: [claude/project-thread-67l7td]
+    branches: [cajado, cajado2, luva, luva2, joia, joia2]
 jobs:
   t:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        s: [stats, joia, luva, cajado, vertex]
+        s: [cajado, cajado2, luva, luva2, joia, joia2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
