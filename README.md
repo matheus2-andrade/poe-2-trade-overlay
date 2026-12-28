@@ -101,6 +101,16 @@ Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Rar
 
 Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, abra o inventário e aperte **Ctrl+Shift+M** de novo: o mapa é encerrado e o lucro aparece. No meio do mapa, **Ctrl+Shift+D** mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 
+#### Lotes de mapas
+
+Um lote junta os mapas feitos com o mesmo setup, para comparar setups. As contas ficam em `src/shared/mapBatch.ts`:
+
+- **Entrada:** o lote escolhido na aba recebe os próximos mapas, e o lote de cada mapa pode ser trocado no histórico.
+- **Custo:** cada compra tem valor, moeda e quantos mapas dura. O custo por mapa é a soma de valor ÷ duração, então a média está certa também no meio do lote. Passar da duração conta como comprar de novo.
+- **Cotação:** a do dia em que o custo foi digitado, guardada em Divine. O ganho de cada mapa também vale o que deu em Divine no dia, para o preço do Exalted não distorcer a comparação entre lotes de dias diferentes.
+- **Médias:** só entram mapas encerrados com lucro medido. A média sem o melhor mapa mostra se o resultado depende de um drop só, e com menos de 10 mapas o app avisa que ela ainda muda muito.
+- Mapas sem lote ficam até os 200 mais novos; os de um lote ficam até ele ser apagado.
+
 ### Anéis de alcance
 
 **F6** liga e desliga os anéis no chão em volta do personagem, um para cada habilidade ligada na aba **Alcance** (até 8). Servem para habilidades centradas no personagem. O app não lê a posição nem o equipamento: o nome, o raio e os aumentos de área são informados pelo jogador, e o ajuste do tamanho vale para todas. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
@@ -147,7 +157,7 @@ Até a v0.16.0 o app se chamava "PoE2 Trade Overlay". Ao abrir com o nome novo, 
 
 - `prices\prices.json`: o JSON único com todos os preços.
 - `prices\http-cache\`: respostas do poe.ninja com ETag.
-- `maps.json`: histórico de lucro por mapa.
+- `maps.json`: histórico de lucro por mapa e os lotes.
 - `settings.json`: liga, intervalo de atualização e contato opcional do User-Agent.
 
 ## Como instalar (sem instalar ferramentas de desenvolvimento)

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { hotkeyOwner, type RingAction } from '../../shared/quick'
 import { MAX_SKILLS, newSkill, ringMetres, type RingSettings, type RingSkill } from '../../shared/ring'
 import type { Settings } from '../../shared/types'
-import { decimal } from './format'
+import { comma, decimal } from './format'
 import { Hotkey, Remove, Text } from './Quick'
 import { Row } from './SettingsPage'
 
@@ -10,8 +10,6 @@ interface Props {
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
 }
-
-const comma = (v: number): string => String(v).replace('.', ',')
 
 /** Anéis que mostram o alcance das habilidades em volta do personagem. */
 export function Range({ settings, save }: Props): React.JSX.Element {

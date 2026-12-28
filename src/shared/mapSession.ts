@@ -1,6 +1,7 @@
 /* Lucro por mapa: compara o inventário lido no começo do mapa com as leituras seguintes.
  * Só usa prints que o jogador pediu com o atalho; nada é lido sozinho. */
 import type { GridReport } from './gridValue'
+import type { MapBatch } from './mapBatch'
 
 export interface InventoryRead {
   at: string
@@ -18,6 +19,8 @@ export interface MapRecord {
   profitExalted?: number
   profitDivine?: number
   partial?: boolean
+  /** Id do lote em que o mapa entrou. */
+  batch?: number
 }
 
 export interface MapLog {
@@ -25,9 +28,14 @@ export interface MapLog {
   start: InventoryRead | null
   /** Do mais novo para o mais antigo. */
   maps: MapRecord[]
+  /** Do mais novo para o mais antigo. */
+  batches: MapBatch[]
+  /** Lote que recebe os próximos mapas. */
+  activeBatch: number | null
 }
 
-export const EMPTY_LOG: MapLog = { start: null, maps: [] }
+export const EMPTY_LOG: MapLog = { start: null, maps: [], batches: [], activeBatch: null }
+/** Quantos mapas sem lote ficam no histórico; os de um lote ficam até ele ser apagado. */
 const KEEP = 200
 /** Mapa esquecido aberto por mais que isto não vale mais: o próximo aperto começa outro. */
 const FORGOTTEN_MS = 3 * 60 * 60_000
@@ -54,8 +62,9 @@ export function profit(start: InventoryRead, end: InventoryRead, price: (name: s
 }
 
 export function startMap(log: MapLog, read: InventoryRead): MapLog {
-  const map: MapRecord = { number: (log.maps[0]?.number ?? 0) + 1, startedAt: read.at }
-  return { start: read, maps: [map, ...log.maps].slice(0, KEEP) }
+  const map: MapRecord = { number: (log.maps[0]?.number ?? 0) + 1, startedAt: read.at, batch: log.activeBatch ?? undefined }
+  let loose = 0
+  return { ...log, start: read, maps: [map, ...log.maps].filter((m) => m.batch !== undefined || ++loose <= KEEP) }
 }
 
 /**
@@ -88,18 +97,5 @@ export function endMap(
   if (!last) return null
   const [current, ...older] = last.log.maps
   const map = { ...current, endedAt: read.at }
-  return { log: { start: null, maps: [map, ...older] }, map }
-}
-
-export interface MapSummary {
-  maps: number
-  exalted: number
-  /** Minutos somados dos mapas com lucro medido. */
-  minutes: number
-}
-
-export function summarize(maps: MapRecord[]): MapSummary {
-  const done = maps.filter((m) => m.endedAt && m.profitExalted !== undefined)
-  const minutes = done.reduce((t, m) => t + (Date.parse(m.endedAt!) - Date.parse(m.startedAt)) / 60_000, 0)
-  return { maps: done.length, exalted: done.reduce((t, m) => t + m.profitExalted!, 0), minutes }
+  return { log: { ...last.log, start: null, maps: [map, ...older] }, map }
 }

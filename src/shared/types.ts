@@ -1,5 +1,6 @@
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { ReleaseNote, UpdateSnooze } from './changelog'
+import type { MapAction } from './mapBatch'
 import type { MapLog } from './mapSession'
 import type { QuickSettings } from './quick'
 import type { RingSettings, RingView } from './ring'
@@ -199,7 +200,8 @@ export interface OverlayApi {
   /** O menu da bandeja pediu uma aba específica. */
   onOpenTab(cb: (tab: TabId) => void): () => void
   getMaps(): Promise<MapLog>
-  clearMaps(): Promise<MapLog>
+  /** Cria, muda ou apaga lotes e mapas. */
+  changeMaps(action: MapAction): Promise<MapLog>
   onMaps(cb: (log: MapLog) => void): () => void
   onScreen(cb: (data: ScreenOverlayData) => void): () => void
   onRing(cb: (view: RingView) => void): () => void

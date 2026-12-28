@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_LOG, endMap, openMap, profit, readDuringMap, readInventory, startMap, summarize, type InventoryRead } from '../src/shared/mapSession'
+import { EMPTY_LOG, endMap, openMap, profit, readDuringMap, readInventory, startMap, type InventoryRead } from '../src/shared/mapSession'
 
 const price = (n: string): number | undefined => ({ Chaos: 10, Exalted: 1 })[n]
 const read = (min: number, counts: Record<string, number>, partial = false): InventoryRead => ({
@@ -25,12 +25,12 @@ describe('lucro por mapa', () => {
     expect(after.log.maps[0]).toMatchObject({ number: 1, profitExalted: 200, profitDivine: 2 })
   })
 
-  it('mapa novo guarda o anterior e o resumo ignora os sem leitura', () => {
+  it('mapa novo guarda o anterior e o guarda o que foi lido', () => {
     let log = startMap(EMPTY_LOG, read(0, {}))
     log = readDuringMap(log, read(6, { Chaos: 3 }), price, 100)!.log
     log = startMap(startMap(log, read(10, {})), read(20, {}))
     expect(log.maps.map((m) => m.number)).toEqual([3, 2, 1])
-    expect(summarize(log.maps)).toEqual({ maps: 1, exalted: 30, minutes: 6 })
+    expect(log.maps[2].profitExalted).toBe(30)
   })
 
   it('encerrar guarda o lucro e deixa o próximo aperto começar outro mapa', () => {

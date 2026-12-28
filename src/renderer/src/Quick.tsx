@@ -78,7 +78,7 @@ export function Remove({ label, onClick }: { label: string; onClick: () => void 
 }
 
 /** Salva ao sair do campo ou com Enter. */
-export function Text(p: { label: string; value: string; placeholder: string; max: number; commit: (v: string) => void }): React.JSX.Element {
+export function Text(p: { id?: string; label: string; value: string; placeholder: string; max: number; commit: (v: string) => void }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null)
   const done = (): void => {
     if (draft !== null && draft !== p.value) p.commit(draft)
@@ -86,6 +86,7 @@ export function Text(p: { label: string; value: string; placeholder: string; max
   }
   return (
     <input
+      id={p.id}
       aria-label={p.label}
       placeholder={p.placeholder}
       maxLength={p.max}
