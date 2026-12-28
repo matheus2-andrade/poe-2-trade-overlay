@@ -45,12 +45,16 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
+        # A cota de artefatos do GitHub é pequena; sem espaço, o resultado continua no log.
+        continue-on-error: true
         with:
           name: aba-de-moedas
           path: stash-selftest-*
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
+        # A cota de artefatos do GitHub é pequena; sem espaço, o resultado continua no log.
+        continue-on-error: true
         with:
           name: prices-cache
           path: .cache/prices
