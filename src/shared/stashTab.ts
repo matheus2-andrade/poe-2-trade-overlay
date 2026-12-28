@@ -1,4 +1,4 @@
-/* Reconhece as abas de moedas, de essências e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
+/* Reconhece as abas de moedas, de essências, do Abismo e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
  * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
  *
  * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
@@ -120,6 +120,33 @@ export const RUNE_TAB: TabSlot[] = [
   ].flatMap((names, row) => names.flatMap((item, i) => (item ? [{ x: i * 67.5, y: 351 + row * 67.5, item }] : [])))
 ]
 
+/** Presságios na fileira de baixo da aba do Abismo. */
+const ABYSS_OMENS = [
+  'Omen of Abyssal Echoes', 'Omen of the Sovereign', 'Omen of the Liege', 'Omen of the Blackblooded', 'Omen of Putrefaction',
+  'Omen of Light', 'Omen of Sinistral Necromancy', 'Omen of Dextral Necromancy'
+]
+
+/**
+ * Aba do Abismo, com x a partir do primeiro presságio e y a partir do convite, no alto. Os nomes foram conferidos com os
+ * ícones do poe.ninja, inclusive nos espaços vazios; o da Preserved Vertebrae, que ele não lista, com o do poe2db.
+ */
+export const ABYSS_TAB: TabSlot[] = [
+  { x: 231, y: 0, item: "Kulemak's Invitation" },
+  { x: 231, y: 101, item: 'Preserved Cranium' },
+  { x: 165, y: 167, item: 'Gnawed Jawbone' },
+  { x: 231, y: 167, item: 'Preserved Jawbone' },
+  { x: 297, y: 167, item: 'Ancient Jawbone' },
+  { x: 132, y: 233, item: 'Gnawed Collarbone' },
+  { x: 198, y: 233, item: 'Preserved Collarbone' },
+  { x: 264.5, y: 233, item: 'Ancient Collarbone' },
+  { x: 331, y: 233, item: 'Altered Collarbone' },
+  { x: 165, y: 299, item: 'Gnawed Rib' },
+  { x: 231, y: 299, item: 'Preserved Rib' },
+  { x: 297, y: 299, item: 'Ancient Rib' },
+  { x: 231, y: 366, item: 'Preserved Vertebrae' },
+  ...ABYSS_OMENS.map((item, i) => ({ x: i * 66.2, y: 464, item }))
+]
+
 export interface TabLayout {
   /** Uma das telas de dentro da aba: o total é só dela. */
   sub?: boolean
@@ -137,6 +164,8 @@ export const TABS = {
   currency: { slots: CURRENCY_TAB, text: 1, total: { x: 346, y: 288, width: 186, height: 98 } },
   // Embaixo da última linha da direita.
   essence: { slots: ESSENCE_TAB, text: 1 / 0.9, total: { x: 396, y: 606, width: 248, height: 50 }, compact: true },
+  // No alto, à esquerda do convite.
+  abyss: { slots: ABYSS_TAB, text: 1, total: { x: -10, y: 5, width: 200, height: 98 } },
   // Aprimoramentos: fora da aba, à direita do botão Melhorar. Dentro dela não há vão que caiba os avisos.
   rune: { sub: true, slots: RUNE_TAB, text: 1, total: { x: 372, y: 565, width: 236, height: 50 }, compact: true },
   ancient: { sub: true, slots: ANCIENT_TAB, text: 1, total: { x: 371, y: 565, width: 236, height: 50 }, compact: true },
@@ -373,13 +402,17 @@ export function slotState(img: Img, r: Rect): SlotState {
   const m = 5 * unit
   if (r.x < m || r.y < m || r.x + r.width + m > img.width || r.y + r.height + m > img.height) return 'hidden'
 
-  /** Brilho médio de uma linha paralela a um dos lados, `d` unidades para fora da borda. */
+  /**
+   * Brilho médio de uma linha paralela a um dos lados, `d` unidades para fora da borda. Sem o azul, que só o
+   * fundo do espaço tem: em resoluções menores ele quase igualava as molduras mais escuras.
+   */
   const line = (side: number, d: number): number => {
     let sum = 0
     let n = 0
     for (let k = 8; k < 45; k++, n++) {
       const [u, v] = side === 0 ? [k, -d] : side === 1 ? [k, SLOT - 1 + d] : side === 2 ? [-d, k] : [SLOT - 1 + d, k]
-      sum += Math.max(...sample(img, r.x + u * unit, r.y + v * unit))
+      const [red, green] = sample(img, r.x + u * unit, r.y + v * unit)
+      sum += Math.max(red, green)
     }
     return sum / n
   }

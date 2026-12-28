@@ -10,7 +10,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | --- | --- |
 | **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, se compensa fazer crafting |
 | **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
-| **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, de aprimoramentos ou comum) ou tela de escolha |
+| **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, do Abismo, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
 | **F5** | Envia `/hideout` no chat |
@@ -66,9 +66,9 @@ Com o cliente em português, os nomes copiados são traduzidos para inglês com 
 
 A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letra do atalho e o tempo na tela mudam em Configurações. Funciona com o cliente em inglês ou em português (com nomes de itens em inglês).
 
-### Quanto valem as abas de moedas, de essências e de aprimoramentos do baú
+### Quanto valem as abas de moedas, de essências, do Abismo e de aprimoramentos do baú
 
-Abra a aba de moedas, a de essências ou uma das cinco sub-abas de Aprimoramentos do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
+Abra a aba de moedas, a de essências, a do Abismo ou uma das cinco sub-abas de Aprimoramentos do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
 
 - Os espaços fixos são identificados pela posição; os livres (14 na de moedas, 4 na de essências, 7 nas de aprimoramentos), comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
 - Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
