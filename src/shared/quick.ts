@@ -24,13 +24,24 @@ export const ITEM_ACTIONS = {
 } as const
 export type ItemAction = keyof typeof ITEM_ACTIONS
 
+/** O anel que mostra o alcance do Radiance: só desenha na tela, não envia nada ao jogo. */
+export const RING_ACTIONS = {
+  toggle: { title: 'Mostrar ou esconder o alcance do Radiance', description: 'Desenha um anel no chão em volta do personagem. O raio fica na aba Radiance.' },
+  adjust: {
+    title: 'Ajustar o anel do Radiance',
+    description: 'Tira um print e abre o ajuste sobre ele. Aperte com o círculo de Presença do jogo aparecendo: segure Alt e passe o mouse na palavra Presença, na descrição de um item.'
+  }
+} as const
+export type RingAction = keyof typeof RING_ACTIONS
+
 export interface QuickSettings {
   chat: ChatCommand[]
   searches: StashSearch[]
   item: Record<ItemAction, string>
+  ring: Record<RingAction, string>
 }
 
-export type QuickAction = { kind: 'chat'; text: string } | { kind: 'search'; text: string } | { kind: 'item'; action: ItemAction }
+export type QuickAction = { kind: 'chat'; text: string } | { kind: 'search'; text: string } | { kind: 'item'; action: ItemAction } | { kind: 'ring'; action: RingAction }
 
 export const DEFAULT_QUICK: QuickSettings = {
   chat: [
@@ -42,7 +53,9 @@ export const DEFAULT_QUICK: QuickSettings = {
     { text: '/reset_xp', hotkey: '' }
   ],
   searches: [],
-  item: { same: 'Ctrl+Alt+F', poe2db: 'Ctrl+Alt+B', wiki: '' }
+  item: { same: 'Ctrl+Alt+F', poe2db: 'Ctrl+Alt+B', wiki: '' },
+  // O ajuste tem Alt porque o círculo de Presença só aparece com Alt apertado.
+  ring: { toggle: 'F6', adjust: 'Alt+F6' }
 }
 
 /** Limite do campo de busca do jogo. */
@@ -95,7 +108,9 @@ export function hotkeyOwner(hotkey: string, letters: Letters, quick?: QuickSetti
   const search = quick.searches.find((s) => s.hotkey === hotkey)
   if (search) return `a busca "${search.name || search.text}"`
   const item = (Object.keys(ITEM_ACTIONS) as ItemAction[]).find((a) => quick.item[a] === hotkey)
-  return item ? `"${ITEM_ACTIONS[item]}"` : null
+  if (item) return `"${ITEM_ACTIONS[item]}"`
+  const ring = (Object.keys(RING_ACTIONS) as RingAction[]).find((a) => quick.ring[a] === hotkey)
+  return ring ? `"${RING_ACTIONS[ring].title}"` : null
 }
 
 /** O que cada atalho faz. */
@@ -107,6 +122,7 @@ export function quickActions(quick: QuickSettings): Map<string, QuickAction> {
   for (const c of quick.chat) if (c.text) add(c.hotkey, { kind: 'chat', text: c.text })
   for (const s of quick.searches) if (s.text) add(s.hotkey, { kind: 'search', text: s.text })
   for (const a of Object.keys(ITEM_ACTIONS) as ItemAction[]) add(quick.item[a], { kind: 'item', action: a })
+  for (const a of Object.keys(RING_ACTIONS) as RingAction[]) add(quick.ring[a], { kind: 'ring', action: a })
   return out
 }
 
@@ -131,10 +147,13 @@ export function sanitizeQuick(value: unknown, letters: Letters): QuickSettings {
   }
   const list = <T>(x: T[] | undefined, fallback: T[]): Partial<T>[] => (Array.isArray(x) ? x : fallback).filter((e) => e && typeof e === 'object').slice(0, MAX_ENTRIES)
   const item: Partial<Record<ItemAction, string>> = v.item && typeof v.item === 'object' ? v.item : DEFAULT_QUICK.item
+  const ring: Partial<Record<RingAction, string>> = v.ring && typeof v.ring === 'object' ? v.ring : DEFAULT_QUICK.ring
   return {
     chat: list(v.chat, DEFAULT_QUICK.chat).map((c) => ({ text: oneLine(c.text, MAX_CHAT), hotkey: hotkey(c.hotkey) })),
     searches: list(v.searches, DEFAULT_QUICK.searches).map((s) => ({ name: oneLine(s.name, 60), text: oneLine(s.text, MAX_SEARCH), hotkey: hotkey(s.hotkey) })),
-    item: { same: hotkey(item.same), poe2db: hotkey(item.poe2db), wiki: hotkey(item.wiki) }
+    item: { same: hotkey(item.same), poe2db: hotkey(item.poe2db), wiki: hotkey(item.wiki) },
+    // Por último: quem já usava estas teclas em outro atalho continua com ele.
+    ring: { toggle: hotkey(ring.toggle), adjust: hotkey(ring.adjust) }
   }
 }
 

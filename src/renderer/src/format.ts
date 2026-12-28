@@ -34,3 +34,6 @@ const CATEGORIES: Record<string, string> = {
 
 /** Nome da categoria do poe.ninja em português; as que não têm tradução ficam como vieram. */
 export const categoryName = (id: string): string => CATEGORIES[id] ?? id
+
+/** Uma casa depois da vírgula: "2,4". */
+export const decimal = (v: number): string => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })

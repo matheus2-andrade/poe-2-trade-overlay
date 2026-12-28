@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { DEFAULT_QUICK, sanitizeQuick } from '../shared/quick'
+import { DEFAULT_RING, sanitizeRing } from '../shared/ring'
 import type { Settings } from '../shared/types'
 import { MIN_REFRESH_MINUTES } from './prices/service'
 
@@ -12,7 +13,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mapKey: 'M',
   popupSeconds: 8,
   updateToken: '',
-  quick: DEFAULT_QUICK
+  quick: DEFAULT_QUICK,
+  ring: DEFAULT_RING
 }
 
 export class SettingsStore {
@@ -54,6 +56,7 @@ function sanitize(s: Settings): Settings {
     mapKey,
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
     updateToken: typeof s.updateToken === 'string' ? s.updateToken.trim() : '',
-    quick: sanitizeQuick(s.quick, { priceKey, mapKey })
+    quick: sanitizeQuick(s.quick, { priceKey, mapKey }),
+    ring: sanitizeRing(s.ring)
   }
 }

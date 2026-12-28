@@ -54,7 +54,7 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
   )
 }
 
-function Row(p: { label: string; help?: string; children: (id: string) => React.JSX.Element }): React.JSX.Element {
+export function Row(p: { label: string; help?: string; children: (id: string) => React.JSX.Element }): React.JSX.Element {
   const id = `cfg-${p.label.replace(/\W+/g, '-').toLowerCase()}`
   return (
     <div className="row">
@@ -71,7 +71,7 @@ interface FieldProps {
   id: string
   value: string
   commit: (value: string) => Promise<void>
-  type?: 'text' | 'number' | 'password'
+  type?: 'text' | 'number' | 'password' | 'color'
   /** Aceita uma única letra, trocada ao digitar outra por cima. */
   letter?: boolean
   unit?: string
@@ -79,7 +79,7 @@ interface FieldProps {
 }
 
 /** Campo que salva ao sair ou com Enter e volta a mostrar o valor que ficou valendo. */
-function Field({ id, value, commit, type = 'text', letter, unit, placeholder }: FieldProps): React.JSX.Element {
+export function Field({ id, value, commit, type = 'text', letter, unit, placeholder }: FieldProps): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   useEffect(() => {

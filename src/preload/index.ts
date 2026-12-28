@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AdjustData } from '../shared/adjust'
 import type { MapLog } from '../shared/mapSession'
+import type { RingView } from '../shared/ring'
 import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, TabId, UpdateState } from '../shared/types'
 
 function listen<T>(channel: string, cb: (v: T) => void): () => void {
@@ -32,6 +33,9 @@ const api: OverlayApi = {
   openAdjustSite: () => ipcRenderer.invoke('adjust:site'),
   closeAdjust: () => ipcRenderer.invoke('adjust:close'),
   onPopup: (cb) => listen<PopupData>('popup:show', cb),
+  onRing: (cb) => listen<RingView>('ring:show', cb),
+  endRing: (ring) => ipcRenderer.invoke('ring:end', ring),
+  onSettings: (cb) => listen<Settings>('settings:state', cb),
   onScreen: (cb) => listen<ScreenOverlayData>('screen:show', cb)
 }
 

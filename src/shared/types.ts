@@ -1,6 +1,7 @@
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { MapLog } from './mapSession'
 import type { QuickSettings } from './quick'
+import type { RingSettings, RingView } from './ring'
 
 /** Um item com preço, já normalizado a partir das respostas do poe.ninja. */
 export interface PriceEntry {
@@ -55,10 +56,12 @@ export interface Settings {
   updateToken: string
   /** Comandos de chat, buscas no baú e páginas do item, cada um com seu atalho. */
   quick: QuickSettings
+  /** Anel com o alcance do Radiance. */
+  ring: RingSettings
 }
 
 /** Abas da janela do app, na ordem em que aparecem. */
-export const TABS = ['prices', 'commands', 'quick', 'maps', 'settings'] as const
+export const TABS = ['prices', 'commands', 'quick', 'ring', 'maps', 'settings'] as const
 export type TabId = (typeof TABS)[number]
 
 export type UpdateState =
@@ -192,6 +195,11 @@ export interface OverlayApi {
   clearMaps(): Promise<MapLog>
   onMaps(cb: (log: MapLog) => void): () => void
   onScreen(cb: (data: ScreenOverlayData) => void): () => void
+  onRing(cb: (view: RingView) => void): () => void
+  /** Fecha o ajuste do anel; null desiste das mudanças. */
+  endRing(ring: RingSettings | null): Promise<void>
+  /** As configurações mudaram fora desta janela. */
+  onSettings(cb: (settings: Settings) => void): () => void
   version(): Promise<string>
   checkUpdates(): Promise<UpdateState>
   installUpdate(): Promise<void>

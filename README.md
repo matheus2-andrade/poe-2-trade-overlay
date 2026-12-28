@@ -16,6 +16,8 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | **F5** | Envia `/hideout` no chat |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
 | **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |
+| **F6** | Mostra ou esconde o anel com o alcance do Radiance |
+| **Alt+F6** | Tira um print e abre o ajuste do tamanho do anel |
 
 A lista completa, com as letras que você configurou, fica na aba **Comandos** da janela do app e em "Ver comandos e atalhos" no menu da bandeja. Ao criar ou mudar um comando, atualize também `src/shared/commands.ts`.
 
@@ -92,6 +94,14 @@ O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item sem quantidade legível, ou com desenho quase igual ao de outro (algumas runas e chaves), aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
 
 Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
+
+### Anel do Radiance
+
+**F6** liga e desliga um anel no chão em volta do personagem, com o alcance do Radiance. O app não lê a posição nem o equipamento: o raio (2,4 m, mais a qualidade) e os aumentos de Raio de Luz e Área de Efeito são informados na aba **Radiance**. Como os aumentos são de área, o raio cresce pela raiz quadrada deles.
+
+O tamanho de 1 metro na tela é uma estimativa até o ajuste ser feito. Com o inventário aberto, segure Alt e passe o mouse na palavra Presença, na descrição de um item: o jogo mostra um círculo de 4 m. Aperte **Alt+F6** e, sobre o print, faça o anel amarelo coincidir com ele. A inclinação da câmera e a perspectiva saíram das juntas do piso em prints 1920×1080 (`src/shared/ring.ts`).
+
+O anel some quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
 
 ### Checar atualizações
 

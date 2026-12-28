@@ -99,7 +99,7 @@ function Text(p: { label: string; value: string; placeholder: string; max: numbe
 }
 
 /** Clique e aperte o atalho. Apagar tira o atalho; Esc desiste. */
-function Hotkey(p: { label: string; value: string; commit: (hotkey: string) => void; owner: (hotkey: string) => string | null }): React.JSX.Element {
+export function Hotkey(p: { label: string; value: string; commit: (hotkey: string) => void; owner: (hotkey: string) => string | null }): React.JSX.Element {
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
   const onKeyDown = (e: React.KeyboardEvent): void => {

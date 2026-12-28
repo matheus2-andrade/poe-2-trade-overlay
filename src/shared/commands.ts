@@ -1,4 +1,4 @@
-import { ITEM_ACTIONS, quickActions, type QuickSettings } from './quick'
+import { ITEM_ACTIONS, quickActions, RING_ACTIONS, type QuickSettings } from './quick'
 import type { Settings } from './types'
 
 export interface Command {
@@ -23,6 +23,7 @@ function quickCommands(quick: QuickSettings): Command[] {
     const keys = hotkey.split('+')
     if (a.kind === 'chat') return { keys, title: a.text, description: 'Envia este texto no chat do jogo.' }
     if (a.kind === 'item') return { keys, title: ITEM_ACTIONS[a.action], description: 'Com o mouse sobre o item.' }
+    if (a.kind === 'ring') return { keys, ...RING_ACTIONS[a.action] }
     const name = quick.searches.find((s) => s.hotkey === hotkey)?.name
     return { keys, title: name || a.text, description: `Com o baú ou um vendedor aberto, busca: ${a.text}` }
   })

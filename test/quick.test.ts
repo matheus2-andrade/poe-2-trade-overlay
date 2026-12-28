@@ -17,7 +17,8 @@ describe('atalhos do jogador', () => {
     expect(hotkeyOwner('Ctrl+Alt+D', letters)).toBe('os preços')
     expect(hotkeyOwner('Ctrl+F', letters)).toBe('o jogo ou o Windows')
     expect(hotkeyOwner('F5', letters, DEFAULT_QUICK)).toBe('/hideout')
-    expect(hotkeyOwner('F6', letters, DEFAULT_QUICK)).toBeNull()
+    expect(hotkeyOwner('F6', letters, DEFAULT_QUICK)).toContain('Radiance')
+    expect(hotkeyOwner('F8', letters, DEFAULT_QUICK)).toBeNull()
   })
 
   it('arruma o que vem salvo: sem repetidos, reservados ou quebra de linha', () => {
@@ -25,13 +26,15 @@ describe('atalhos do jogador', () => {
     expect(q.chat).toEqual([{ text: '/hideout /exit', hotkey: 'F5' }, { text: '/kills', hotkey: '' }, { text: '/deaths', hotkey: '' }])
     expect(q.searches).toEqual([])
     expect(q.item).toEqual({ same: 'F6', poe2db: '', wiki: '' })
+    // Quem já usava F6 não perde o atalho quando o anel chega na atualização.
+    expect(q.ring).toEqual({ toggle: '', adjust: 'Alt+F6' })
     expect(sanitizeQuick(undefined, letters)).toEqual(DEFAULT_QUICK)
     // A letra dos preços pode mudar depois para uma que um atalho usava.
     expect(sanitizeQuick(DEFAULT_QUICK, { priceKey: 'F', mapKey: 'M' }).item.same).toBe('')
   })
 
   it('cada atalho tem uma ação só', () => {
-    const map = quickActions({ chat: [{ text: '', hotkey: 'F4' }, { text: '/hideout', hotkey: 'F5' }], searches: [{ name: 'a', text: 'b', hotkey: 'F5' }], item: { same: '', poe2db: 'F7', wiki: '' } })
+    const map = quickActions({ chat: [{ text: '', hotkey: 'F4' }, { text: '/hideout', hotkey: 'F5' }], searches: [{ name: 'a', text: 'b', hotkey: 'F5' }], item: { same: '', poe2db: 'F7', wiki: '' }, ring: { toggle: 'F7', adjust: '' } })
     expect([...map]).toEqual([['F5', { kind: 'chat', text: '/hideout' }], ['F7', { kind: 'item', action: 'poe2db' }]])
   })
 })

@@ -182,3 +182,24 @@ body.popup-body { background: transparent; overflow: hidden; }
 .adjust-result { flex: 1 1 150px; min-height: 150px; overflow-y: auto; }
 .adjust-result.old { opacity: 0.45; }
 .adjust-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+
+/* Anel do Radiance */
+.screen svg, .ring-adjust svg { position: absolute; inset: 0; }
+.ring-note { position: absolute; transform: translateX(-50%); padding: 2px 8px; background: rgba(16, 13, 9, 0.85); border-radius: 4px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.ring-adjust { position: fixed; inset: 0; background: #000; user-select: none; }
+.ring-adjust > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring-handle { fill: #ffd54a; stroke: #14110c; stroke-width: 2; }
+.ring-handle:hover { fill: #fff; }
+.ring-handle-move { cursor: move; }
+.ring-handle-size { cursor: ew-resize; }
+.ring-handle-flat { cursor: ns-resize; }
+.ring-panel { position: absolute; left: 16px; top: 16px; width: 330px; padding: 12px 14px; background: rgba(16, 13, 9, 0.95); border: 1px solid var(--gold); border-radius: 8px; line-height: 1.45; }
+.ring-panel p { margin: 6px 0; color: var(--dim); font-size: 13px; }
+.ring-ref { color: #ffd54a; }
+.ring-reference { display: flex; align-items: center; gap: 8px; }
+.ring-reference span { flex: 1; }
+.ring-reference b { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.ring-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.ring-actions button { padding: 6px 10px; }
+.row input[type='color'] { width: 90px; height: 34px; padding: 3px; }
+.ring-steps { line-height: 1.7; margin-top: 6px; }

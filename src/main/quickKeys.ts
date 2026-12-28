@@ -1,6 +1,6 @@
 import { clipboard } from 'electron'
 import { uIOhook, UiohookKey as Key, type UiohookKeyboardEvent } from 'uiohook-napi'
-import type { QuickAction } from '../shared/quick'
+import type { QuickAction, RingAction } from '../shared/quick'
 import { gameInFront } from './foreground'
 import { copyItemUnderCursor } from './hotkey'
 
@@ -26,7 +26,8 @@ export class QuickKeys {
 
   constructor(
     private readonly actions: () => Map<string, QuickAction>,
-    private readonly onItem: (text: string, action: Extract<QuickAction, { kind: 'item' }>['action']) => Promise<void>
+    private readonly onItem: (text: string, action: Extract<QuickAction, { kind: 'item' }>['action']) => Promise<void>,
+    private readonly onRing: (action: RingAction) => Promise<void>
   ) {}
 
   /** Quem liga o uIOhook é o PriceHotkey. */
@@ -47,6 +48,8 @@ export class QuickKeys {
     this.busy = true
     try {
       if (!gameInFront()) return
+      // Antes de soltar as teclas: o círculo de Presença some da tela sem o Alt.
+      if (action.kind === 'ring') return await this.onRing(action.action)
       releaseModifiers(held)
       if (action.kind === 'chat') await sendChat(action.text)
       else if (action.kind === 'search') await searchStash(action.text)
