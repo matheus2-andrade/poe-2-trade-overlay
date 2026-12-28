@@ -12,8 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   priceKey: 'D',
   mapKey: 'M',
   popupSeconds: 8,
-  showCraft: true,
-  updateToken: '',
+  showCraft: false,
   quick: DEFAULT_QUICK,
   ring: DEFAULT_RING
 }
@@ -24,7 +23,10 @@ export class SettingsStore {
 
   async load(): Promise<Settings> {
     try {
-      this.value = sanitize({ ...DEFAULT_SETTINGS, ...JSON.parse(await readFile(this.file, 'utf8')) })
+      const saved = JSON.parse(await readFile(this.file, 'utf8'))
+      this.value = sanitize({ ...DEFAULT_SETTINGS, ...saved })
+      // Até a v0.25.0 o arquivo guardava um token do GitHub, que não serve mais: regrava sem ele.
+      if ('updateToken' in saved) await this.set({}).catch((err) => console.error('Falha ao apagar o token antigo', err))
     } catch {
       this.value = { ...DEFAULT_SETTINGS }
     }
@@ -56,8 +58,7 @@ function sanitize(s: Settings): Settings {
     priceKey,
     mapKey,
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
-    showCraft: s.showCraft !== false,
-    updateToken: typeof s.updateToken === 'string' ? s.updateToken.trim() : '',
+    showCraft: s.showCraft === true,
     quick: sanitizeQuick(s.quick, { priceKey, mapKey }),
     ring: sanitizeRing(s.ring)
   }

@@ -52,10 +52,8 @@ export interface Settings {
   mapKey: string
   /** Segundos que a etiqueta de preço fica na tela. */
   popupSeconds: number
-  /** Mostra a seção de crafting no Ctrl + letra; desligada, também não faz as buscas dela. */
+  /** Mostra a seção de crafting no Ctrl + letra; vem desligada, e assim não faz as buscas dela. */
   showCraft: boolean
-  /** Token do GitHub (só leitura) para baixar atualizações do repositório privado. */
-  updateToken: string
   /** Comandos de chat, buscas no baú e páginas do item, cada um com seu atalho. */
   quick: QuickSettings
   /** Anel com o alcance do Radiance. */

@@ -1,14 +1,12 @@
 # Vaalet
 
-Overlay pessoal de preços para **Path of Exile 2**, com preços do [poe.ninja](https://poe.ninja/poe2/economy) guardados num cache local. Não é afiliado nem endossado pela Grinding Gear Games.
-
-Plano completo: [Plano: overlay de preços do inventário para PoE2](https://claude.ai/artifact/6dkpso1hmEUfEcW6mcBZQa).
+Overlay de preços para **Path of Exile 2**, com preços do [poe.ninja](https://poe.ninja/poe2/economy) guardados num cache local. Não é afiliado nem endossado pela Grinding Gear Games.
 
 ## Comandos
 
 | Comando | O que faz |
 | --- | --- |
-| **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, se compensa fazer crafting |
+| **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, a dica de crafting, se ela estiver ligada |
 | **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, do Abismo, da Expedição, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Começa um mapa ou, se já há um em andamento, encerra e mostra o lucro. Com o inventário aberto |
@@ -106,6 +104,8 @@ O anel some quando o jogo não está na frente e durante os prints das leituras 
 
 ### Potencial de crafting
 
+Vem desligado: ligue **Mostrar a dica de crafting** nas Configurações. Desligado, o app também não faz as buscas dele.
+
 Nos raros e mágicos, a etiqueta do **Ctrl+D** ganha uma seção **Crafting** logo depois do preço. Ela avalia pôr **mais um mod** nele, com Exalted (raro) ou Regal (mágico), comum, maior e perfeito, com ou sem o presságio que escolhe o lado. A resposta é uma de duas:
 
 - **Não compensa:** nem na conta otimista o ganho paga o orb. A conta otimista dobra o ganho e trata qualquer mod útil como bom, porque o preço dos raros costuma sair abaixo do real.
@@ -113,19 +113,11 @@ Nos raros e mágicos, a etiqueta do **Ctrl+D** ganha uma seção **Crafting** lo
 
 O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods, essências, dessecração e itens brancos.
 
-Para não ver a seção, desligue **Mostrar a dica de crafting** nas Configurações: o app também deixa de fazer essas buscas.
-
 As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
 ### Checar atualizações
 
-O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Como o repositório é privado, ele precisa de um token do GitHub só de leitura:
-
-1. Em GitHub → Settings → Developer settings → [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), crie um token.
-2. Em **Repository access**, escolha só `poe-2-trade-overlay`. Em **Permissions › Contents**, escolha **Read-only**.
-3. Cole o token em Configurações › "Token do GitHub para atualizações".
-
-O token fica só no seu PC, em `settings.json`.
+O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
 
 ## Fase 1 (módulo de preços)
 
@@ -151,15 +143,14 @@ Até a v0.16.0 o app se chamava "PoE2 Trade Overlay". Ao abrir com o nome novo, 
 
 ## Como instalar (sem instalar ferramentas de desenvolvimento)
 
-Todo o build roda no GitHub Actions, num Windows na nuvem.
-
-1. Abra a aba **Actions** do repositório e entre no último build verde de **Build Windows installer** de um pull request (o arquivo fica 3 dias).
-2. Baixe o artefato **Vaalet-Setup** (vem em .zip) e rode o `.exe` de dentro.
-3. Depois do merge na `main`, o instalador também fica em **Releases**, numa release com o número da versão. Para publicar uma versão nova, suba o `version` do `package.json`.
+1. Abra a [última versão](https://github.com/matheus2-andrade/poe-2-trade-overlay/releases/latest) e baixe o `Vaalet-Setup-….exe`.
+2. Rode o arquivo. As próximas versões chegam pelo próprio app.
 
 O Windows pode mostrar o aviso do SmartScreen porque o instalador não é assinado: clique em "Mais informações" e "Executar assim mesmo".
 
 ## Desenvolvimento
+
+Todo o build roda no GitHub Actions, num Windows na nuvem. O instalador de um pull request fica 3 dias como artefato **Vaalet-Setup** na aba Actions. Depois do merge na `main`, ele vai para uma release com o número da versão: para publicar outra, suba o `version` do `package.json`.
 
 ```bash
 npm ci
