@@ -70,7 +70,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 
 - **Vazio:** diga o que fazer para ter o primeiro dado, com o atalho em `<Keys>`. Nunca uma tabela vazia.
 - **Erro:** o que houve e o que ainda funciona, numa faixa `.banner`. Sem código de erro solto.
-- **Apagar:** pergunta no próprio lugar, com `danger` para apagar e `ghost` para cancelar, que recebe o foco.
+- **Apagar:** pergunta no próprio lugar, com `danger` (contorno em `--bad`) para apagar e `ghost` para cancelar, que recebe o foco.
 - **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
 - **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
 

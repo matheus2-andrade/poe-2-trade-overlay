@@ -69,6 +69,8 @@ button:hover:not(:disabled) { background: var(--brand-hover); }
 button:disabled { opacity: 0.6; cursor: progress; }
 button.ghost { background: var(--raised); color: var(--text); border-color: var(--line); font-weight: 500; }
 button.ghost:hover:not(:disabled) { background: var(--hover); }
+button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+button.danger:hover:not(:disabled) { background: var(--hover); }
 button.small { padding: 4px 11px; font-size: 14px; }
 :focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 input, select { height: 34px; background: var(--sunken); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; font: inherit; }
