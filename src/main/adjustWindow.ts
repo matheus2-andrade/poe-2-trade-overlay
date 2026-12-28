@@ -19,7 +19,7 @@ export class AdjustWindow {
       skipTaskbar: true,
       show: false,
       alwaysOnTop: true,
-      backgroundColor: '#1e1c20',
+      backgroundColor: '#18191d',
       webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }
     })
     this.win.setAlwaysOnTop(true, 'screen-saver')

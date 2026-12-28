@@ -1,14 +1,14 @@
 const PRICE = /^(.*\d) (div|caos|ex)$/
 
-/** Moeda em que um preço já formatado está: decide o peso visual da etiqueta. */
+/** Moeda em que um preço já formatado está: decide a cor dele (classes in-div, in-caos e in-ex). */
 export const unitOf = (text: string): string => PRICE.exec(text)?.[2] ?? 'none'
 
-/** Preço já formatado, com o número em destaque e a moeda (ou o equivalente entre parênteses) menor. */
+/** Preço já formatado, com a moeda (ou o equivalente entre parênteses) menor que o número. */
 export function Price({ text }: { text: string }): React.JSX.Element {
   const [, main, approx] = /^(.+?) \((≈ .+)\)$/.exec(text) ?? [null, text, null]
   const m = PRICE.exec(main)
   return (
-    <>
+    <span className={`money in-${unitOf(main)}`}>
       {m ? (
         <>
           {m[1]}
@@ -17,7 +17,7 @@ export function Price({ text }: { text: string }): React.JSX.Element {
       ) : (
         main
       )}
-      {approx && <span className="coin"> {approx}</span>}
-    </>
+      {approx && <span className="approx"> {approx}</span>}
+    </span>
   )
 }

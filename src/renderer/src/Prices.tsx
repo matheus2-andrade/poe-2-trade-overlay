@@ -126,8 +126,7 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
                 {head('name', 'Item')}
                 {head('category', 'Categoria')}
                 {head('exalted', 'Preço', true)}
-                <th className="num wide">em ex</th>
-                <th className="num wide">em div</th>
+                <th className="num wide">Em Exalted</th>
                 {head('volume', 'Volume', true)}
               </tr>
             </thead>
@@ -146,8 +145,7 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
                   </td>
                   <td className="cat">{categoryName(i.category)}</td>
                   <td className="num price"><Price text={formatPrice(i.exalted, rates)} /></td>
-                  <td className="num wide dim">{i.exalted.toLocaleString('pt-BR')}</td>
-                  <td className="num wide dim">{i.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
+                  <td className="num wide dim">{inExalted(i.exalted)}</td>
                   <td className="num dim">{i.volume?.toLocaleString('pt-BR') ?? '—'}</td>
                 </tr>
               ))}
@@ -163,6 +161,9 @@ export function Prices({ state, names, filters, setFilters }: Props): React.JSX.
     </>
   )
 }
+
+/** Centavos de Exalted só importam nos itens baratos. */
+const inExalted = (v: number): string => v.toLocaleString('pt-BR', v >= 10 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** Nome em português embaixo do nome em inglês, quando existe e é diferente. */
 function PortugueseName({ en, pt }: { en: string; pt?: string }): React.JSX.Element | null {

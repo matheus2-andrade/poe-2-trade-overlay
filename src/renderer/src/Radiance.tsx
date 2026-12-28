@@ -36,26 +36,30 @@ export function Radiance({ settings, save }: Props): React.JSX.Element {
 
       <section>
         <h2>Atalhos</h2>
-        <Row label="Mostrar ou esconder o anel">{() => hotkey('toggle', 'mostrar ou esconder o anel')}</Row>
-        <Row label="Ajustar o tamanho" help="Precisa ter Alt, porque o círculo de Presença só aparece com ele apertado.">
-          {() => hotkey('adjust', 'ajustar o tamanho')}
-        </Row>
+        <div className="rows">
+          <Row label="Mostrar ou esconder o anel">{() => hotkey('toggle', 'mostrar ou esconder o anel')}</Row>
+          <Row label="Ajustar o tamanho" help="Precisa ter Alt, porque o círculo de Presença só aparece com ele apertado.">
+            {() => hotkey('adjust', 'ajustar o tamanho')}
+          </Row>
+        </div>
       </section>
 
       <section>
         <h2>Alcance: {decimal(ringMetres(ring))} m</h2>
-        <Row label="Raio da habilidade" help="2,4 m, e até 0,4 m a mais com qualidade na gema.">
-          {(id) => <Field id={id} type="number" unit="m" value={String(ring.radius)} commit={(v) => setNumber('radius', v)} />}
-        </Row>
-        <Row
-          label="Raio de Luz e Área de Efeito"
-          help="Soma dos aumentos dos seus itens e passivas. Se o painel da habilidade já mostrar o raio com eles, coloque esse raio acima e deixe 0 aqui."
-        >
-          {(id) => <Field id={id} type="number" unit="%" value={String(ring.increased)} commit={(v) => setNumber('increased', v)} />}
-        </Row>
-        <Row label="Cor do anel">
-          {(id) => <Field id={id} type="color" value={ring.color} commit={(v) => set({ color: v })} />}
-        </Row>
+        <div className="rows">
+          <Row label="Raio da habilidade" help="2,4 m, e até 0,4 m a mais com qualidade na gema.">
+            {(id) => <Field id={id} type="number" unit="m" value={String(ring.radius)} commit={(v) => setNumber('radius', v)} />}
+          </Row>
+          <Row
+            label="Raio de Luz e Área de Efeito"
+            help="Soma dos aumentos dos seus itens e passivas. Se o painel da habilidade já mostrar o raio com eles, coloque esse raio acima e deixe 0 aqui."
+          >
+            {(id) => <Field id={id} type="number" unit="%" value={String(ring.increased)} commit={(v) => setNumber('increased', v)} />}
+          </Row>
+          <Row label="Cor do anel">
+            {(id) => <Field id={id} type="color" value={ring.color} commit={(v) => set({ color: v })} />}
+          </Row>
+        </div>
       </section>
 
       <section>

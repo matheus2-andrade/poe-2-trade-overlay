@@ -780,7 +780,7 @@ function createWindow(): void {
     minWidth: 720,
     minHeight: 480,
     title: 'Vaalet',
-    backgroundColor: '#1e1c20',
+    backgroundColor: '#18191d',
     icon: resource('window.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true }

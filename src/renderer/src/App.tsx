@@ -6,6 +6,7 @@ import mark from './mark.svg'
 import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
 import { Maps } from './Maps'
+import { NavIcon } from './NavIcon'
 import { DEFAULT_FILTERS, Prices } from './Prices'
 import { Quick } from './Quick'
 import { Radiance } from './Radiance'
@@ -83,6 +84,7 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
+        {tab !== 'prices' && <h2 className="page-title">{TAB_NAMES[tab]}</h2>}
         <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
           {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
           {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
@@ -109,6 +111,7 @@ function Tabs({ tab, setTab }: { tab: TabId; setTab: (t: TabId) => void }): Reac
     <div className="tabs" role="tablist" aria-orientation="vertical" onKeyDown={onKeyDown}>
       {TABS.map((t) => (
         <button key={t} id={`tab-${t}`} role="tab" aria-selected={t === tab} aria-controls="panel" tabIndex={t === tab ? 0 : -1} onClick={() => setTab(t)}>
+          <NavIcon tab={t} />
           {TAB_NAMES[t]}
         </button>
       ))}

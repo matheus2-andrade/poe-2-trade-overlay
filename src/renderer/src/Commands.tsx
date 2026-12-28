@@ -44,19 +44,27 @@ export function Commands({ settings, onEdit, onEditQuick }: { settings: Settings
 function CommandRow({ command: c }: { command: Command }): React.JSX.Element {
   return (
     <div className="command">
-      <dt>{c.keys ? <Keys keys={c.keys} /> : c.action}</dt>
+      <dt>
+        <span>{c.title}</span>
+        {c.keys ? <Keys keys={c.keys} /> : <span className="dim">{c.action}</span>}
+      </dt>
       <dd>
-        <b>{c.title}</b>
         <p>{c.description}</p>
-        {c.cases && (
-          <ul>
-            {c.cases.map((k) => (
-              <li key={k.where}>
-                <span>{k.where}</span>
-                <span>{k.result}</span>
-              </li>
-            ))}
-          </ul>
+        {(c.more || c.cases) && (
+          <details>
+            <summary>{c.cases ? 'O que aparece em cada tela' : 'Como funciona'}</summary>
+            {c.more && <p>{c.more}</p>}
+            {c.cases && (
+              <ul>
+                {c.cases.map((k) => (
+                  <li key={k.where}>
+                    <span>{k.where}</span>
+                    <span>{k.result}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
         )}
       </dd>
     </div>

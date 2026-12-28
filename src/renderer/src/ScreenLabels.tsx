@@ -19,11 +19,14 @@ export function ScreenLabels(): React.JSX.Element | null {
       {data.labels.map((l, i) => (
         <div
           key={i}
-          className={`screen-label${l.best ? ' screen-label-best' : ''}`}
+          className={`screen-label${l.best ? ' screen-label-best' : ''} in-${unitOf(l.price)}`}
           style={{ left: l.x, top: l.y + l.height / 2 }}
           title={l.name}
         >
-          <span className={l.exalted > 0 ? 'screen-label-price' : 'screen-label-none'}><Price text={l.price} /></span>
+          <span className={l.exalted > 0 ? 'screen-label-price' : 'screen-label-none'}>
+            {l.best && '★ '}
+            <Price text={l.price} />
+          </span>
           {l.total && <span className="screen-label-total">{l.total}</span>}
           <span className="screen-label-name">{l.name}</span>
         </div>
