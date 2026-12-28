@@ -2,7 +2,8 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main, 'claude/**']
+    # Os outros ramos rodam pelo pull request: rodar nos dois gastaria a cota do Actions em dobro.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -60,6 +61,10 @@ jobs:
             search = @('Ctrl+Alt+H', 'Ctrl+F', 'Ctrl+V', 'corrompido', 'ENTER', $end)
             same = @('Ctrl+Alt+F', 'Ctrl+C', 'Ctrl+F', 'Ctrl+V', '"Divine Orb"', 'ENTER', $end)
             outside = @('F5', $end)
+            ringOn = @('F6', $end, 'anel: true')
+            ringOutside = @('anel: false')
+            ringAgain = @('F5', 'anel: true')
+            ringOff = @('F6', $end, 'anel: false')
           }
           foreach ($k in $want.Keys) { if (($r.$k -join '|') -ne ($want[$k] -join '|')) { throw "Atalho $k enviou: $($r.$k -join ' | ')" } }
 

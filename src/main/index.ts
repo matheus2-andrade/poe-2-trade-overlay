@@ -16,10 +16,12 @@ import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
-import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction } from '../shared/quick'
+import { sanitizeRing } from '../shared/ring'
+import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { AdjustWindow } from './adjustWindow'
 import { PriceHotkey } from './hotkey'
+import { gameInFront } from './foreground'
 import { IconStore } from './icons'
 import { MapStore } from './maps'
 import { Ocr, unpackedWorkerPath } from './ocr'
@@ -27,6 +29,7 @@ import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
 import { QuickKeys, searchStash } from './quickKeys'
 import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
+import { RingOverlay } from './ring'
 import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
 import { isCompared, TradeClient } from './trade/client'
@@ -215,6 +218,35 @@ const ocr = new Ocr({
   workerPath: app.isPackaged ? unpackedWorkerPath(app.getAppPath()) : undefined
 })
 const screenOverlay = new ScreenOverlay()
+// Fora do Windows não dá para saber o que está na frente: em desenvolvimento, o anel aparece sempre.
+const ringOverlay = new RingOverlay(
+  () => settings.get().ring,
+  () => settings.get().quick.ring.adjust,
+  () => process.platform !== 'win32' || gameInFront()
+)
+
+/** Um print sem nada do app por cima: etiquetas antigas e o anel seriam lidos como parte do jogo. */
+function cleanCapture(): Promise<Capture | null> {
+  popup.hide()
+  adjustWindow.hide()
+  screenOverlay.hide()
+  return ringOverlay.hiddenWhile(async () => {
+    await new Promise((r) => setTimeout(r, 80))
+    return captureAroundCursor()
+  })
+}
+
+const NO_CAPTURE = 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)'
+
+/** Atalhos do anel do Radiance. O ajuste tira um print por aperto, como as outras leituras. */
+async function onRingKey(action: RingAction): Promise<void> {
+  if (ringOverlay.adjusting) return
+  if (action === 'toggle') return ringOverlay.toggle(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds)
+  const capture = await cleanCapture()
+  if (!capture) return screenOverlay.show({ labels: [], status: NO_CAPTURE }, 6)
+  const shot = `data:image/jpeg;base64,${capture.full.toJPEG(92).toString('base64')}`
+  await ringOverlay.adjust(screen.getDisplayNearestPoint(capture.cursor).bounds, shot)
+}
 
 // Nomes conhecidos (português e inglês) que têm preço, refeitos quando a tabela ou a tradução mudam.
 let matcherFor: { snap: PriceSnapshot | null; tr: Map<string, string> | null } = { snap: null, tr: null }
@@ -412,14 +444,10 @@ function gridView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): St
 
 /** Ctrl+Shift+M: o inventário deste print vira o começo de um mapa novo. */
 async function onMapKey(): Promise<void> {
-  popup.hide()
-  adjustWindow.hide()
-  screenOverlay.hide()
-  await new Promise((r) => setTimeout(r, 80))
-  const capture = await captureAroundCursor()
+  const capture = await cleanCapture()
   const snap = prices.state.snapshot
   const fail = (status: string): Promise<void> => screenOverlay.show({ labels: [], status }, 6)
-  if (!capture) return fail('Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)')
+  if (!capture) return fail(NO_CAPTURE)
   if (!snap || !icons.matcher) return fail('Ainda sem preços ou ícones: espere um pouco e tente de novo.')
   const img = toImg(capture.full)
   const grid = findItemGrids(img, cellFor(img.height)).find((g) => g.kind === 'inventory')
@@ -432,14 +460,9 @@ async function onMapKey(): Promise<void> {
 
 async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
-  // Esconde etiquetas antigas para elas não entrarem no print (e serem lidas de novo).
-  popup.hide()
-  adjustWindow.hide()
-  screenOverlay.hide()
-  await new Promise((r) => setTimeout(r, 80))
-  const capture = await captureAroundCursor()
+  const capture = await cleanCapture()
   if (!capture) {
-    await screenOverlay.show({ labels: [], status: 'Não consegui capturar a tela (o jogo está em tela cheia exclusiva?)' }, 6)
+    await screenOverlay.show({ labels: [], status: NO_CAPTURE }, 6)
     return
   }
   // Abas especiais, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
@@ -526,6 +549,7 @@ const hotkey = new PriceHotkey(
     popup.hide()
     screenOverlay.hide()
     adjustWindow.hide()
+    ringOverlay.endAdjust()
   },
   onScreenKey,
   () => settings.get().mapKey,
@@ -550,7 +574,7 @@ async function onQuickItem(text: string, action: ItemAction): Promise<void> {
   await screenOverlay.show({ labels: [], status: 'Não reconheci o nome deste item.' }, 5)
 }
 
-const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuickItem)
+const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuickItem, onRingKey)
 
 /**
  * Autoteste do OCR no app instalado (usado pelo CI no Windows):
@@ -584,7 +608,7 @@ async function quickSelfTest(output: string): Promise<void> {
   </script>`
   try {
     const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
-    const keys = new QuickKeys(() => actions, onQuickItem)
+    const keys = new QuickKeys(() => actions, onQuickItem, onRingKey)
     keys.listen()
     uIOhook.start()
     const game = new BrowserWindow({ width: 500, height: 300, alwaysOnTop: true })
@@ -602,11 +626,17 @@ async function quickSelfTest(output: string): Promise<void> {
       return [...((await game.webContents.executeJavaScript('got')) as string[]), `área de transferência: ${await clipboard.readText()}`]
     }
     const ctrlAlt = [UiohookKey.Ctrl, UiohookKey.Alt]
+    // O anel liga primeiro: com ele na tela, o jogo tem que continuar recebendo os atalhos seguintes.
+    const ringOn = [...(await press('Path of Exile 2', UiohookKey.F6)), `anel: ${ringOverlay.visible}`]
     const out = {
+      ringOn,
       chat: await press('Path of Exile 2', UiohookKey.F5),
       search: await press('Path of Exile 2', UiohookKey.H, ctrlAlt),
       same: await press('Path of Exile 2', UiohookKey.F, ctrlAlt),
-      outside: await press('Outro programa', UiohookKey.F5)
+      outside: await press('Outro programa', UiohookKey.F5),
+      ringOutside: `anel: ${ringOverlay.visible}`,
+      ringAgain: [...(await press('Path of Exile 2', UiohookKey.F5)).slice(0, 1), `anel: ${ringOverlay.visible}`],
+      ringOff: [...(await press('Path of Exile 2', UiohookKey.F6)), `anel: ${ringOverlay.visible}`]
     }
     await writeFile(output, JSON.stringify({ ok: true, ...out }, null, 1))
   } catch (err) {
@@ -775,9 +805,14 @@ function registerIpc(): void {
     const before = settings.get()
     const next = await settings.set(patch)
     if (next.refreshMinutes !== before.refreshMinutes) prices.schedule(next.refreshMinutes)
+    ringOverlay.refresh()
     if (next.league !== before.league) void prices.refresh()
     if (next.updateToken && next.updateToken !== before.updateToken) void updater.check()
     return next
+  })
+  ipcMain.handle('ring:end', async (_e, ring: unknown) => {
+    if (ring) win?.webContents.send('settings:state', await settings.set({ ring: sanitizeRing(ring) }))
+    ringOverlay.endAdjust(ring ? true : undefined)
   })
   ipcMain.handle('adjust:start', (_e, id: number) => onAdjustStart(id))
   ipcMain.handle('adjust:search', (_e, search: AdjustSearch) => onAdjustSearch(search))
@@ -844,6 +879,7 @@ if (quickTest >= 0) {
     quitting = true
     prices.stop()
     hotkey.stop()
+    ringOverlay.stop()
     void ocr.stop()
   })
   app.on('window-all-closed', () => {
