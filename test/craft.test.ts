@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkCraft } from '../src/main/craft'
-import { evaluate, modClass, modRows, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
+import { evaluate, modClass, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
 import craftMods from '../src/shared/craftMods.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, type TradeStatsData } from '../src/shared/tradeData'
@@ -35,12 +35,9 @@ const table: ModTable = {
     ['Strength', 's', 20, 1000, '+(13-16) to Strength'],
     ['Evasion', 'p', 60, 1000, '100% increased Evasion Rating'],
     ['FlatEvasion', 'p', 60, 1000, '+100 to Evasion Rating'],
-    ['Unmeasured', 's', 1, 0, '(5-10)% increased Physical Damage'],
-    ['Fire', 's', 71, 0, '+(34-39)% to Fire Resistance'],
-    ['Strength', 's', 20, 0, '+(13-16) to Strength'],
-    ['New', 's', 1, 0, 'Something new']
+    ['Unmeasured', 's', 1, 0, '(5-10)% increased Physical Damage']
   ],
-  classes: { Rings: [0, 1, 2, 3, 4, 5, 6, 9], Boots_dex: all, Bows: [7], Claws: [9], Spears: [2, 3, 6], One_Hand_Axes: [10, 11, 12] }
+  classes: { Rings: [0, 1, 2, 3, 4, 5, 6, 9], Boots_dex: all, Bows: [7], Claws: [9] }
 }
 
 const PRE = '{ Modificador de Prefixo "do Sufixo" (Nível: 1) }'
@@ -72,14 +69,9 @@ describe('o que cabe no item', () => {
     expect(why(parseItemText(`Classe do Item: Joias\nRaridade: Raro\nX\nY\n--------\nNível do Item: 82\n--------\n${fire}`))).toBe('class')
   })
 
-  it('empresta as chances de um tipo parecido quando ninguém mediu', () => {
-    const axe = modRows(table, 'One_Hand_Axes')!
-    expect(axe.borrowed).toBe(true)
-    expect(axe.rows.map((r) => r[3])).toEqual([1000, 1000, 0])
-    expect(modRows(table, 'Rings')!.borrowed).toBe(false)
-    // Todos os tipos da tabela de verdade ficam com chance.
+  it('todos os tipos da tabela de verdade têm chances medidas', () => {
     const real = craftMods as unknown as ModTable
-    for (const c of Object.keys(real.classes)) expect(modRows(real, c)!.rows.some((r) => r[3]), c).toBe(true)
+    for (const [c, rows] of Object.entries(real.classes)) expect(rows.some((i) => real.mods[i][3]), c).toBe(true)
   })
 
   it('separa os escudos pela defesa', () => {

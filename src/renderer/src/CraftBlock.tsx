@@ -52,7 +52,6 @@ function Result({ r, names, rates }: { r: CraftResult; names: CraftSection['name
       )}
       <div className="popup-sub">
         {r.thin ? 'Poucos itens parecidos à venda: não gaste contando com lucro.' : r.verdict === 'no' ? 'Nem na conta otimista um mod novo paga o orb.' : 'Pode dar lucro ou prejuízo: o valor final é estimado.'}
-        {r.borrowed ? ' Chances aproximadas, de itens parecidos.' : ''}
       </div>
     </>
   )

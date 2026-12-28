@@ -112,7 +112,7 @@ Nos raros e mágicos, a etiqueta do **Ctrl+D** ganha uma seção **Crafting** lo
 
 O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods, essências, dessecração e itens brancos.
 
-As chances ficam em `src/shared/craftMods.json`, tirado do poe2db por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o app usa o do mesmo mod em itens parecidos (`SIMILAR`, em `src/shared/craft.ts`), com mais folga na conta, e avisa que a chance é aproximada. `scripts/craft-check.mts` passa itens reais do trade pela conta.
+As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
 ### Checar atualizações
 
