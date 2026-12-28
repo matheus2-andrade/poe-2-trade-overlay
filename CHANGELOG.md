@@ -7,6 +7,7 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Preços mais fáceis de ler no jogo.** Todas as etiquetas têm o mesmo fundo escuro, com letra maior e uma cor para cada moeda. A melhor recompensa ganha uma estrela.
 - **Janela reorganizada.** Menu com ícones, opções agrupadas e explicações longas que só abrem quando você clica.
 - **Alcance de qualquer habilidade.** A aba Radiance virou Alcance e desenha até 8 anéis, cada um com nome, raio e cor. O ajuste que você já fez continua valendo.
+- **Abas do baú com poucas pilhas.** Abismo, Essências, Expedição e Aprimoramentos às vezes não mostravam nenhum valor, dependendo de quais espaços estavam ocupados. Agora aparecem, com o jogo em português ou em inglês.
 - **Aviso de versão nova.** O app mostra o que mudou e deixa você atualizar na hora ou adiar.
 
 ## 0.27.0

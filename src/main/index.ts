@@ -16,7 +16,7 @@ import { missingText, tabHasItems, valueStash, type StashPrices } from '../share
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { endMap, openMap, readDuringMap, readInventory, startMap } from '../shared/mapSession'
-import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
+import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
 import { isSnoozed } from '../shared/changelog'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
@@ -517,8 +517,7 @@ async function onScreenKey(): Promise<void> {
   // Abas especiais, inventário, baú e janelas de recompensa têm leitura própria; as outras telas seguem para o OCR.
   const img = toImg(capture.full)
   const snap = prices.state.snapshot
-  const found = findStashTab(img, img.height / 1080)
-  const fit = found && tabHasItems(img, found, icons.matcher) ? found : null
+  const fit = findStashTabs(img, img.height / 1080).find((f) => tabHasItems(img, f, icons.matcher)) ?? null
   const grids = findItemGrids(img, cellFor(img.height))
   if (!snap && (fit || grids.length)) {
     await screenOverlay.show({ labels: [], status: 'Ainda sem preços: abra o app e atualize.' }, 6)
@@ -712,9 +711,10 @@ async function stashSelfTest(input: string, output: string, shot?: string): Prom
     const syncMs = Date.now() - syncStart
     const started = Date.now()
     const img = toImg(nativeImage.createFromBuffer(await readFile(input)))
-    const fit = findStashTab(img, 1)
-    if (!fit) throw new Error('nenhuma aba conhecida encontrada')
-    if (!tabHasItems(img, fit, icons.matcher)) throw new Error(`os ícones não são os da aba ${fit.kind}`)
+    const fits = findStashTabs(img, 1)
+    if (!fits.length) throw new Error('nenhuma aba conhecida encontrada')
+    const fit = fits.find((f) => tabHasItems(img, f, icons.matcher))
+    if (!fit) throw new Error(`os ícones não são os da aba ${fits.map((f) => f.kind).join(', ')}`)
     const report = valueStash(img, fit, { index: currentIndex(), divineInExalted: snap.divineInExalted, icons: icons.matcher })
     const ms = Date.now() - started
     // Confere também os espaços fixos: o ícone de lá tem que ser o do item esperado.
