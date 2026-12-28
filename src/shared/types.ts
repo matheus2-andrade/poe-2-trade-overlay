@@ -48,7 +48,7 @@ export interface Settings {
   contact: string
   /** Letra do atalho de preço (Ctrl + letra). */
   priceKey: string
-  /** Letra do atalho que marca o começo de um mapa (Ctrl + Shift + letra). */
+  /** Letra do atalho que começa e encerra um mapa (Ctrl + Shift + letra). */
   mapKey: string
   /** Segundos que a etiqueta de preço fica na tela. */
   popupSeconds: number

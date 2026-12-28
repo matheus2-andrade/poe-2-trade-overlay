@@ -11,7 +11,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, se compensa fazer crafting |
 | **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, do Abismo, da Expedição, de aprimoramentos ou comum) ou tela de escolha |
-| **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
+| **Ctrl+Shift+M** | Começa um mapa ou, se já há um em andamento, encerra e mostra o lucro. Com o inventário aberto |
 | **Esc** | Esconde os preços |
 | **F5** | Envia `/hideout` no chat |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
@@ -94,7 +94,7 @@ O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 
 Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item sem quantidade legível, ou com desenho quase igual ao de outro (algumas runas e chaves), aparece com "?" e fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
 
-Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, aperte **Ctrl+Shift+D** com o inventário aberto. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
+Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o mapa. No fim, antes de guardar os itens no baú, abra o inventário e aperte **Ctrl+Shift+M** de novo: o mapa é encerrado e o lucro aparece. No meio do mapa, **Ctrl+Shift+D** mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro. O histórico fica na aba "Lucro por mapa" da janela do app, e vale a leitura de maior lucro de cada mapa. O que você guardar no baú ou vender no meio do mapa não é contado. A letra muda em Configurações.
 
 ### Anel do Radiance
 

@@ -9,6 +9,8 @@ import { uIOhook, UiohookKey } from 'uiohook-napi'
 export class PriceHotkey {
   private busy = false
   private started = false
+  /** Último sinal da tecla do mapa: segurá-la repete o aperto, e o segundo encerraria o mapa recém-começado. */
+  private lastMapKey = -Infinity
 
   constructor(
     private readonly key: () => string,
@@ -16,7 +18,7 @@ export class PriceHotkey {
     private readonly onEscape: () => void,
     private readonly onScreen: () => Promise<void>,
     private readonly mapKey: () => string,
-    private readonly onMapStart: () => Promise<void>,
+    private readonly onMap: () => Promise<void>,
     private readonly onAdjustText: (text: string) => void
   ) {}
 
@@ -33,7 +35,9 @@ export class PriceHotkey {
         return
       }
       if (e.shiftKey && e.keycode === UiohookKey[this.mapKey() as keyof typeof UiohookKey]) {
-        void this.triggerScreen(this.onMapStart)
+        const repeated = e.time - this.lastMapKey < 1000
+        this.lastMapKey = e.time
+        if (!repeated) void this.triggerScreen(this.onMap)
         return
       }
       if (e.keycode !== UiohookKey[this.key() as keyof typeof UiohookKey]) return

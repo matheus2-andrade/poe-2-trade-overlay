@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { summarize, type MapLog } from '../../shared/mapSession'
+import { openMap, summarize, type MapLog } from '../../shared/mapSession'
 import { signedPrice, type Rates } from '../../shared/money'
 import type { Settings } from '../../shared/types'
 import { Keys } from './Commands'
@@ -8,6 +8,7 @@ import { fmtDate } from './format'
 export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; settings: Settings }): React.JSX.Element {
   const [confirming, setConfirming] = useState(false)
   const sum = summarize(log.maps)
+  const open = openMap(log, new Date().toISOString())
 
   if (log.maps.length === 0) {
     return (
@@ -18,7 +19,7 @@ export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; sett
             Ao começar o mapa, abra o inventário e aperte <Keys keys={['Ctrl', 'Shift', settings.mapKey]} />.
           </li>
           <li>
-            No fim, antes de guardar os itens no baú, abra o inventário de novo e aperte <Keys keys={['Ctrl', 'Shift', settings.priceKey]} />.
+            No fim, antes de guardar os itens no baú, abra o inventário de novo e aperte o mesmo atalho para encerrar.
           </li>
         </ol>
         <p className="hint">O lucro é a diferença entre as duas leituras. O que você guardar no baú ou vender no meio do mapa não é contado.</p>
@@ -67,11 +68,14 @@ export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; sett
         <tbody>
           {log.maps.map((m) => (
             <tr key={m.number}>
-              <td>Mapa {m.number}</td>
+              <td>
+                Mapa {m.number}
+                {m === open && ' (em andamento)'}
+              </td>
               <td>{fmtDate(m.startedAt)}</td>
               <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
               <td className={`num ${m.profitExalted === undefined ? 'dim' : m.profitExalted < 0 ? 'loss' : 'price'}`}>
-                {m.profitExalted === undefined ? 'sem leitura no fim' : signedPrice(m.profitExalted, rates)}
+                {m.profitExalted === undefined ? (m === open ? '—' : 'não encerrado') : signedPrice(m.profitExalted, rates)}
                 {m.partial && ' (parcial)'}
               </td>
             </tr>

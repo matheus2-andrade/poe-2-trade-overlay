@@ -101,7 +101,7 @@ export function hotkeyOwner(hotkey: string, letters: Letters, quick?: QuickSetti
   if (RESERVED.has(hotkey)) return 'o jogo ou o Windows'
   const { priceKey: p, mapKey: m } = letters
   if ([`Ctrl+${p}`, `Ctrl+Alt+${p}`, `Ctrl+Shift+${p}`].includes(hotkey)) return 'os preços'
-  if (hotkey === `Ctrl+Shift+${m}`) return 'o começo de mapa'
+  if (hotkey === `Ctrl+Shift+${m}`) return 'o começo e o fim de mapa'
   if (!quick) return null
   const chat = quick.chat.find((c) => c.hotkey === hotkey)
   if (chat) return chat.text || 'outro comando'

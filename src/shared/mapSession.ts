@@ -13,7 +13,7 @@ export interface InventoryRead {
 export interface MapRecord {
   number: number
   startedAt: string
-  /** Última leitura que valeu para o lucro; vazio enquanto não houver nenhuma depois do começo. */
+  /** Quando foi encerrado ou, sem isso, a última leitura que valeu para o lucro. */
   endedAt?: string
   profitExalted?: number
   profitDivine?: number
@@ -21,13 +21,22 @@ export interface MapRecord {
 }
 
 export interface MapLog {
+  /** Leitura do começo do mapa em andamento; vazio depois que ele é encerrado. */
   start: InventoryRead | null
-  /** O primeiro é o mapa atual. */
+  /** Do mais novo para o mais antigo. */
   maps: MapRecord[]
 }
 
 export const EMPTY_LOG: MapLog = { start: null, maps: [] }
 const KEEP = 200
+/** Mapa esquecido aberto por mais que isto não vale mais: o próximo aperto começa outro. */
+const FORGOTTEN_MS = 3 * 60 * 60_000
+
+/** O mapa em andamento, ou null se não há nenhum. */
+export function openMap(log: MapLog, at: string): MapRecord | null {
+  if (!log.start || !log.maps[0]) return null
+  return Date.parse(at) - Date.parse(log.start.at) < FORGOTTEN_MS ? log.maps[0] : null
+}
 
 export function readInventory(report: GridReport, at: string): InventoryRead {
   const counts: Record<string, number> = {}
@@ -59,13 +68,27 @@ export function readDuringMap(
   price: (name: string) => number | undefined,
   divineInExalted: number
 ): { log: MapLog; exalted: number; partial: boolean } | null {
-  const [map, ...older] = log.maps
+  const map = openMap(log, read.at)
   if (!log.start || !map) return null
   const exalted = profit(log.start, read, price)
   const partial = log.start.partial || read.partial
   if (map.profitExalted !== undefined && exalted <= map.profitExalted) return { log, exalted, partial }
   const next: MapRecord = { ...map, endedAt: read.at, profitExalted: exalted, profitDivine: exalted / divineInExalted, partial }
-  return { log: { ...log, maps: [next, ...older] }, exalted, partial }
+  return { log: { ...log, maps: [next, ...log.maps.slice(1)] }, exalted, partial }
+}
+
+/** Última leitura: encerra o mapa em andamento, que fica com o maior lucro lido nele. */
+export function endMap(
+  log: MapLog,
+  read: InventoryRead,
+  price: (name: string) => number | undefined,
+  divineInExalted: number
+): { log: MapLog; map: MapRecord } | null {
+  const last = readDuringMap(log, read, price, divineInExalted)
+  if (!last) return null
+  const [current, ...older] = last.log.maps
+  const map = { ...current, endedAt: read.at }
+  return { log: { start: null, maps: [map, ...older] }, map }
 }
 
 export interface MapSummary {

@@ -16,7 +16,7 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
         <Row label="Letra dos preços" help={`Ctrl+${settings.priceKey} no item e Ctrl+Shift+${settings.priceKey} na tela aberta.`}>
           {(id) => <Field id={id} letter value={settings.priceKey} commit={(v) => save({ priceKey: v })} />}
         </Row>
-        <Row label="Letra do começo de mapa" help={`Ctrl+Shift+${settings.mapKey}. Precisa ser diferente da letra dos preços.`}>
+        <Row label="Letra do começo e fim de mapa" help={`Ctrl+Shift+${settings.mapKey}. Precisa ser diferente da letra dos preços.`}>
           {(id) => <Field id={id} letter value={settings.mapKey} commit={(v) => save({ mapKey: v })} />}
         </Row>
         <Row label="Tempo do preço na tela" help="De 2 a 60 segundos. As leituras de tela inteira ficam o dobro, com mínimo de 12.">

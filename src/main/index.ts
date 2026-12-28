@@ -9,13 +9,13 @@ import { parseItemText, stateNote } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
 import { findPrice } from '../shared/lookup'
-import { gamePrice, inUnit, ratesOf, stackText, totalText, type Rates } from '../shared/money'
+import { gamePrice, inUnit, ratesOf, signedPrice, stackText, totalText, type Rates } from '../shared/money'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
-import { readDuringMap, readInventory, startMap } from '../shared/mapSession'
+import { endMap, openMap, readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
@@ -471,7 +471,7 @@ function gridView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): St
   return inventoryView(at, grid, valueGrid(img, grid, stashPrices(snap)), 'Aba do baú')
 }
 
-/** Ctrl+Shift+M: o inventário deste print vira o começo de um mapa novo. */
+/** Ctrl+Shift+M: começa um mapa com o inventário deste print ou, se já há um em andamento, encerra ele. */
 async function onMapKey(): Promise<void> {
   const capture = await cleanCapture()
   const snap = prices.state.snapshot
@@ -480,9 +480,26 @@ async function onMapKey(): Promise<void> {
   if (!snap || !icons.matcher) return fail('Ainda sem preços ou ícones: espere um pouco e tente de novo.')
   const img = toImg(capture.full)
   const grid = findItemGrids(img, cellFor(img.height)).find((g) => g.kind === 'inventory')
-  if (!grid) return fail('Abra o inventário, com o mouse fora dos itens, para marcar o começo do mapa.')
+  const at = new Date().toISOString()
+  const current = openMap(maps.value, at)
+  if (!grid) return fail(`Abra o inventário, com o mouse fora dos itens, para ${current ? `encerrar o mapa ${current.number}` : 'começar o mapa'}.`)
   const report = valueGrid(img, grid, stashPrices(snap))
-  const log = startMap(maps.value, readInventory(report, new Date().toISOString()))
+  const read = readInventory(report, at)
+  const ended = endMap(maps.value, read, unitPrice, snap.divineInExalted)
+  if (ended) {
+    await maps.set(ended.log)
+    const view = inventoryView(capture, grid, report, `Mapa ${ended.map.number} encerrado: lucro`)
+    const profit = ended.map.profitExalted ?? 0
+    view.summary = {
+      ...view.summary!,
+      total: signedPrice(profit, currentRates()),
+      exalted: undefined,
+      note: `${ended.map.partial ? 'lucro parcial · ' : ''}Ctrl+Shift+${settings.get().mapKey} de novo começa o próximo mapa`
+    }
+    await screenOverlay.show({ labels: [], views: [view] }, 10)
+    return
+  }
+  const log = startMap(maps.value, read)
   await maps.set(log)
   await screenOverlay.show({ labels: [], views: [inventoryView(capture, grid, report, `Mapa ${log.maps[0].number} começou com`)] }, 6)
 }
