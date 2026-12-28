@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        a: ['accessory.ring 1 rare', 'armour.boots 1 rare', 'weapon.bow 1 magic']
+        a: ['accessory.ring 1 rare', 'accessory.amulet 3 rare']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

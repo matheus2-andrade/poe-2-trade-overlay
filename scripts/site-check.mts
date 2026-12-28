@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
 import { adjustRows, listedAgo, startStep } from '../src/shared/adjust'
 import { parseItemText } from '../src/shared/itemText'
-import { clean, ptText } from './ptText.mts'
+import { clean, ptText } from './ptText.mjs'
 
 const UA = 'vaalet-cli/0.4 (uso pessoal)'
 const league = process.env.LEAGUE ?? 'Conquerors of Wraeclast'

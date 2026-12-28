@@ -14,6 +14,7 @@ Plano completo: [Plano: overlay de preços do inventário para PoE2](https://cla
 | **Ctrl+Shift+M** | Marca o começo de um mapa, com o inventário aberto |
 | **Esc** | Esconde os preços |
 | **F5** | Envia `/hideout` no chat |
+| **Ctrl+Alt+G** | Vê se compensa fazer crafting no item raro ou mágico sob o mouse |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
 | **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |
 | **F6** | Mostra ou esconde o anel com o alcance do Radiance |
@@ -27,7 +28,7 @@ Na aba **Atalhos** dá para ligar uma tecla (F1 a F12, ou Ctrl ou Alt com letra 
 
 - um **comando de chat**, como `/hideout`, `/exit` ou `/remaining`: o app abre o chat, cola o texto e envia;
 - uma **busca no baú** ou no vendedor aberto;
-- uma ação com o **item sob o mouse**: procurar iguais no baú, abrir no poe2db (nos raros, mágicos e brancos, a lista de mods da categoria) ou na wiki.
+- uma ação com o **item sob o mouse**: avaliar o crafting, procurar iguais no baú, abrir no poe2db (nos raros, mágicos e brancos, a lista de mods da categoria) ou na wiki.
 
 Só funcionam com a janela do Path of Exile 2 na frente (`src/main/foreground.ts`), para não digitar em outro programa. A tecla também chega ao jogo, então evite uma que ele já use. As regras ficam em `src/shared/quick.ts`. A ideia e as páginas do poe2db por categoria vieram do [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (licença MIT).
 
@@ -102,6 +103,17 @@ Para medir o lucro, abra o inventário e aperte **Ctrl+Shift+M** ao começar o m
 O tamanho de 1 metro na tela é uma estimativa até o ajuste ser feito. Com o inventário aberto, segure Alt e passe o mouse na palavra Presença, na descrição de um item: o jogo mostra um círculo de 4 m. Aperte **Alt+F6** e, sobre o print, faça o anel amarelo coincidir com ele. A inclinação da câmera e a perspectiva saíram das juntas do piso em prints 1920×1080 (`src/shared/ring.ts`).
 
 O anel some quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
+
+### Potencial de crafting
+
+**Ctrl+Alt+G** sobre um item raro ou mágico avalia pôr **mais um mod** nele, com Exalted (raro) ou Regal (mágico), comum, maior e perfeito, com ou sem o presságio que escolhe o lado. A resposta é uma de duas:
+
+- **Não compensa:** nem na conta otimista o ganho paga o orb. A conta otimista dobra o ganho e trata qualquer mod útil como bom, porque o preço dos raros costuma sair abaixo do real.
+- **Sem garantia:** todo o resto. O app nunca diz que vale a pena, porque o preço do item pronto ainda erra demais para isso.
+
+O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Não entram: trocar mods, essências, dessecração e itens brancos.
+
+As chances ficam em `src/shared/craftMods.json`, tirado do poe2db por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso medido, e neles o app avisa que não sabe. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
 ### Checar atualizações
 

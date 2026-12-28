@@ -300,7 +300,7 @@ export function targetsToPrice(plan: CraftPlan): Target[] {
 
 export interface PricedTarget {
   key: string
-  /** Em Exalted; null: ninguém anuncia um item assim. */
+  /** Em Exalted; null: anúncios de menos para confiar. */
   price: number | null
 }
 
@@ -323,10 +323,12 @@ export interface CraftResult {
   choices: CraftChoice[]
   /** Quanto passaria a valer com cada mod bom, do mais caro ao mais barato. A chance é a do orb que mais ajuda. */
   after: { label: string; price: number; chance: number }[]
-  /** Grupos buscados sem nenhum anúncio. */
+  /** Grupos buscados sem anúncios suficientes. */
   unlisted: string[]
   /** Faltou preço para a maior parte do que pode sair: não dá nem para reprovar. */
   thin: boolean
+  /** Espaços que ainda sobram depois deste mod. */
+  left: number
   /** Famílias de mods cuja chance ninguém mediu. */
   unmeasured: number
   /** Data da tabela de chances. */
@@ -383,6 +385,7 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
       .sort((a, b) => b.price - a.price),
     unlisted: plan.targets.filter((t) => price.get(t.key) === null).map((t) => t.label),
     thin,
+    left: plan.open.p + plan.open.s - 1,
     unmeasured: new Set(plan.pool.filter((o) => !o.weight).map((o) => o.family)).size,
     tableDate
   }

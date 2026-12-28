@@ -4,10 +4,10 @@ import { commandGroups } from '../src/shared/commands'
 
 describe('lista de comandos', () => {
   it('usa as letras configuradas em todos os textos', () => {
-    const groups = commandGroups({ priceKey: 'G', mapKey: 'K', quick: DEFAULT_QUICK })
+    const groups = commandGroups({ priceKey: 'P', mapKey: 'K', quick: DEFAULT_QUICK })
     const keys = groups.flatMap((g) => g.commands.flatMap((c) => (c.keys ? [c.keys.join('+')] : [])))
-    expect(keys).toEqual(['Ctrl+G', 'Ctrl+Alt+G', 'Ctrl+Shift+G', 'Ctrl+Shift+K', 'Esc', 'F5', 'Ctrl+Alt+F', 'Ctrl+Alt+B', 'F6', 'Alt+F6'])
-    expect(JSON.stringify(groups)).toContain('Ctrl+Shift+G')
+    expect(keys).toEqual(['Ctrl+P', 'Ctrl+Alt+P', 'Ctrl+Shift+P', 'Ctrl+Shift+K', 'Esc', 'F5', 'Ctrl+Alt+G', 'Ctrl+Alt+F', 'Ctrl+Alt+B', 'F6', 'Alt+F6'])
+    expect(JSON.stringify(groups)).toContain('Ctrl+Shift+P')
     expect(JSON.stringify(groups)).not.toMatch(/Ctrl\+((Shift|Alt)\+)?[DM]\b/)
   })
 })

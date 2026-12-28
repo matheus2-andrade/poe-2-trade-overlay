@@ -20,7 +20,8 @@ function Result({ r, craft }: { r: CraftResult; craft: CraftPopup }): React.JSX.
   const orbName = (o: Orb): string => local(o.name)
   const omens = [...new Set(r.choices.flatMap((c) => c.orb.omen ?? []))]
   const notes = [
-    r.unlisted.length ? `Sem anúncio para comparar: ${r.unlisted.join(', ')}.` : '',
+    r.left ? `A conta é de um mod só; ${r.left === 1 ? 'sobra mais 1 espaço' : `sobram mais ${r.left} espaços`}.` : '',
+    r.unlisted.length ? `${r.unlisted.length === 1 ? '1 mod' : `${r.unlisted.length} mods`} sem anúncios suficientes para comparar.` : '',
     r.unmeasured ? `${r.unmeasured === 1 ? '1 tipo de mod possível tem' : `${r.unmeasured} tipos de mod possíveis têm`} chance desconhecida.` : ''
   ].filter(Boolean)
   return (
@@ -28,7 +29,7 @@ function Result({ r, craft }: { r: CraftResult; craft: CraftPopup }): React.JSX.
       <div className={`popup-verdict ${r.verdict}`}>{r.verdict === 'no' ? 'Não compensa' : 'Sem garantia'}</div>
       <div className="popup-note">
         {r.verdict === 'no'
-          ? 'Nem na conta otimista o ganho paga o orb.'
+          ? 'Nem na conta otimista um mod novo paga o orb.'
           : r.thin
             ? 'Faltam anúncios parecidos para calcular. Não gaste contando com lucro.'
             : 'Pode dar lucro ou prejuízo: o preço do item pronto é só uma estimativa.'}

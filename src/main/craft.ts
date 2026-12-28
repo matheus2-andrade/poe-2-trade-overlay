@@ -6,6 +6,10 @@ import type { TradeClient } from './trade/client'
 
 /** Espera no máximo isto, somado, pelo limite do trade; depois responde com o que já achou. */
 const MAX_WAIT_SECONDS = 60
+/** Com menos anúncios que isto, o preço é o que um ou dois vendedores sonharam: um anel de 1 divine "chegava" a 100. */
+const MIN_LISTINGS = 3
+
+const trusted = (r: TradeResult): number | null => (r.kind === 'listings' && r.total >= MIN_LISTINGS && (r.rows?.length ?? 0) >= MIN_LISTINGS ? r.suggested : null)
 
 interface Deps {
   trade: TradeClient
@@ -52,7 +56,7 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftPopup[
     const r = await patient(i + 1, () => d.trade.priceFeatures(item, t.features, d.league, d.toExalted))
     if (!d.alive()) return null
     if (r.kind === 'wait') break
-    if (r.kind === 'listings') priced.push({ key: t.key, price: r.suggested })
+    if (r.kind === 'listings') priced.push({ key: t.key, price: trusted(r) })
   }
-  return { kind: 'done', result: evaluate(plan, today.kind === 'listings' ? today.suggested : null, priced, d.cost, table.date) }
+  return { kind: 'done', result: evaluate(plan, trusted(today), priced, d.cost, table.date) }
 }

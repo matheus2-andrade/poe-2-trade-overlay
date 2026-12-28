@@ -11,7 +11,7 @@ import table from '../src/shared/craftMods.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildIndex, findPrice } from '../src/shared/lookup'
 import { readMods } from '../src/shared/tradeData'
-import { ptText } from './ptText.mts'
+import { ptText } from './ptText.mjs'
 
 const [category = 'accessory.ring', min = '1', rarity = 'rare'] = process.argv.slice(2)
 const UA = 'vaalet-cli/0.4 (uso pessoal)'
