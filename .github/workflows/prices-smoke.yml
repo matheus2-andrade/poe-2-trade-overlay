@@ -30,7 +30,7 @@ jobs:
         run: |
           node node_modules/electron/install.js
           npx electron-vite build
-          for f in aba-moedas-pt aba-essencias-pt aba-runas-pt aba-runas-antigas-pt aba-nucleos-pt aba-idolos-pt; do
+          for f in aba-moedas-pt aba-essencias-pt aba-abismo-pt aba-runas-pt aba-runas-antigas-pt aba-nucleos-pt aba-idolos-pt; do
             npx electron . --stash-selftest test/fixtures/$f.png stash-selftest-$f.json stash-selftest-$f.png
             cat stash-selftest-$f.json
             node -e "const r = require('./stash-selftest-$f.json'); if (!r.ok) process.exit(1)"
@@ -45,12 +45,16 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
+        # A cota de artefatos do GitHub é pequena; sem espaço, o resultado continua no log.
+        continue-on-error: true
         with:
           name: aba-de-moedas
           path: stash-selftest-*
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
+        # A cota de artefatos do GitHub é pequena; sem espaço, o resultado continua no log.
+        continue-on-error: true
         with:
           name: prices-cache
           path: .cache/prices

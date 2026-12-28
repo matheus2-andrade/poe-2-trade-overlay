@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -140,6 +140,55 @@ describe('aba de essências do baú', () => {
     const price = (name: string): number => items.find((e) => e.name === name)!.exalted
     expect(missingText(report)).toEqual([])
     expect(report.exalted).toBe(Object.entries(all).reduce((t, [name, n]) => t + price(name) * n, 0))
+  })
+})
+
+describe('aba do Abismo do baú', () => {
+  const abyss = load('aba-abismo-pt.png')
+  /** Contadas no print; os espaços fora da lista estão vazios. */
+  const expected = {
+    'Gnawed Jawbone': 2,
+    'Preserved Jawbone': 6,
+    'Gnawed Collarbone': 3,
+    'Preserved Collarbone': 8,
+    'Ancient Collarbone': 1,
+    'Gnawed Rib': 3,
+    'Preserved Rib': 8,
+    'Omen of Abyssal Echoes': 2,
+    'Omen of the Liege': 2,
+    'Omen of the Blackblooded': 1,
+    'Omen of Putrefaction': 1,
+    'Omen of Sinistral Necromancy': 1,
+    'Omen of Dextral Necromancy': 2
+  }
+  const readAbyss = (img: Img, uiScale?: number): Record<string, unknown> => {
+    const f = findStashTab(img, uiScale)!
+    expect(f.kind).toBe('abyss')
+    return Object.fromEntries(
+      ABYSS_TAB.flatMap((s) => {
+        const state = slotState(img, slotRect(f, s))
+        return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
+      })
+    )
+  }
+
+  it('lê todas as pilhas do print do Matheus', () => {
+    expect(readAbyss(abyss)).toEqual(expected)
+  })
+
+  it.each([0.83, 0.9, 1.33, 2])('lê em outra resolução (%s×)', (k) => {
+    expect(readAbyss(resize(abyss, k))).toEqual(expected)
+  })
+
+  it('acha a aba com uma pilha só, se o fundo azul dela for inteiro', () => {
+    const f = findStashTab(abyss)!
+    const filled = ABYSS_TAB.filter((s) => s.item! in expected)
+    for (const kept of filled) {
+      // O brilho roxo dela corta o azul: sozinha na aba, não serve para achar a posição.
+      if (kept.item === 'Ancient Collarbone') continue
+      const img = filled.filter((s) => s !== kept).reduce((i, s) => paint(i, slotRect(f, s), [12, 12, 12]), abyss)
+      expect(readAbyss(img, 1)).toEqual({ [kept.item!]: expected[kept.item as keyof typeof expected] })
+    }
   })
 })
 
