@@ -135,6 +135,8 @@ export interface PopupData {
   /** Nome em inglês quando o item veio do cliente em português. */
   englishName?: string
   trade?: TradeResult
+  /** Raros e mágicos: se compensa fazer crafting. Chega depois do preço. */
+  craft?: import('./craft').CraftSection
   /** Letra do atalho, para lembrar da janela ajustável. */
   adjustKey?: string
   /** A etiqueta está acima do mouse (preenchido pela janela). */
@@ -212,7 +214,7 @@ export interface OverlayApi {
   searchAdjusted(search: AdjustSearch): Promise<AdjustResult>
   openAdjustSite(): Promise<void>
   closeAdjust(): Promise<void>
-  onPopup(cb: (data: PopupData | { craft: import('./craft').CraftPopup; above?: boolean }) => void): () => void
+  onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>
   /** Nomes em português pelo nome em inglês normalizado (normKey); null enquanto não carregam. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CraftCard } from './CraftCard'
+import { CraftBlock } from './CraftBlock'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import { rollQuality, type Feature } from '../../shared/itemFeatures'
 import { stateNote } from '../../shared/itemText'
@@ -116,14 +116,9 @@ const ago = (iso: string | null): string => {
 
 /** Etiqueta de preço mostrada ao lado do mouse depois do Ctrl+D. */
 export function Popup(): React.JSX.Element | null {
-  const [data, setData] = useState<Parameters<Parameters<typeof window.overlay.onPopup>[0]>[0] | null>(null)
+  const [data, setData] = useState<PopupData | null>(null)
   useEffect(() => window.overlay.onPopup(setData), [])
   if (!data) return null
-  if ('craft' in data) return <div className={`popup-place${data.above ? ' above' : ''}`}><CraftCard craft={data.craft} /></div>
-  return <PriceCard data={data} />
-}
-
-function PriceCard({ data }: { data: PopupData }): React.JSX.Element {
   const r = data.result
   const item = r.item
   // Único: o preço da tabela é a média de todos, bons e ruins; o do trade olha os atributos deste.
@@ -163,6 +158,7 @@ function PriceCard({ data }: { data: PopupData }): React.JSX.Element {
       {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
       {stateNote(item) && <div className="popup-note">{stateNote(item)}</div>}
       {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price">{average}</div>}
+      {data.craft && <CraftBlock craft={data.craft} rates={data.rates} />}
       {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
       <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)}
         {data.adjustKey && ` · Ctrl+Alt+${data.adjustKey} ajusta a busca`} · Esc fecha</div>

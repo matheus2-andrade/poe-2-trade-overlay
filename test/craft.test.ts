@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkCraft } from '../src/main/craft'
-import { evaluate, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
+import { evaluate, modClass, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
 import craftMods from '../src/shared/craftMods.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, type TradeStatsData } from '../src/shared/tradeData'
@@ -69,6 +69,19 @@ describe('o que cabe no item', () => {
     expect(why(parseItemText(`Classe do Item: Joias\nRaridade: Raro\nX\nY\n--------\nNível do Item: 82\n--------\n${fire}`))).toBe('class')
   })
 
+  it('todos os tipos da tabela de verdade têm chances medidas', () => {
+    const real = craftMods as unknown as ModTable
+    for (const [c, rows] of Object.entries(real.classes)) expect(rows.some((i) => real.mods[i][3]), c).toBe(true)
+  })
+
+  it('separa os escudos pela defesa', () => {
+    const shield = (d: string, c = 'Escudos'): any => parseItemText(`Classe do Item: ${c}\nRaridade: Raro\nX\nY\n--------\n${d}`)
+    expect(['Armadura: 90', 'Armadura: 50\nEvasão: 40', 'Armadura: 50\nEscudo de Energia: 20'].map((d) => modClass(shield(d)))).toEqual(['Tower_Shields', 'Targes', 'Crest_Shields'])
+    // Nomes dos três tipos em português no poe2db.
+    expect(modClass(shield('Armadura: 50\nEvasão: 40', 'Tarjas'))).toBe('Targes')
+    expect(modClass(shield('Armadura: 90', 'Escudos Torreões'))).toBe('Tower_Shields')
+  })
+
   it('tira os mods de lado cheio, família repetida e nível acima do item', () => {
     const p = plan(ring([...FULL_PREFIXES, fire], '', 80))
     expect(p.open).toEqual({ p: 0, s: 2 })
@@ -135,27 +148,31 @@ describe('a conta', () => {
 
 describe('buscas', () => {
   const listing = (suggested: number, rows = 5): TradeResult => ({ kind: 'listings', total: 5, min: suggested, median: suggested, suggested, url: '', rows: Array(rows).fill({ amount: 1, currency: 'ex', exalted: 1 }) })
-  const run = (answers: TradeResult[], alive = () => true) => {
+  const run = (today: TradeResult, answers: TradeResult[], alive = () => true) => {
     let n = 0
     const next = async (): Promise<TradeResult> => answers[Math.min(n++, answers.length - 1)]
-    const trade = { ensureData: async () => undefined, statMatchers: (l: string) => (l === 'pt' ? pt : en), search: next, priceFeatures: next }
-    return checkCraft(ring([...FULL_PREFIXES, fire]), { trade: trade as never, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
+    const trade = { ensureData: async () => undefined, statMatchers: (l: string) => (l === 'pt' ? pt : en), priceFeatures: next }
+    return checkCraft(ring([...FULL_PREFIXES, fire]), { trade: trade as never, today, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
   }
 
   it('espera o limite do trade e segue', async () => {
-    const { state } = await run([{ kind: 'wait', seconds: 8 }, listing(100), listing(500)])
+    const { state } = await run(listing(100), [{ kind: 'wait', seconds: 8 }, listing(500)])
     expect(state).toMatchObject({ kind: 'done', result: { now: 100, verdict: 'unsure' } })
   })
 
+  it('sem anúncios nos dois mods mais prováveis, não gasta o resto das buscas', async () => {
+    expect(await run(listing(100), [listing(0, 0)])).toMatchObject({ n: 2, state: { kind: 'done', result: { thin: true, verdict: 'unsure' } } })
+  })
+
   it('um ou dois anúncios não fazem preço', async () => {
-    const { state } = await run([listing(300), listing(31167, 2)])
+    const { state } = await run(listing(300), [listing(31167, 2)])
     expect(state).toMatchObject({ kind: 'done', result: { after: [], thin: true } })
   })
 
   it('espera longa demais ou etiqueta fechada: para de buscar', async () => {
-    expect((await run([{ kind: 'wait', seconds: 300 }])).state).toMatchObject({ kind: 'error' })
+    expect((await run(listing(100), [{ kind: 'wait', seconds: 300 }])).state).toEqual({ kind: 'wait', seconds: 300 })
     let left = 1
-    expect(await run([listing(100)], () => left-- > 0)).toMatchObject({ state: null, n: 1 })
+    expect(await run(listing(100), [listing(100)], () => left-- > 0)).toMatchObject({ state: null, n: 1 })
   })
 })
 

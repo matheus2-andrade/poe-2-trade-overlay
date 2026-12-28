@@ -2,7 +2,6 @@
  * Só reprova ("não compensa") ou fica em dúvida. Aprovar depende de uma precisão que o preço dos raros ainda não tem. */
 import { rareFeatures, tradeCategory, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
-import type { Rates } from './money'
 import { BY_ATTRIBUTE, POE2DB_PAGES } from './quick'
 import { readMods, type MatchedMod, type StatMatcher } from './tradeData'
 
@@ -106,9 +105,11 @@ export function readAffixes(lines: string[]): Affix[] {
 /** A página do poe2db com os mods deste item. */
 export function modClass(item: ParsedItem): string | undefined {
   const category = tradeCategory(item.itemClass)
+  const d = item.defences ?? {}
+  // Na 1.0 os escudos viraram três tipos, cada um com a sua defesa.
+  if (category === 'armour.shield') return d.es ? 'Crest_Shields' : d.ev ? 'Targes' : 'Tower_Shields'
   const page = category && POE2DB_PAGES[category]
   if (!page) return undefined
-  const d = item.defences ?? {}
   return BY_ATTRIBUTE.has(category) ? `${page}${d.ar ? '_str' : ''}${d.ev ? '_dex' : ''}${d.es ? '_int' : ''}` : page
 }
 
@@ -391,16 +392,14 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
   }
 }
 
-/** O que a etiqueta de crafting mostra. */
-export interface CraftPopup {
-  name: string
-  englishName?: string
-  rates: Rates
-  /** Nomes dos orbs e presságios na língua do jogador, pelo nome em inglês. */
+/** A seção de crafting da etiqueta de preço. */
+export interface CraftSection {
+  /** Nomes dos orbs na língua do jogador, pelo nome em inglês. */
   names: Record<string, string>
   state:
-    | { kind: 'working'; done: number; total: number; waiting?: boolean }
+    | { kind: 'working'; done: number; total: number }
     | { kind: 'blocked'; reason: BlockReason }
-    | { kind: 'error'; message: string }
+    /** O limite de buscas do trade não deixou terminar. */
+    | { kind: 'wait'; seconds: number }
     | { kind: 'done'; result: CraftResult }
 }

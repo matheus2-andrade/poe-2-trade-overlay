@@ -25,7 +25,7 @@ describe('atalhos do jogador', () => {
     const q = sanitizeQuick({ chat: [{ text: '/hideout\n/exit', hotkey: 'f5' }, { text: '/kills', hotkey: 'F5' }, { text: '/deaths', hotkey: 'Ctrl+D' }, null], searches: 'x', item: { same: 'F6' } }, letters)
     expect(q.chat).toEqual([{ text: '/hideout /exit', hotkey: 'F5' }, { text: '/kills', hotkey: '' }, { text: '/deaths', hotkey: '' }])
     expect(q.searches).toEqual([])
-    expect(q.item).toEqual({ craft: 'Ctrl+Alt+G', same: 'F6', poe2db: '', wiki: '' })
+    expect(q.item).toEqual({ same: 'F6', poe2db: '', wiki: '' })
     // Quem já usava F6 não perde o atalho quando o anel chega na atualização.
     expect(q.ring).toEqual({ toggle: '', adjust: 'Alt+F6' })
     expect(sanitizeQuick(undefined, letters)).toEqual(DEFAULT_QUICK)
@@ -34,7 +34,7 @@ describe('atalhos do jogador', () => {
   })
 
   it('cada atalho tem uma ação só', () => {
-    const map = quickActions({ chat: [{ text: '', hotkey: 'F4' }, { text: '/hideout', hotkey: 'F5' }], searches: [{ name: 'a', text: 'b', hotkey: 'F5' }], item: { craft: '', same: '', poe2db: 'F7', wiki: '' }, ring: { toggle: 'F7', adjust: '' } })
+    const map = quickActions({ chat: [{ text: '', hotkey: 'F4' }, { text: '/hideout', hotkey: 'F5' }], searches: [{ name: 'a', text: 'b', hotkey: 'F5' }], item: { same: '', poe2db: 'F7', wiki: '' }, ring: { toggle: 'F7', adjust: '' } })
     expect([...map]).toEqual([['F5', { kind: 'chat', text: '/hideout' }], ['F7', { kind: 'item', action: 'poe2db' }]])
   })
 })
