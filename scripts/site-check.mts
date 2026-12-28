@@ -95,8 +95,8 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
   }
   // Janela ajustável: como ela abre (tem de dar o mesmo que o Ctrl+D); depois só o primeiro atributo, na mesma base e com qualquer corrupção.
   const { features } = client.describe(item)
-  const basis = r.kind === 'listings' ? r.compared?.basis : undefined
-  const rows = adjustRows(item, features, basis)
+  const step = r.kind === 'listings' ? r.compared?.step : undefined
+  const rows = adjustRows(item, features, step)
   const adjusted = async (name: string, search: { rows: typeof rows; sameBase: boolean; anyCorruption: boolean; oneMissing: boolean }): Promise<void> => {
     let a = await client.searchAdjusted(item, { id: 1, ...search }, league, toEx)
     for (let i = 0; a.kind === 'wait' && i < 3; i++) {
@@ -105,7 +105,7 @@ for (const q of SETS[process.argv[2] ?? 'grief']) {
     }
     console.log(`   JANELA (${name}):`, a.kind !== 'listings' ? JSON.stringify(a) : `${a.total} | ${a.rows!.map((l) => `${l.amount} ${l.currency} há ${listedAgo(l.indexed)}`).join(', ')}`)
   }
-  await adjusted('como abre', { rows, sameBase: false, anyCorruption: false, oneMissing: startStep(item, features, basis).missing === 1 })
+  await adjusted('como abre', { rows, sameBase: false, anyCorruption: false, oneMissing: startStep(item, features, step).missing === 1 })
   await adjusted('só o 1º, mesma base', { rows: rows.map((l, i) => ({ ...l, on: i === 0 })), sameBase: true, anyCorruption: true, oneMissing: false })
   const m = await site(manual(x.item))
   // Todo anúncio desta busca também serviria para o app: nenhum pode ser mais barato que o mínimo dele.

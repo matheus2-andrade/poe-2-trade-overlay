@@ -22,6 +22,8 @@ export interface Feature {
   limits?: { min?: number; max?: number }
   /** Pesa pouco no preço: fica fora da busca, mas é mostrado. */
   minor?: boolean
+  /** Posto por cima do item (runa ou óleo) e trocável: só conta na comparação com itens iguais ou melhores. */
+  addon?: boolean
 }
 
 const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -91,7 +93,7 @@ const MINOR =
   /precis|accuracy|campo de vis|light radius|atordoamento|stun|espinho|thorns|requisitos?|requirements|regenera..o de (vida|mana)|(life|mana) regeneration|roubado como|leech|por inimigo morto|per enemy killed|on kill|duracao .*em voce|duration on you|duration of .* on you/
 
 /** Defesa % da própria peça, já contada na propriedade. */
-const OWN_DEFENCE = /^\+?\d+% increased (armour|evasion|energy shield)|^(armadura|evasao|escudo de energia)( .*)? aumentad[oa]s? em/
+const OWN_DEFENCE = /^\+?\d+% increased (armour|evasion|energy shield)|^(armadura|evasao|escudo de energia)(,? .*)? aumentad[oa]s? em/
 
 /** "Aumentado" aqui é ruim. "Dano recebido recuperado como vida" é bom, por isso a exceção. */
 const COSTLY = /requisitos?|requirements|custo|cost\b|em voce|on you\b|dano recebido|damage taken/
@@ -122,6 +124,12 @@ function fromMod(m: MatchedMod): Feature {
   }
 }
 
+/** Só valem para uma classe de personagem. */
+const BONDED = /^(Bonded|Vinculad[oa]):/i
+const isAddon = (m: MatchedMod): boolean => m.group === 'rune' || (m.group === 'enchant' && isVariant(m))
+/** "Concede Afinidade…", "Atribui…": um mod escolhido entre muitos, com um id do trade para cada. */
+export const isVariant = (m: Pick<MatchedMod, 'id'>): boolean => m.id.includes('|')
+
 /** Quantos soquetes qualquer um consegue pôr nesta peça. */
 const normalSockets = (item: ParsedItem): number =>
   /armour\.chest|weapon\.(two|warstaff|staff|bow|crossbow|talisman)/.test(tradeCategory(item.itemClass) ?? '') ? 2 : 1
@@ -134,10 +142,12 @@ function extraSockets(item: ParsedItem): Feature[] {
 
 /** Único: cada rolagem do item, o nível da habilidade que ele concede e o que a corrupção trouxe. */
 export function uniqueFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
-  const own = mods.filter((m) => m.group !== 'rune' && m.value !== null)
+  const own = mods.filter((m) => !isAddon(m) && (m.value !== null || isVariant(m)))
   // Rolagem fixa (30–30) é igual em todos, a não ser que a corrupção tenha mexido nela.
   const varies = own.filter((m) => !m.range || m.range[0] !== m.range[1] || m.value !== m.range[0])
-  return [...varies.map(fromMod), ...extraSockets(item)]
+  // Runa comum qualquer um troca; as que dão nível ou liberam mods custam caro.
+  const addons = mods.filter((m) => isAddon(m) && !BONDED.test(m.text) && (m.value === null || isStep(m)))
+  return [...varies.map(fromMod), ...extraSockets(item), ...addons.map((m) => ({ ...fromMod(m), minor: true, addon: true }))]
 }
 
 const to20 = (value: number, quality: number): number => (quality >= 20 ? value : (value / (1 + quality / 100)) * 1.2)
@@ -180,7 +190,7 @@ export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
 
   for (const m of mods) {
     const n = statNumber(m.id)
-    if (m.group === 'implicit' || m.group === 'rune' || inPseudo.has(n)) continue
+    if (m.group === 'implicit' || BONDED.test(m.text) || inPseudo.has(n)) continue
     if (w && IN_DPS.has(n)) continue
     const accuracy = /precis|accuracy/i.test(m.text)
     if (hasDefence && ((m.local && !accuracy) || OWN_DEFENCE.test(fold(m.text)))) continue
@@ -190,11 +200,14 @@ export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
       out.push({ ...f, value: null })
       continue
     }
-    out.push({ ...f, minor: MINOR.test(fold(m.text)) })
+    if (isAddon(m)) out.push({ ...f, exact: m.value === null || isStep(m), minor: true, addon: true })
+    else out.push({ ...f, minor: MINOR.test(fold(m.text)) })
   }
   out.push(...extraSockets(item))
   // Só mods fracos: melhor comparar por eles do que por nada.
-  return out.some((f) => !f.minor) ? out : out.map((f) => ({ ...f, minor: false }))
+  if (out.some((f) => !f.minor)) return out
+  const weak = out.some((f) => !f.addon)
+  return out.map((f) => (weak && f.addon ? f : { ...f, minor: false, addon: undefined }))
 }
 
 /** Acima disto o nível do item não libera mods melhores. */

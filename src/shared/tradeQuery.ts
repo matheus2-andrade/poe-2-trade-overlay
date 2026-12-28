@@ -1,6 +1,7 @@
 import type { Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import type { MatchedMod } from './tradeData'
+import type { Comparison } from './types'
 
 /** Monta a busca do site de trade para um item (raro, mágico, gema ou único sem preço no poe.ninja). */
 export function buildTradeQuery(
@@ -127,18 +128,31 @@ export function buildFeatureQuery(
 }
 
 export interface Step {
-  basis: 'equal' | 'near' | 'loose'
+  basis: Comparison['basis']
   features: Feature[]
   slack: Slack
   /** Quantos stats podem faltar. */
   missing?: number
 }
 
-/** Único: igual ou melhor em tudo; depois rolagens um pouco piores; por fim só o que não é rolagem. */
-export function uniqueSteps(features: Feature[]): Step[] {
-  const steps: Step[] = [{ basis: 'equal', features, slack: { roll: 0, value: 0 } }]
-  if (!features.length) return steps
-  if (features.some((f) => !f.exact)) steps.push({ basis: 'near', features, slack: { roll: 0.3, value: 0.12 } })
+/**
+ * Único: igual ou melhor em tudo; depois rolagens um pouco piores; por fim só o que não é rolagem.
+ * Nos que sorteiam mods entre muitos (Pale Sovereign's Demand), a combinação exata quase nunca está à venda:
+ * compara com quem tem todos menos um e, se preciso, com quem tem cada um deles.
+ */
+export function uniqueSteps(all: Feature[]): Step[] {
+  const features = all.filter((f) => !f.addon)
+  const steps: Step[] = [{ basis: 'equal', features: all, slack: { roll: 0, value: 0 } }]
+  const variants = features.filter((f) => f.id.includes('|'))
+  if (variants.length > 1) {
+    const part = (fs: Feature[]): Step => ({ basis: 'part', features: fs, slack: { roll: 0, value: 0 } })
+    // O jogo lista os mods do menor para o maior: os que mais valem são buscados primeiro.
+    if (variants.length > 2) steps.push(...variants.map((v) => part(variants.filter((f) => f !== v))))
+    steps.push(...[...variants].reverse().map((v) => part([v])))
+    return steps
+  }
+  if (!all.length) return steps
+  if (features.length < all.length || features.some((f) => !f.exact)) steps.push({ basis: 'near', features, slack: { roll: 0.3, value: 0.12 } })
   // O nível da habilidade e a corrupção mudam o preço muito mais que as rolagens.
   const exact = features.filter((f) => f.exact)
   if (exact.length < features.length) steps.push({ basis: 'loose', features: exact, slack: { roll: 0, value: 0 } })
@@ -146,17 +160,20 @@ export function uniqueSteps(features: Feature[]): Step[] {
 }
 
 /**
- * Raro: quase igual em tudo que pesa; depois uns 25% abaixo; por fim, sem os atributos fracos e com um dos mods podendo faltar.
+ * Raro: quase igual em tudo que pesa, com as runas; depois uns 25% abaixo e sem elas; depois só os mods que pesam, uns 40% abaixo; por fim, sem os atributos fracos e com um dos mods podendo faltar.
  * Os fracos contam com folga: sem eles, a busca acha milhares de itens piores e o preço sai baixo demais.
  */
 export function rareSteps(all: Feature[]): Step[] {
   const features = all.filter((f) => !f.minor)
-  const counted = [...features, ...all.filter((f) => f.minor && f.value !== null && f.value > 0 && !f.lowerBetter)]
+  const counted = [...features, ...all.filter((f) => f.minor && !f.addon && f.value !== null && f.value > 0 && !f.lowerBetter)]
   const steps: Step[] = [
-    { basis: 'equal', features: counted, slack: { value: 0.08, weak: 0.4 } },
+    { basis: 'equal', features: [...counted, ...all.filter((f) => f.addon)], slack: { value: 0.08, weak: 0.4 } },
     { basis: 'near', features: counted, slack: { value: 0.25, weak: 0.4 } }
   ]
   const stats = features.filter((f) => f.kind === 'stat').length
+  // Num item bom em tudo, ter cada mod mesmo mais fraco diz mais do que faltar um deles. A habilidade da base já não importa.
+  const mods = features.filter((f) => !f.id.startsWith('skill.'))
+  if (mods.length > 2) steps.push({ basis: 'wide', features: mods, slack: { value: 0.4 } })
   if (stats > 2 || counted.length > features.length) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: stats > 2 ? 1 : 0 })
   return steps
 }
@@ -174,7 +191,7 @@ export function baseSteps(features: Feature[]): Step[] {
 /** As comparações de um item, da mais exigente à mais folgada. */
 export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[]): Step[] {
   const strong = features.filter((f) => !f.minor)
-  return item.rarity === 'Unique' ? uniqueSteps(strong) : item.rarity === 'Normal' ? baseSteps(strong) : rareSteps(features)
+  return item.rarity === 'Unique' ? uniqueSteps(features.filter((f) => !f.minor || f.addon)) : item.rarity === 'Normal' ? baseSteps(strong) : rareSteps(features)
 }
 
 /**

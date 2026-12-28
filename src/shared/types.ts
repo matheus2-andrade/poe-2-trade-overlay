@@ -121,8 +121,10 @@ export interface ListingRow {
 }
 
 export interface Comparison {
-  /** equal = iguais ou melhores; near = um pouco abaixo do seu; loose = só parte do que ele tem. */
-  basis: 'equal' | 'near' | 'loose'
+  /** equal = iguais ou melhores; near = um pouco abaixo do seu; wide = os mesmos mods, bem mais fracos; part = parte dos mods sorteados de um único; loose = só parte do que ele tem. */
+  basis: 'equal' | 'near' | 'wide' | 'part' | 'loose'
+  /** Qual das comparações do item (stepsFor) deu o preço. */
+  step: number
   features: import('./itemFeatures').Feature[]
   /** Quantos atributos fracos contaram, com folga no mínimo. */
   weak: number
