@@ -37,14 +37,7 @@ Em Divine; se não chega a 1 Divine, em Caos; se não chega a 1 Caos, em Exalted
 
 ### Visual
 
-As cores, as fontes e as etiquetas ficam em `src/renderer/src/styles.css`. As regras, com a fonte de cada uma:
-
-- **Etiquetas sobre o jogo** têm sempre o mesmo fundo escuro, e só a cor do texto muda: ouro para Divine, menta para Caos, azul-acinzentado para Exalted, sempre com o nome da moeda ao lado. A melhor recompensa ganha ★ e contorno. Base: fundo sólido atrás do texto e contraste de 4,5:1 ([XAG 102](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102)) e nunca informar só pela cor ([XAG 103](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103)). `test/contrast.test.ts` exige 7:1 nas etiquetas e 4,5:1 na janela.
-- **Fundos** em grafite, mais claros quanto mais perto, sem branco puro nem área grande de cor viva ([tema escuro do Material](https://codelabs.developers.google.com/codelabs/design-material-darktheme/)). O vinho da marca só marca a ação principal, o que está ligado e o foco ([Blender HIG](https://developer.blender.org/docs/features/interface/human_interface_guidelines/color/)).
-- **Tabelas** com números à direita, algarismos de mesma largura e só linhas horizontais leves ([Matthew Ström](https://mattstromawn.com/writing/tables/)).
-- **Configurações** em uma coluna, em grupos, com o controle à direita do rótulo ([Microsoft](https://learn.microsoft.com/en-us/windows/uwp/app-settings/guidelines-for-app-settings)).
-
-O ícone é desenho próprio (`build/icon.svg`, e `build/icon-small.svg` até 24 px), sem material do jogo. A fonte é a [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), com licença OFL em `src/renderer/src/fonts/OFL.txt`.
+As regras de cores, letras, componentes e textos, com a fonte de cada uma, estão no [guia de design](docs/DESIGN.md). Toda função nova segue esse guia. A fonte do app é a [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), com licença OFL em `src/renderer/src/fonts/OFL.txt`.
 
 ## Estado atual: fase 2 (preço com Ctrl+D)
 
