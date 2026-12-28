@@ -2,7 +2,7 @@
  * print de referência com as quantidades conferidas a olho. Uso: npx tsx scripts/stash-glyphs.mts */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
-import { COUNT_AREA, countPatch, CURRENCY_TAB, DPU, findStashTab, slotRect, type Img } from '../src/shared/stashTab'
+import { COUNT_AREA, countPatch, CURRENCY_TAB, DPU, EXPEDITION_TAB, findStashTab, slotRect, type Img } from '../src/shared/stashTab'
 import type { Glyph } from '../src/shared/stashGlyphs'
 
 const W = COUNT_AREA.width * DPU
@@ -10,6 +10,8 @@ const H = COUNT_AREA.height * DPU
 const PAD = 3
 const TOP = 4
 const ROWS = 32
+/** Coluna e largura da tinta do K no recorte, medidas a olho. */
+const K_BOX = { x0: 43, width: 15 }
 
 /** Pedaços de tinta branca com altura de algarismo, da esquerda para a direita. */
 function inkBoxes(patch: Float32Array): { x0: number; x1: number; y0: number; y1: number }[] {
@@ -61,29 +63,37 @@ export function buildGlyphs(img: Img, counts: (number | null)[], skip = -1, log 
       seenBy.set(label[k], list)
     })
   })
-  const out: Glyph[] = []
-  for (const [digit, list] of [...seenBy].sort()) {
-    const widths = list.map((s) => s.width).sort((a, b) => a - b)
-    const width = widths[widths.length >> 1]
-    const cols = width + 2 * PAD
-    const pixels = new Uint8Array(cols * ROWS)
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < cols; x++)
-        pixels[y * cols + x] = Math.round(list.reduce((t, s) => t + (s.patch[(y + TOP) * W + s.x0 - PAD + x] ?? 0), 0) / list.length)
-    // Vale a tinta e ~1 pixel do jogo em volta dela (o contorno preto).
-    const mask = new Uint8Array(cols * ROWS)
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < cols; x++)
-        for (let dy = -2; dy <= 2 && !mask[y * cols + x]; dy++)
-          for (let dx = -2; dx <= 2; dx++) {
-            const nx = x + dx
-            const ny = y + dy
-            if (nx >= 0 && nx < cols && ny >= 0 && ny < ROWS && pixels[ny * cols + nx] >= 140) mask[y * cols + x] = 1
-          }
-    if (log) console.log(`${digit}: ${list.length} amostras, largura ${width}`)
-    out.push({ digit, cols, rows: ROWS, pad: PAD, top: TOP, width, pixels, mask })
-  }
-  return out
+  return [...seenBy].sort().map(([digit, list]) => {
+    if (log) console.log(`${digit}: ${list.length} amostras`)
+    return average(digit, list)
+  })
+}
+
+/** O K de milhares ("36K"): só há um, no Verisium do print da Expedição, e o ícone encosta nele. */
+function buildThousands(img: Img): Glyph {
+  const slot = EXPEDITION_TAB.find((s) => s.item === 'Verisium')!
+  return average('K', [{ patch: countPatch(img, slotRect(findStashTab(img)!, slot)), x0: K_BOX.x0, width: K_BOX.width }])
+}
+
+function average(digit: string, list: { patch: Float32Array; x0: number; width: number }[]): Glyph {
+  const widths = list.map((s) => s.width).sort((a, b) => a - b)
+  const width = widths[widths.length >> 1]
+  const cols = width + 2 * PAD
+  const pixels = new Uint8Array(cols * ROWS)
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < cols; x++)
+      pixels[y * cols + x] = Math.round(list.reduce((t, s) => t + (s.patch[(y + TOP) * W + s.x0 - PAD + x] ?? 0), 0) / list.length)
+  // Vale a tinta e ~1 pixel do jogo em volta dela (o contorno preto).
+  const mask = new Uint8Array(cols * ROWS)
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < cols; x++)
+      for (let dy = -2; dy <= 2 && !mask[y * cols + x]; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const nx = x + dx
+          const ny = y + dy
+          if (nx >= 0 && nx < cols && ny >= 0 && ny < ROWS && pixels[ny * cols + nx] >= 140) mask[y * cols + x] = 1
+        }
+  return { digit, cols, rows: ROWS, pad: PAD, top: TOP, width, pixels, mask }
 }
 
 export function loadPng(file: string): Img {
@@ -94,7 +104,7 @@ export function loadPng(file: string): Img {
 if (process.argv[1]?.endsWith('stash-glyphs.mts')) {
   const img = loadPng('test/fixtures/aba-moedas-pt.png')
   const counts = JSON.parse(readFileSync('test/fixtures/aba-moedas-pt.json', 'utf8')) as (number | null)[]
-  const rows = buildGlyphs(img, counts, -1, true).map(
+  const rows = [...buildGlyphs(img, counts, -1, true), buildThousands(loadPng('test/fixtures/aba-expedicao-pt.png'))].map(
     (g) =>
       `  glyph('${g.digit}', ${g.width}, '${Buffer.from(g.pixels).toString('base64')}', '${Buffer.from(g.mask).toString('base64')}')`
   )

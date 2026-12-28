@@ -50,6 +50,8 @@ const NO_NUMBER = 0.55
 function countOf(img: Img, slot: Rect, category: string): number | null {
   if (SINGLE.test(category)) return 1
   const read = readCount(countPatch(img, slot))
+  // O lucro por mapa subtrai quantidades: uma arredondada em milhares inventaria ganho ou perda.
+  if (read.approx) return null
   return read.value ?? (!NUMBERED.test(category) && read.score < NO_NUMBER ? 1 : null)
 }
 

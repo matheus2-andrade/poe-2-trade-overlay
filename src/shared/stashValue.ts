@@ -1,4 +1,4 @@
-/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, aprimoramentos). O que não der para ler ou precificar com
+/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, Expedição, aprimoramentos). O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
 import type { IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'
@@ -11,6 +11,8 @@ export interface StashStack {
   rect: Rect
   item?: string
   count?: number
+  /** Quantidade em milhares arredondados pelo jogo. */
+  approx?: boolean
   /** Valor da pilha inteira. */
   divine?: number
   exalted?: number
@@ -58,7 +60,7 @@ const PROBE_SLACK = 0.06
  */
 export function tabHasItems(img: Img, fit: TabFit, icons: IconMatcher<PriceEntry> | null): boolean {
   if (!icons) return true
-  const filled = TABS[fit.kind].slots.filter((s: TabSlot) => s.item && slotState(img, slotRect(fit, s)) === 'filled')
+  const filled = TABS[fit.kind].slots.filter((s: TabSlot) => s.item && slotState(img, slotRect(fit, s), fit.scale) === 'filled')
   const step = Math.max(1, filled.length / PROBES)
   let ok = 0
   let n = 0
@@ -75,16 +77,16 @@ export function valueStash(img: Img, fit: TabFit, prices: StashPrices): StashRep
   const stacks: StashStack[] = []
   for (const slot of TABS[fit.kind].slots) {
     const rect = slotRect(fit, slot)
-    const state = slotState(img, rect)
+    const state = slotState(img, rect, fit.scale)
     if (state === 'empty') continue
     if (state === 'hidden') {
       stacks.push({ rect, item: slot.item, problem: 'hidden' })
       continue
     }
     const item = slot.item ?? identify(img, rect, prices.icons)
-    const count = readSlotCount(img, fit, slot).value
+    const { value: count, approx } = readSlotCount(img, fit, slot)
     const unit = item === undefined ? undefined : unitPrice(prices.index, item)
-    const stack: StashStack = { rect, item, count: count ?? undefined }
+    const stack: StashStack = { rect, item, count: count ?? undefined, ...(approx && { approx }) }
     if (!item) stack.problem = 'item'
     else if (count === null) stack.problem = 'count'
     else if (unit === undefined) stack.problem = 'price'
