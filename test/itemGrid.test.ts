@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { markBest, pickTier, valueGrid } from '../src/shared/gridValue'
+import { essenceByColor, markBest, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
-import { countPatch, CURRENCY_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
+import { countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
 import type { PriceEntry } from '../src/shared/types'
 
 function load(file: string): Img {
@@ -196,5 +196,47 @@ describe('preço por item', () => {
       ['Arco', false],
       ['Presságio', false]
     ])
+  })
+})
+
+describe('essências de mesmo desenho e cores diferentes', () => {
+  // Ícones do poe.ninja já reduzidos, 16 por linha, na ordem dos nomes do .json.
+  const sheet = load('icones-essencias.png')
+  const names = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'icones-essencias.json'), 'utf8')) as string[]
+  const icons = new IconMatcher<PriceEntry>(
+    names.map((name, n) => {
+      const rgba = new Uint8Array(ICON * ICON * 4)
+      for (let y = 0; y < ICON; y++) {
+        const o = ((Math.floor(n / 16) * ICON + y) * sheet.width + (n % 16) * ICON) * 4
+        rgba.set(sheet.data.subarray(o, o + ICON * 4), y * ICON * 4)
+      }
+      return { ref: { id: name, name, category: 'Essences', exalted: 1, divine: 0 } as PriceEntry, rgba }
+    })
+  )
+
+  it('reconhece as duas do print do inventário', () => {
+    const bag = load('inventario-essencias-pt.png')
+    const grid = findItemGrids(bag, cellFor(1080))[0]
+    const at = (col: number, row: number): string | undefined =>
+      essenceByColor(rankAt(bag, grid, col, row, 1, 1, icons), (ref) => icons.colorGap(bag, itemRect(grid, col, row), ref))?.ref.name
+    expect(at(2, 0)).toBe('Greater Essence of Enhancement')
+    expect(at(1, 3)).toBe('Perfect Essence of Flames')
+  })
+
+  it('acerta as 40 da aba de essências que estão sem etiqueta por cima', () => {
+    const tab = load('aba-essencias-pt.png')
+    const fit = findStashTab(tab)!
+    let known = 0
+    for (const s of ESSENCE_TAB) {
+      const rect = slotRect(fit, s)
+      if (!s.item || slotState(tab, rect) !== 'filled') continue
+      const hits = icons.rank(tab, rect)
+      // Etiquetas de preço por cima do ícone derrubam a nota: essas nem chegam à comparação de cores.
+      if (hits[0].score < 0.9) continue
+      const found = essenceByColor(hits, (ref) => icons.colorGap(tab, rect, ref))
+      expect(found?.ref.name).toBe(s.item)
+      known++
+    }
+    expect(known).toBe(40)
   })
 })

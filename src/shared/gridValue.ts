@@ -116,6 +116,23 @@ function clearHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined 
   return !rival || rival.score < 0.65 ? best : undefined
 }
 
+/**
+ * As essências de um mesmo nível têm o mesmo desenho em outra cor, e a comparação de desenhos quase não vê
+ * a diferença. Entre as mais parecidas vale a de cor mais próxima, se nenhuma outra chegar perto dela.
+ */
+export function essenceByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) => number): IconHit<PriceEntry> | undefined {
+  const top = hits[0]
+  if (!top || top.score < SAME_ART || top.ref.category !== 'Essences') return undefined
+  const [best, ...rest] = hits
+    .filter((h) => h.score > top.score - 0.06)
+    .map((h) => ({ ...h, gap: gap(h.ref) }))
+    .sort((a, b) => a.gap - b.gap)
+  // Mais longe que isso no desenho, basta a cor não ser melhor que a da escolhida.
+  const near = (h: IconHit<PriceEntry>): boolean => h.score > top.score - 0.03
+  if (best.ref.category !== 'Essences' || !near(best) || best.gap > 3.5) return undefined
+  return rest.some((h) => near(h) && best.gap > 0.7 * h.gap) ? undefined : { ref: best.ref, score: best.score }
+}
+
 /** Ícones mais parecidos com o que está em w × h espaços a partir deste. */
 export function rankAt(
   img: Img,
@@ -168,7 +185,7 @@ function identify(
     if (!free || tints.size > 1) continue
     const ranked = rankAt(img, grid, col, row, w, h, icons, cells.find((c) => c.bg)?.bg)
     const hits = w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked
-    const hit = sureHit(hits) ?? clearHit(hits)
+    const hit = sureHit(hits) ?? clearHit(hits) ?? essenceByColor(hits, (ref) => icons.colorGap(img, itemRect(grid, col, row, w, h), ref))
     if (!hit && ranked[0]?.score >= SAME_ART && ranked[0].score > (unsure?.score ?? 0)) {
       unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true }
     }
