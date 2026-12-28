@@ -62,6 +62,9 @@ O preço médio de um único engana: em 24/12/2026 o Radiant Grief saía por 2 E
 - **Raros e mágicos:** a mesma categoria de item (não só a mesma base), DPS da arma, defesas da peça com 20% de qualidade, vida total, resistência elemental total e os outros mods. Mana, atributos, precisão, atordoamento e parecidos pesam menos: contam, mas basta o outro item ter 60% deles. Só saem da busca na comparação mais folgada, e a etiqueta avisa.
 - **Bases brancas:** a mesma base, com nível do item igual ou maior (até 82, ou 81 em varinhas e cajados, porque acima disso não há mods melhores). Qualidade acima de 20% e soquetes acima do normal também contam.
 - Com menos de 3 anúncios assim, a busca aceita itens um pouco piores e depois bem piores, usa a mediana deles e marca o valor como **mínimo**. O nível da habilidade e a corrupção nunca são afrouxados.
+- Runas entram na primeira comparação (nos únicos, só as que dão nível ou liberam mods). Se faltarem anúncios, saem da busca e a etiqueta diz quais são: elas valem à parte.
+- Antes de aceitar que falte um mod, a busca de raros tenta itens com todos os mods e valores até 40% menores.
+- Únicos com mods sorteados (Pale Sovereign's Demand): a combinação exata raramente está à venda, então o app busca cada grupo de mods e usa o mais caro. Isso costuma gastar 4 buscas do limite do trade.
 - São até 3 comparações por aperto (o dobro de buscas quando há milhares de anúncios, porque aí só os do último dia vêm na ordem certa). O mesmo item fica guardado por 10 minutos.
 - Sem resposta do trade, um único mostra o preço médio da tabela, com esse aviso. Nas leituras de tela (Ctrl+Shift+D) os únicos aparecem com **~**, que é essa média.
 
