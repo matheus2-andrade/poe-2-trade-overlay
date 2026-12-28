@@ -137,8 +137,10 @@ async function onItemText(text: string): Promise<void> {
 
 /** Raros e mágicos: a seção de crafting entra na etiqueta depois do preço, e para se o jogador for embora. */
 async function showCraft(item: ParsedItem, shown: PopupData, id: number): Promise<void> {
-  if (!shown.trade || (item.rarity !== 'Rare' && item.rarity !== 'Magic') || item.unidentified) return
-  const alive = (): boolean => id === pressId && popup.visible
+  if (!settings.get().showCraft || !shown.trade || (item.rarity !== 'Rare' && item.rarity !== 'Magic') || item.unidentified) return
+  const open = (): boolean => id === pressId && popup.visible
+  // Desligar a opção no meio da conta também para as buscas.
+  const alive = (): boolean => open() && settings.get().showCraft
   const seconds = Math.max(12, settings.get().popupSeconds)
   const names = item.lang === 'pt' ? (trade.portugueseNames ?? {}) : {}
   const update = (state: CraftSection['state']): void => {
@@ -150,9 +152,10 @@ async function showCraft(item: ParsedItem, shown: PopupData, id: number): Promis
     const cost = (name: string): number | null => findPrice(currentIndex(), name)?.exalted ?? null
     const state = await checkCraft(item, { trade, today: shown.trade, league: prices.state.snapshot?.league.id ?? 'Standard', toExalted, cost, alive, onState: update })
     if (state && alive()) update(state)
+    else if (open()) popup.update(shown)
   } catch (err) {
     console.error('Falha ao avaliar o crafting', err)
-    if (alive()) popup.update(shown)
+    if (open()) popup.update(shown)
   }
 }
 
