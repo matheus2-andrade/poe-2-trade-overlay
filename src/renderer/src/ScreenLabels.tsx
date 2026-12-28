@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ScreenOverlayData, StashSummary, StashView } from '../../shared/types'
 import { Price, unitOf } from './Price'
 
@@ -40,19 +40,43 @@ function Stacks({ view }: { view: StashView }): React.JSX.Element {
   return (
     <>
       {view.stacks.map((s, i) => (
-        <div
-          key={i}
-          className={`stash-stack${s.ok ? ` in-${unitOf(s.text)}` : ' stash-stack-missing'}${s.best ? ' stash-stack-best' : ''}`}
-          style={{ left: s.x, top: s.y + s.height, width: s.width, fontSize: s.fontSize ?? s.width * 0.2 }}
-        >
-          <span>
-            {s.best && '★ '}
-            <Price text={s.text} />
-          </span>
-        </div>
+        <StackLabel key={i} stack={s} />
       ))}
       {view.summary && <Summary summary={view.summary} />}
     </>
+  )
+}
+
+/** Uma etiqueta por item, nunca mais larga que ele: valor comprido encolhe em vez de cobrir o item do lado. */
+function StackLabel({ stack: s }: { stack: StashView['stacks'][number] }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    let alive = true
+    const fit = (): void => {
+      const el = ref.current
+      if (!alive || !el) return
+      el.style.fontSize = ''
+      // 2 px de cada lado são do contorno da melhor recompensa.
+      const k = (s.width - 4) / el.offsetWidth
+      if (k < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * k * 0.99}px`
+    }
+    fit()
+    // Na primeira vez a fonte ainda está carregando, e a largura muda com ela.
+    void document.fonts.ready.then(fit)
+    return () => {
+      alive = false
+    }
+  }, [s])
+  return (
+    <div
+      className={`stash-stack${s.ok ? ` in-${unitOf(s.text)}` : ' stash-stack-missing'}${s.best ? ' stash-stack-best' : ''}`}
+      style={{ left: s.x, top: s.y + s.height, width: s.width, fontSize: s.fontSize ?? s.width * 0.2 }}
+    >
+      <span ref={ref}>
+        {s.best && '★ '}
+        <Price text={s.text} />
+      </span>
+    </div>
   )
 }
 

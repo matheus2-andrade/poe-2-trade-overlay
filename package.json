@@ -17,6 +17,9 @@
   "build": {
     "appId": "io.github.matheus2-andrade.poe2-trade-overlay",
     "productName": "Vaalet",
+    "releaseInfo": {
+      "releaseNotesFile": "../CHANGELOG.md"
+    },
     "directories": {
       "output": "dist",
       "buildResources": "build"

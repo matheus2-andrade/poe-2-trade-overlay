@@ -168,6 +168,36 @@ describe('preço por item', () => {
     expect(report.unknownCells).toBe(31 - 6)
   })
 
+  // Todos os itens do print, com o canto de cima e o tamanho de cada um.
+  const ITEMS: Record<'ritual' | 'inventory', [c: number, r: number, w: number, h: number][]> = {
+    ritual: [[0, 0, 1, 1], [1, 0, 2, 3], [0, 1, 1, 4], [1, 3, 2, 3], [0, 5, 1, 1], [0, 6, 2, 4], [2, 6, 2, 1], [2, 7, 1, 1]],
+    inventory: [[4, 0, 2, 2], [5, 2, 2, 3], [0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [0, 2, 1, 1], [4, 2, 1, 1], [1, 4, 1, 1]]
+  }
+
+  for (const kind of ['ritual', 'inventory'] as const) {
+    const g = get(grids, kind)
+    const at = (c: number, r: number, w: number, h: number): string => JSON.stringify(itemRect(g, c, r, w, h))
+
+    it(`${kind}: item de vários espaços ganha um preço só, do tamanho dele`, () => {
+      const report = value(g, ITEMS[kind].map(([c, r, w, h], i) => icon(g, entry(`Item ${i}`, 'UniqueArmours', i + 1), c, r, w, h)))
+      const rects = report.items.map((i) => i.rect)
+      for (const i of ITEMS[kind]) expect(rects.map((r) => JSON.stringify(r))).toContain(at(...i))
+      for (const [n, a] of rects.entries())
+        for (const b of rects.slice(n + 1))
+          expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height).toBe(false)
+    })
+
+    it(`${kind}: item grande sem preço de tabela não ganha preço nos pedaços`, () => {
+      const small = ITEMS[kind].filter(([, , w, h]) => w * h === 1)
+      const report = value(g, small.map(([c, r, w, h], i) => icon(g, entry(`Item ${i}`, 'UniqueArmours', i + 1), c, r, w, h)))
+      expect(report.items.length).toBeGreaterThanOrEqual(small.length)
+      for (const [c, r, w, h] of ITEMS[kind].filter(([, , w, h]) => w * h > 1)) {
+        const big = itemRect(g, c, r, w, h)
+        expect(report.items.filter((i) => i.rect.x >= big.x - 1 && i.rect.x < big.x + big.width && i.rect.y >= big.y - 1 && i.rect.y < big.y + big.height)).toEqual([])
+      }
+    })
+  }
+
   it('moeda sem número legível não vira 1', () => {
     const g = get(grids, 'inventory')
     const report = value(g, [icon(g, entry('Anel como moeda', 'Currency', 5), 0, 2)])

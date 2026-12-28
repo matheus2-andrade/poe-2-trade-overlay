@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notification, screen, shell, Tray } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
@@ -18,8 +18,9 @@ import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/
 import { endMap, openMap, readDuringMap, readInventory, startMap } from '../shared/mapSession'
 import { findStashTab, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
+import { isSnoozed } from '../shared/changelog'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
-import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
+import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
 import { AdjustWindow } from './adjustWindow'
 import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
@@ -42,6 +43,8 @@ const APP_UA = `vaalet/${app.getVersion()} (uso pessoal)`
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
+// Guardado aqui para o clique continuar valendo enquanto o aviso está na central do Windows.
+let updateNotice: Notification | null = null
 
 // Antes de abrir qualquer arquivo: traz os dados de quando o app tinha outro nome.
 copyOldData(app.getPath('appData'), app.getPath('userData'))
@@ -806,6 +809,15 @@ function showWindow(): void {
   win!.focus()
 }
 
+/** Com a janela na bandeja, um aviso do Windows leva até as novidades. Durante o jogo, elas esperam a janela ser aberta. */
+function notifyUpdate(version: string): void {
+  if (win?.isVisible() || isSnoozed(settings.get().updateSnooze, version, Date.now())) return
+  if (!Notification.isSupported() || (process.platform === 'win32' && gameInFront())) return
+  updateNotice = new Notification({ title: `Vaalet ${version} está pronto`, body: 'Clique para ver o que mudou.' })
+  updateNotice.on('click', showWindow)
+  updateNotice.show()
+}
+
 function openTab(tab: TabId): void {
   showWindow()
   win?.webContents.send('window:tab', tab)
@@ -876,7 +888,10 @@ function registerIpc(): void {
     win?.webContents.send('prices:state', state)
     if (state.status.state === 'idle') void loadNames()
   })
-  updater.on('state', (state) => win?.webContents.send('update:state', state))
+  updater.on('state', (state: UpdateState) => {
+    win?.webContents.send('update:state', state)
+    if (state.state === 'ready') notifyUpdate(state.version)
+  })
 }
 
 const selfTest = process.argv.indexOf('--ocr-selftest')

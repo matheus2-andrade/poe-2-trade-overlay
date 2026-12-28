@@ -128,7 +128,9 @@ As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of 
 
 ### Checar atualizações
 
-O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e mostra "Reiniciar e atualizar". Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
+O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e avisa que tem versão nova, com o que mudou desde a versão instalada. Dá para atualizar na hora ou adiar para o dia seguinte; nada é instalado sem o clique. Com a janela na bandeja, o aviso vem pelo Windows, e nunca durante o jogo. Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
+
+O texto do aviso sai do `CHANGELOG.md`: a cada versão, escreva as novidades nele ao subir o número no `package.json` (um teste confere).
 
 ## Fase 1 (módulo de preços)
 

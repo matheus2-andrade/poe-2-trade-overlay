@@ -32,6 +32,11 @@ jobs:
       - run: npm test
       - run: npm run dist:win
 
+      # O aviso de atualização do app lê as novidades do latest.yml.
+      - name: Confere as novidades no latest.yml
+        shell: bash
+        run: grep -q "## $(node -p "require('./package.json').version")" dist/latest.yml
+
       # Confere no app empacotado (asar, worker e modelo em resources/ocr) que o OCR funciona.
       - name: Autoteste do OCR no app instalado
         shell: pwsh
@@ -96,5 +101,6 @@ jobs:
             echo "A release $VERSION já existe; suba a versão no package.json para publicar outra."
             exit 0
           fi
+          awk -v v="## ${VERSION#v}" '$0 == v {on=1; next} /^## /{on=0} on' CHANGELOG.md > notas.md
           gh release create "$VERSION" dist/*.exe dist/*.exe.blockmap dist/latest.yml \
-            --title "$VERSION" --notes "Instalador gerado a partir de ${GITHUB_SHA::7}." --target "$GITHUB_SHA"
+            --title "$VERSION" --notes-file notas.md --target "$GITHUB_SHA"

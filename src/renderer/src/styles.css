@@ -81,6 +81,25 @@ input[type='checkbox'] { accent-color: var(--brand); }
 .banner.error { color: var(--bad); }
 .banner.action { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
+/* Aviso de versão nova */
+.update-dialog { flex-direction: column; width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 0; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.update-dialog[open] { display: flex; }
+.update-dialog::backdrop { background: rgba(8, 9, 11, 0.7); }
+.update-dialog header { padding: 20px 24px 14px; }
+.update-dialog h2 { font-size: 21px; }
+.update-dialog header p, .update-dialog footer p { color: var(--dim); }
+.update-dialog header b { color: var(--text); font-weight: 650; }
+.update-notes { min-height: 0; overflow-y: auto; padding: 2px 24px 18px; }
+.update-notes:focus-visible { outline-offset: -2px; }
+.update-notes section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.update-notes h3 { margin: 0 0 8px; color: var(--dim); font-size: 14px; font-weight: 600; }
+.update-notes ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.update-notes li b { display: block; font-weight: 650; }
+.update-notes li { color: #c9ccd3; }
+.update-notes li b { color: var(--text); }
+.update-dialog footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.update-dialog footer p { flex: 1 1 180px; font-size: 14px; }
+
 /* Tabela de preços */
 .meta { display: flex; align-items: center; gap: 4px 20px; flex-wrap: wrap; padding: 16px 24px 0; color: var(--dim); }
 .meta h2 { margin-right: 4px; color: var(--text); font-size: 22px; }
