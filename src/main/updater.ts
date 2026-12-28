@@ -8,13 +8,12 @@ const REPO = 'poe-2-trade-overlay'
 
 /**
  * "Checar atualizações": procura uma release nova no GitHub, baixa em segundo
- * plano e instala ao reiniciar. Como o repositório é privado, precisa de um
- * token do GitHub só de leitura, que o jogador cola nas configurações.
+ * plano e instala ao reiniciar. As releases são públicas: não precisa de conta nem de token.
  */
 export class Updater extends EventEmitter {
   state: UpdateState = { state: 'idle' }
 
-  constructor(private readonly token: () => string) {
+  constructor() {
     super()
     autoUpdater.autoDownload = true
     autoUpdater.autoInstallOnAppQuit = true
@@ -38,13 +37,8 @@ export class Updater extends EventEmitter {
       this.set({ state: 'disabled', reason: 'Atualizações só funcionam no app instalado.' })
       return this.state
     }
-    const token = this.token()
-    if (!token) {
-      this.set({ state: 'disabled', reason: 'Cole um token do GitHub nas configurações para ativar.' })
-      return this.state
-    }
     if (this.state.state === 'downloading' || this.state.state === 'ready' || this.state.state === 'checking') return this.state
-    autoUpdater.setFeedURL({ provider: 'github', owner: OWNER, repo: REPO, private: true, token })
+    autoUpdater.setFeedURL({ provider: 'github', owner: OWNER, repo: REPO })
     try {
       await autoUpdater.checkForUpdates()
     } catch (err) {
@@ -60,7 +54,7 @@ export class Updater extends EventEmitter {
 
 function friendly(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
-  if (/401|403|Bad credentials/i.test(msg)) return 'O GitHub recusou o token. Confira se ele tem acesso de leitura ao repositório.'
-  if (/404/.test(msg)) return 'Nenhuma release encontrada no GitHub ainda.'
+  if (/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ENOTFOUND/.test(msg)) return 'sem conexão com o GitHub.'
+  if (/\b(404|406)\b/.test(msg)) return 'nenhuma versão publicada foi encontrada no GitHub.'
   return msg.split('\n')[0].slice(0, 200)
 }

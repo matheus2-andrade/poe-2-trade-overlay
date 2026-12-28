@@ -54,7 +54,7 @@ const prices = new PriceService({
   league: () => settings.get().league
 })
 
-const updater = new Updater(() => settings.get().updateToken)
+const updater = new Updater()
 const popup = new PricePopup()
 const adjustWindow = new AdjustWindow()
 
@@ -855,7 +855,6 @@ function registerIpc(): void {
     if (next.refreshMinutes !== before.refreshMinutes) prices.schedule(next.refreshMinutes)
     ringOverlay.refresh()
     if (next.league !== before.league) void prices.refresh()
-    if (next.updateToken && next.updateToken !== before.updateToken) void updater.check()
     return next
   })
   ipcMain.handle('ring:end', async (_e, ring: unknown) => {
@@ -919,7 +918,7 @@ if (quickTest >= 0) {
       console.error('Falha ao iniciar o atalho global', err)
     }
     ocr.warmUp()
-    // Procura atualização ao abrir e a cada 6 horas (só faz algo com token salvo).
+    // Procura atualização ao abrir e a cada 6 horas.
     setTimeout(() => void updater.check(), 10_000)
     setInterval(() => void updater.check(), 6 * 60 * 60_000)
   })

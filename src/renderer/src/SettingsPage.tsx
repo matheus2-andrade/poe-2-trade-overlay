@@ -43,14 +43,8 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
         <Row label="Contato para o poe.ninja" help="Opcional. Vai junto nos pedidos de preço, como o site pede.">
           {(id) => <Field id={id} placeholder="ex.: seu Discord ou e-mail" value={settings.contact} commit={(v) => save({ contact: v })} />}
         </Row>
-        <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos. Desligada, ela não aparece e as buscas dela no trade não são feitas.`}>
+        <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos: diz quando não compensa pôr mais um mod. Ligada, faz até 5 buscas a mais no trade por item.`}>
           {(id) => <input id={id} type="checkbox" checked={settings.showCraft} onChange={(e) => void save({ showCraft: e.target.checked })} />}
-        </Row>
-      </section>
-      <section>
-        <h2>Atualizações do app</h2>
-        <Row label="Token do GitHub" help="Só de leitura. Fica guardado apenas neste computador.">
-          {(id) => <Field id={id} type="password" placeholder="github_pat_…" value={settings.updateToken} commit={(v) => save({ updateToken: v })} />}
         </Row>
       </section>
     </div>
@@ -74,7 +68,7 @@ interface FieldProps {
   id: string
   value: string
   commit: (value: string) => Promise<void>
-  type?: 'text' | 'number' | 'password' | 'color'
+  type?: 'text' | 'number' | 'color'
   /** Aceita uma única letra, trocada ao digitar outra por cima. */
   letter?: boolean
   unit?: string

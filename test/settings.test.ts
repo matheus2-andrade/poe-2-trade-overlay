@@ -4,12 +4,26 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { SettingsStore } from '../src/main/settings'
 
-it('a dica de crafting vem ligada, também para quem já tinha configurações, e fica desligada depois de reabrir', async () => {
-  const file = join(await mkdtemp(join(tmpdir(), 'vaalet-')), 'settings.json')
+const tempFile = async (): Promise<string> => join(await mkdtemp(join(tmpdir(), 'vaalet-')), 'settings.json')
+
+it('a dica de crafting vem desligada numa instalação nova', async () => {
+  expect((await new SettingsStore(await tempFile()).load()).showCraft).toBe(false)
+})
+
+it('a escolha de ligar a dica de crafting continua depois de reabrir', async () => {
+  const file = await tempFile()
   await writeFile(file, JSON.stringify({ priceKey: 'P' }))
   const store = new SettingsStore(file)
-  expect(await store.load()).toMatchObject({ priceKey: 'P', showCraft: true })
-  await store.set({ showCraft: false })
-  expect(JSON.parse(await readFile(file, 'utf8')).showCraft).toBe(false)
-  expect((await new SettingsStore(file).load()).showCraft).toBe(false)
+  expect(await store.load()).toMatchObject({ priceKey: 'P', showCraft: false })
+  await store.set({ showCraft: true })
+  expect((await new SettingsStore(file).load()).showCraft).toBe(true)
+})
+
+it('apaga do arquivo o token do GitHub das versões antigas e mantém o resto', async () => {
+  const file = await tempFile()
+  await writeFile(file, JSON.stringify({ priceKey: 'P', updateToken: 'github_pat_teste' }))
+  await new SettingsStore(file).load()
+  const saved = await readFile(file, 'utf8')
+  expect(saved).not.toContain('oken')
+  expect(JSON.parse(saved).priceKey).toBe('P')
 })

@@ -39,7 +39,7 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
           keys: ['Ctrl', priceKey],
           title: 'Ver o preço de um item',
           description:
-            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Nos raros e mágicos, a seção Crafting aparece em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item e se não compensa. Ela faz até 5 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços. Dá para desligar essa seção nas Configurações.'
+            'Com o mouse sobre o item. Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item e se não compensa. Ela faz até 5 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
         },
         {
           keys: ['Ctrl', 'Alt', priceKey],

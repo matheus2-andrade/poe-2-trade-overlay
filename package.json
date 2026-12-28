@@ -1,7 +1,7 @@
 {
   "name": "vaalet",
   "productName": "Vaalet",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Overlay para Path of Exile 2: preços e comandos rápidos.",
   "private": true,
   "main": "./out/main/index.js",
@@ -57,7 +57,6 @@
         "provider": "github",
         "owner": "matheus2-andrade",
         "repo": "poe-2-trade-overlay",
-        "private": true,
         "releaseType": "release"
       }
     ],
