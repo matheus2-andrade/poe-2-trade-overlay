@@ -37,6 +37,12 @@ O build confere isso no Windows com `--quick-selftest`: uma janela com o título
 
 Em Divine; se não chega a 1 Divine, em Caos; se não chega a 1 Caos, em Exalted. A conta usa a cotação da última coleta do poe.ninja, e o Caos é pulado se um dia valer menos que 1 Exalted. A "Venda sugerida" é sempre um número inteiro e só passa para a moeda maior a partir de 2 unidades, para o arredondamento não comer o valor (1,4 Divine sai como "36 caos"). A regra fica em `src/shared/money.ts`.
 
+### Visual
+
+As cores, as fontes e as etiquetas ficam em `src/renderer/src/styles.css`. Vinho é a cor da marca e do que se destaca; dourado fica de fora, porque é a cor da interface do jogo. Nas etiquetas do baú e do inventário, a moeda decide o peso: Divine em fundo claro, Caos em fundo escuro, Exalted apagado e a melhor recompensa em vinho.
+
+O ícone é desenho próprio (`build/icon.svg`, e `build/icon-small.svg` até 24 px), sem material do jogo. A fonte é a [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), com licença OFL em `src/renderer/src/fonts/OFL.txt`.
+
 ## Estado atual: fase 2 (preço com Ctrl+D)
 
 Com o jogo aberto em **modo janela sem bordas**, passe o mouse sobre um item e aperte **Ctrl+D**. O app envia um Ctrl+C ao jogo, lê o texto do item, devolve a sua área de transferência como estava e mostra o preço ao lado do mouse:

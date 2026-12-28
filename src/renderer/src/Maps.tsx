@@ -4,6 +4,7 @@ import { signedPrice, type Rates } from '../../shared/money'
 import type { Settings } from '../../shared/types'
 import { Keys } from './Commands'
 import { fmtDate } from './format'
+import { Price } from './Price'
 
 export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; settings: Settings }): React.JSX.Element {
   const [confirming, setConfirming] = useState(false)
@@ -75,7 +76,7 @@ export function Maps({ log, rates, settings }: { log: MapLog; rates: Rates; sett
               <td>{fmtDate(m.startedAt)}</td>
               <td>{m.endedAt ? `${Math.max(1, Math.round((Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 60_000))} min` : '—'}</td>
               <td className={`num ${m.profitExalted === undefined ? 'dim' : m.profitExalted < 0 ? 'loss' : 'price'}`}>
-                {m.profitExalted === undefined ? (m === open ? '—' : 'não encerrado') : signedPrice(m.profitExalted, rates)}
+                {m.profitExalted === undefined ? (m === open ? '—' : 'não encerrado') : <Price text={signedPrice(m.profitExalted, rates)} />}
                 {m.partial && ' (parcial)'}
               </td>
             </tr>
@@ -90,7 +91,9 @@ function Stat({ label, value, loss }: { label: string; value: string; loss?: boo
   return (
     <div className="stat">
       <span>{label}</span>
-      <b className={loss ? 'loss' : undefined}>{value}</b>
+      <b className={loss ? 'loss' : undefined}>
+        <Price text={value} />
+      </b>
     </div>
   )
 }

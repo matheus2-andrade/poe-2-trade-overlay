@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CraftBlock } from './CraftBlock'
+import { Price, unitOf } from './Price'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import { rollQuality, type Feature } from '../../shared/itemFeatures'
 import { stateNote } from '../../shared/itemText'
@@ -37,6 +38,30 @@ function FeatureRow({ f }: { f: Feature }): React.JSX.Element {
 
 const MAX_ROWS = 6
 
+/** Junta avisos curtos em uma frase: "2 atributos fracos fora da conta, mais 1 na busca." */
+const sentence = (parts: string[]): string => `${parts.join(', ').replace(/^./, (l) => l.toUpperCase())}.`
+
+function Figure({ label, text }: { label: string; text: string }): React.JSX.Element {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <Price text={text} />
+      </dd>
+    </div>
+  )
+}
+
+function Range({ trade, fmt }: { trade: Listings; fmt: (ex: number) => string }): React.JSX.Element | null {
+  if (trade.min === null && trade.median === null) return null
+  return (
+    <dl className="popup-range">
+      {trade.min !== null && <Figure label="mais barato" text={fmt(trade.min)} />}
+      {trade.median !== null && <Figure label="mediana" text={fmt(trade.median)} />}
+    </dl>
+  )
+}
+
 /** Preço de único, raro ou mágico, com os atributos que entraram na comparação. */
 function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Comparison; fmt: (ex: number) => string; rates: Rates }): React.JSX.Element {
   const strong = c.features.filter((f) => !f.minor)
@@ -50,13 +75,10 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
   ].filter(Boolean)
   return (
     <>
-      <div className="popup-price">{trade.suggested !== null ? salePrice(trade.suggested, rates) : '—'}</div>
+      <div className="popup-price">{trade.suggested !== null ? <Price text={salePrice(trade.suggested, rates)} /> : '—'}</div>
       <div className="popup-sell">Venda sugerida{c.basis !== 'equal' ? ' (mínimo)' : trade.total < 3 ? ' (poucos anúncios para confirmar)' : ''}</div>
-      <div className="popup-sub">
-        {trade.min !== null && `a partir de ${fmt(trade.min)} · `}
-        {trade.median !== null && `mediana ${fmt(trade.median)} · `}
-        {basisText(c, trade.total)}
-      </div>
+      <Range trade={trade} fmt={fmt} />
+      <div className="popup-sub">{basisText(c, trade.total)}</div>
       {better && <div className="popup-note">{better}</div>}
       {strong.length > 0 && (
         <div className="popup-stats">
@@ -65,7 +87,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
           ))}
         </div>
       )}
-      {left.length > 0 && <div className="popup-sub">{left.join(' · ')}</div>}
+      {left.length > 0 && <div className="popup-sub">{sentence(left)}</div>}
     </>
   )
 }
@@ -93,16 +115,15 @@ function TradeBlock({ trade, rates, gem }: { trade: TradeResult; rates: Rates; g
             <ComparedBlock trade={trade} c={trade.compared} fmt={fmt} rates={rates} />
           ) : (
             <>
-              <div className="popup-price">{trade.min !== null ? `a partir de ${fmt(trade.min)}` : '—'}</div>
-              {trade.suggested !== null && <div className="popup-sell">Venda sugerida: {salePrice(trade.suggested, rates)}</div>}
-              <div className="popup-sub">
-                {trade.median !== null && `mediana dos 10 mais baratos: ${fmt(trade.median)} · `}
-                {count(trade.total, 'anúncio', 'anúncios')}
-              </div>
+              <div className="popup-price">{trade.min !== null ? <Price text={fmt(trade.min)} /> : '—'}</div>
+              <div className="popup-sell">O mais barato de {count(trade.total, 'anúncio', 'anúncios')}</div>
+              <dl className="popup-range">
+                {trade.suggested !== null && <Figure label="venda sugerida" text={salePrice(trade.suggested, rates)} />}
+                {trade.median !== null && <Figure label="mediana dos 10 menores" text={fmt(trade.median)} />}
+              </dl>
             </>
           )}
           {gem && <div className="popup-note">Compara {gem}. Soquetes extras não entram na conta.</div>}
-          <div className="popup-sub">Bandeja › “Abrir última busca do trade” para ver no site</div>
         </>
       )
   }
@@ -118,6 +139,15 @@ const ago = (iso: string | null): string => {
 export function Popup(): React.JSX.Element | null {
   const [data, setData] = useState<PopupData | null>(null)
   useEffect(() => window.overlay.onPopup(setData), [])
+  const ticket = useRef<HTMLDivElement>(null)
+  // A janela tem altura fixa: o item com muita coisa a dizer encolhe um pouco em vez de sair cortado.
+  useLayoutEffect(() => {
+    const el = ticket.current
+    if (!el) return
+    el.style.zoom = '1'
+    const needed = el.offsetHeight + 12
+    if (needed > window.innerHeight) el.style.zoom = String(window.innerHeight / needed)
+  }, [data])
   if (!data) return null
   const r = data.result
   const item = r.item
@@ -134,35 +164,45 @@ export function Popup(): React.JSX.Element | null {
 
   return (
     <div className={`popup-place${data.above ? ' above' : ''}`}>
-    <div className="popup">
-      <div className="popup-name">
-        {item.name}
-        {item.stackSize > 1 && <span className="popup-qty"> ×{item.stackSize}</span>}
+      <div className="popup" ref={ticket}>
+        <div className="popup-head">
+          <div className="popup-name">
+            {item.name}
+            {item.stackSize > 1 && <span className="popup-qty"> ×{item.stackSize}</span>}
+          </div>
+          {data.englishName && data.englishName !== item.name && <div className="popup-sub">{data.englishName}</div>}
+        </div>
+        <div className="popup-body-part">
+          {r.kind === 'priced' && !average && (
+            <>
+              <div className="popup-price"><Price text={r.total ?? r.unit} /></div>
+              <div className="popup-sell">
+                Venda sugerida: {salePrice(r.entry.exalted * item.stackSize, data.rates)}
+                {item.stackSize > 1 ? ' pela pilha' : ''}
+              </div>
+              <dl className="popup-range">
+                {r.total && <Figure label="cada" text={r.unit} />}
+                {unitOf(r.unit) !== 'ex' && <Figure label={r.total ? 'cada, em ex' : 'em ex'} text={`${r.entry.exalted.toLocaleString('pt-BR')} ex`} />}
+                {unitOf(r.unit) !== 'div' && (
+                  <Figure label={r.total ? 'cada, em div' : 'em div'} text={`${r.entry.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} div`} />
+                )}
+              </dl>
+              {r.entry.variant && <div className="popup-sub">{r.entry.variant}</div>}
+            </>
+          )}
+          {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
+          {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
+          {stateNote(item) && <div className="popup-note">{stateNote(item)}</div>}
+          {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price"><Price text={average} /></div>}
+          {data.craft && <CraftBlock craft={data.craft} rates={data.rates} />}
+          {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
+        </div>
+        <div className="popup-foot">
+          <span>{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)}</span>
+          {data.adjustKey && <span>Ctrl+Alt+{data.adjustKey} ajusta</span>}
+          <span>Esc fecha</span>
+        </div>
       </div>
-      {data.englishName && data.englishName !== item.name && <div className="popup-sub">{data.englishName}</div>}
-      {r.kind === 'priced' && !average && (
-        <>
-          <div className="popup-price">{r.total ?? r.unit}</div>
-          <div className="popup-sell">
-            Venda sugerida: {salePrice(r.entry.exalted * item.stackSize, data.rates)}
-            {item.stackSize > 1 ? ' pela pilha' : ''}
-          </div>
-          {r.total && <div className="popup-sub">{r.unit} cada</div>}
-          <div className="popup-sub">
-            {r.entry.exalted.toLocaleString('pt-BR')} ex · {r.entry.divine.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} div
-            {r.entry.variant ? ` · ${r.entry.variant}` : ''}
-          </div>
-        </>
-      )}
-      {r.kind === 'unknown' && !data.trade && <div className="popup-note">Sem preço no poe.ninja para este item.</div>}
-      {data.trade && <TradeBlock trade={data.trade} rates={data.rates} gem={gem} />}
-      {stateNote(item) && <div className="popup-note">{stateNote(item)}</div>}
-      {average && !answered && data.trade?.kind !== 'searching' && <div className="popup-price">{average}</div>}
-      {data.craft && <CraftBlock craft={data.craft} rates={data.rates} />}
-      {average && <div className="popup-sub">Preço médio deste único: {average}, sem olhar os atributos</div>}
-      <div className="popup-foot">{data.trade ? 'trade ao vivo' : ago(data.fetchedAt)}
-        {data.adjustKey && ` · Ctrl+Alt+${data.adjustKey} ajusta a busca`} · Esc fecha</div>
-    </div>
     </div>
   )
 }

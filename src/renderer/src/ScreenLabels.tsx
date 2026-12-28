@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ScreenOverlayData, StashSummary, StashView } from '../../shared/types'
+import { Price, unitOf } from './Price'
 
 /** Etiquetas de preço desenhadas sobre a tela do jogo depois do Ctrl+Shift+D. */
 export function ScreenLabels(): React.JSX.Element | null {
@@ -22,7 +23,7 @@ export function ScreenLabels(): React.JSX.Element | null {
           style={{ left: l.x, top: l.y + l.height / 2 }}
           title={l.name}
         >
-          <span className={l.exalted > 0 ? 'screen-label-price' : 'screen-label-none'}>{l.price}</span>
+          <span className={l.exalted > 0 ? 'screen-label-price' : 'screen-label-none'}><Price text={l.price} /></span>
           {l.total && <span className="screen-label-total">{l.total}</span>}
           <span className="screen-label-name">{l.name}</span>
         </div>
@@ -38,12 +39,12 @@ function Stacks({ view }: { view: StashView }): React.JSX.Element {
       {view.stacks.map((s, i) => (
         <div
           key={i}
-          className={`stash-stack${s.ok ? '' : ' stash-stack-missing'}${s.best ? ' stash-stack-best' : ''}`}
+          className={`stash-stack${s.ok ? ` in-${unitOf(s.text)}` : ' stash-stack-missing'}${s.best ? ' stash-stack-best' : ''}`}
           style={{ left: s.x, top: s.y + s.height, width: s.width, fontSize: s.fontSize ?? s.width * 0.2 }}
         >
           <span>
             {s.best && '★ '}
-            {s.text}
+            <Price text={s.text} />
           </span>
         </div>
       ))}
@@ -61,7 +62,7 @@ function Summary({ summary: s }: { summary: StashSummary }): React.JSX.Element {
       style={{ ...style, fontSize: s.compact ? s.area.height * 0.3 : s.area.width * 0.068 }}
     >
       <span>{s.title}</span>
-      {s.total && <b>{s.total}</b>}
+      {s.total && <b><Price text={s.total} /></b>}
       {s.exalted && <span>≈ {s.exalted}</span>}
       {s.note && <span className="stash-note">{s.note}</span>}
       {partial && <em>Fora da soma: {s.missing.join(', ')}</em>}

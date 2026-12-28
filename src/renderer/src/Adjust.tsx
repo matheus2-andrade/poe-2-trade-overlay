@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { listedAgo, MAX_FILTERS, parseLimit, type AdjustData, type AdjustResult } from '../../shared/adjust'
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import type { ListingRow } from '../../shared/types'
+import { Price } from './Price'
 
 interface Draft {
   on: boolean
@@ -212,7 +213,7 @@ function Result({ r, rates }: { r: AdjustResult; rates: Rates }): React.JSX.Elem
   return (
     <>
       <div className="adjust-summary">
-        {r.suggested !== null && <span className="popup-sell">Venda sugerida: {salePrice(r.suggested, rates)}{loosened ? ' (mínimo)' : ''}</span>}
+        {r.suggested !== null && <span className="popup-sell">Venda sugerida <b><Price text={salePrice(r.suggested, rates)} /></b>{loosened ? ' no mínimo' : ''}</span>}
         {loosened && <span className="popup-sub">Havia poucos anúncios iguais ou melhores: a busca aceitou itens piores que o seu.</span>}
         <span className="popup-sub">
           {r.total.toLocaleString('pt-BR')} {r.total === 1 ? 'anúncio' : 'anúncios'}
@@ -241,7 +242,7 @@ function Listing({ l, rates }: { l: ListingRow; rates: Rates }): React.JSX.Eleme
   return (
     <tr>
       <td className="price">
-        {number(l.amount)} {l.currency}
+        <Price text={`${number(l.amount)} ${l.currency}`} />
       </td>
       <td className="dim">{l.exalted === null ? 'sem cotação' : gamePrice(l.exalted, rates)}</td>
       <td className="num">{listedAgo(l.indexed)}</td>
