@@ -2,6 +2,13 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.29.0
+
+- **Lotes de mapas.** Junte os mapas feitos com o mesmo setup de tabuletas e compare um setup com outro. Cada lote mostra o lucro médio por mapa e por hora, o tempo médio e quanto a média depende de um único drop de sorte.
+- **Custo descontado do lucro.** Diga quanto gastou, em Divine, Caos, Exalted ou outra moeda, e quantos mapas a compra dura. O app divide o custo entre os mapas.
+- **Entrada automática no lote.** Escolha o lote uma vez e os próximos mapas entram nele. Dá para mudar o lote de qualquer mapa no histórico.
+- **Lucro antigo mais fiel.** O histórico passa a usar o valor em Divine do dia do mapa, porque o Exalted muda de preço durante a liga.
+
 ## 0.28.0
 
 - **Preços mais fáceis de ler no jogo.** Todas as etiquetas têm o mesmo fundo escuro, com letra maior e uma cor para cada moeda. A melhor recompensa ganha uma estrela.

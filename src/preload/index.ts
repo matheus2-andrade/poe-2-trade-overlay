@@ -13,7 +13,7 @@ function listen<T>(channel: string, cb: (v: T) => void): () => void {
 const api: OverlayApi = {
   onOpenTab: (cb) => listen<TabId>('window:tab', cb),
   getMaps: () => ipcRenderer.invoke('maps:get'),
-  clearMaps: () => ipcRenderer.invoke('maps:clear'),
+  changeMaps: (action) => ipcRenderer.invoke('maps:change', action),
   onMaps: (cb) => listen<MapLog>('maps:state', cb),
   getState: () => ipcRenderer.invoke('prices:get'),
   refresh: () => ipcRenderer.invoke('prices:refresh'),

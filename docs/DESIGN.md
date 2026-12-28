@@ -59,6 +59,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Grupos:** `section` com `h2` e um cartão `.rows`. Cada linha é um `Row`: rótulo e ajuda à esquerda, controle à direita. Sem cartão dentro de cartão.
 - **Resumo de números:** blocos `.stat` lado a lado, rótulo em cima e valor embaixo. De três a cinco; o resto vai para a tabela.
 - **Tabelas:** só linhas horizontais leves, cabeçalho em `--dim`, sem zebra. Coluna que repete outra sai.
+- **Item que abre a própria página:** o nome na tabela é um botão `link`, e a página dele começa com `← Todos os …`, num `ghost small`.
 - **Botões:** um principal por tela ou janela (vinho, sem classe). Os outros são `ghost`. Em linha ou cabeçalho, `small`. Remover um item de uma lista é o `×` do componente `Remove`.
 - **Liga e desliga:** a chave (`input type="checkbox"` dentro de `.row`). Escolha entre poucas opções: `.choice`. Muitas: `select`.
 - **Salvar:** a mudança vale ao sair do campo ou com Enter, sem botão Salvar.

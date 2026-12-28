@@ -15,7 +15,8 @@ import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMat
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
-import { endMap, openMap, readDuringMap, readInventory, startMap } from '../shared/mapSession'
+import { batchOf, changeMaps, costPerMap, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
+import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
 import { isSnoozed } from '../shared/changelog'
@@ -462,7 +463,10 @@ function readInventoryView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnap
   let line: string | undefined
   if (during) {
     void maps.set(during.log).catch((err) => console.error('Falha ao salvar os mapas', err))
-    line = `Mapa ${during.log.maps[0].number}: ${during.exalted < 0 ? '−' : '+'}${stackText(Math.abs(during.exalted), currentRates())}${during.partial ? ' (parcial)' : ''}`
+    const map = during.log.maps[0]
+    const cost = costPerMap(batchOf(during.log, map), currentRates())
+    const net = during.exalted - cost
+    line = `Mapa ${map.number}: ${net < 0 ? '−' : '+'}${stackText(Math.abs(net), currentRates())}${cost ? ', já sem o custo' : ''}${during.partial ? ' (parcial)' : ''}`
   }
   return inventoryView(at, grid, report, 'Inventário', line)
 }
@@ -472,6 +476,14 @@ function gridView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): St
   if (isRewardGrid(grid)) return rewardView(at, img, grid, snap)
   if (grid.kind === 'inventory') return readInventoryView(at, img, grid, snap)
   return inventoryView(at, grid, valueGrid(img, grid, stashPrices(snap)), 'Aba do baú')
+}
+
+/** O lote do mapa que acabou de ser encerrado e a média dele até aqui. */
+function batchLine(log: MapLog, map: MapRecord): string {
+  const batch = batchOf(log, map)
+  if (!batch) return ''
+  const sum = summarize(log, mapsOf(log, batch), currentRates())
+  return `${batch.name}: média de ${signedPrice(sum.exalted / sum.maps, currentRates())} em ${sum.maps} ${sum.maps === 1 ? 'mapa' : 'mapas'}`
 }
 
 /** Ctrl+Shift+M: começa um mapa com o inventário deste print ou, se já há um em andamento, encerra ele. */
@@ -492,19 +504,24 @@ async function onMapKey(): Promise<void> {
   if (ended) {
     await maps.set(ended.log)
     const view = inventoryView(capture, grid, report, `Mapa ${ended.map.number} encerrado: lucro`)
-    const profit = ended.map.profitExalted ?? 0
+    const profit = netOf(ended.log, ended.map, currentRates()) ?? 0
     view.summary = {
       ...view.summary!,
       total: signedPrice(profit, currentRates()),
       exalted: undefined,
-      note: `${ended.map.partial ? 'lucro parcial · ' : ''}Ctrl+Shift+${settings.get().mapKey} de novo começa o próximo mapa`
+      note: [
+        ended.map.partial ? 'lucro parcial' : '',
+        batchLine(ended.log, ended.map),
+        `Ctrl+Shift+${settings.get().mapKey} de novo começa o próximo mapa`
+      ].filter(Boolean).join(' · ')
     }
     await screenOverlay.show({ labels: [], views: [view] }, 10)
     return
   }
   const log = startMap(maps.value, read)
   await maps.set(log)
-  await screenOverlay.show({ labels: [], views: [inventoryView(capture, grid, report, `Mapa ${log.maps[0].number} começou com`)] }, 6)
+  const batch = batchOf(log, log.maps[0])
+  await screenOverlay.show({ labels: [], views: [inventoryView(capture, grid, report, `Mapa ${log.maps[0].number} começou com`, batch && `Lote ${batch.name}`)] }, 6)
 }
 
 async function onScreenKey(): Promise<void> {
@@ -856,8 +873,8 @@ function registerIpc(): void {
   ipcMain.handle('prices:refresh', () => prices.refresh())
   ipcMain.handle('names:get', () => trade.portugueseNames)
   ipcMain.handle('maps:get', () => maps.value)
-  ipcMain.handle('maps:clear', async () => {
-    await maps.set({ start: null, maps: [] })
+  ipcMain.handle('maps:change', async (_e, action: MapAction) => {
+    await maps.set(changeMaps(maps.value, action, currencyValue(prices.state.snapshot)))
     return maps.value
   })
   ipcMain.handle('settings:get', () => settings.get())
@@ -887,6 +904,7 @@ function registerIpc(): void {
   prices.on('state', (state: PriceState) => {
     win?.webContents.send('prices:state', state)
     if (state.status.state === 'idle') void loadNames()
+    void maps.set(fillCosts(maps.value, currencyValue(state.snapshot))).catch((err) => console.error('Falha ao salvar os mapas', err))
   })
   updater.on('state', (state: UpdateState) => {
     win?.webContents.send('update:state', state)

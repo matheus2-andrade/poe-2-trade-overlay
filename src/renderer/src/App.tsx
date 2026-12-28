@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { MapLog } from '../../shared/mapSession'
 import { isSnoozed, SNOOZE_MS } from '../../shared/changelog'
-import { ratesOf } from '../../shared/money'
 import { TABS, type PriceState, type Settings, type TabId, type UpdateState } from '../../shared/types'
 import mark from './mark.svg'
 import { Commands } from './Commands'
@@ -114,7 +113,7 @@ export function App(): React.JSX.Element {
           {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
           {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
           {tab === 'ring' && settings && <Range settings={settings} save={save} />}
-          {tab === 'maps' && settings && maps && <Maps log={maps} rates={ratesOf(snap)} settings={settings} />}
+          {tab === 'maps' && settings && maps && <Maps log={maps} snap={snap ?? null} names={names} settings={settings} />}
           {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
         </main>
       </div>

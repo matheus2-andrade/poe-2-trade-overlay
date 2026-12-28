@@ -72,6 +72,8 @@ button.ghost:hover:not(:disabled) { background: var(--hover); }
 button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
 button.danger:hover:not(:disabled) { background: var(--hover); }
 button.small { padding: 4px 11px; font-size: 14px; }
+button.link { padding: 0; border-radius: 2px; background: none; color: var(--brand-text); font-weight: 550; text-align: left; overflow-wrap: anywhere; }
+button.link:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 input, select { height: 34px; background: var(--sunken); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; font: inherit; }
 input:hover, select:hover { border-color: var(--control); }
@@ -166,7 +168,23 @@ kbd { display: inline-block; min-width: 25px; margin: 0 3px; padding: 1px 7px; b
 .stat { display: flex; flex-direction: column; color: var(--dim); font-size: 14px; }
 .stat b { color: var(--text); font-size: 24px; font-weight: 700; line-height: 1.2; }
 .stat b.loss { color: var(--bad); }
-.maps-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.maps-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.maps .rows + table { margin-top: 8px; }
+.maps select.small { width: 100%; max-width: 190px; height: 28px; font-size: 14px; text-overflow: ellipsis; }
+.batch-note { margin-top: 10px; }
+.cost-list { margin-top: 8px; padding: 6px 16px 10px; }
+.cost { display: grid; grid-template-columns: minmax(0, 1fr) 84px 160px 90px 92px 26px; align-items: center; gap: 9px; padding: 5px 0; }
+.cost-head { color: var(--dim); font-size: 14px; }
+.cost input, .cost select { width: 100%; min-width: 0; }
+.cost > button.small { height: 30px; padding: 0; background: transparent; border-color: transparent; color: var(--dim); }
+.cost > button.small:hover { background: var(--hover); color: var(--text); }
+.cost-add { margin-top: 10px; }
+/* Na janela estreita, o nome da compra fica sozinho numa linha. */
+@media (max-width: 860px) {
+  .cost { grid-template-columns: 78px minmax(0, 1fr) 88px 82px 26px; }
+  .cost > :first-child { grid-column: 1 / -1; }
+  .cost + .cost:not(:nth-child(2)) { margin-top: 6px; }
+}
 .maps th { top: -10px; }
 .maps .price, .maps .loss { font-size: 15px; font-weight: 600; }
 .maps .price .coin, .maps .loss .coin { min-width: 0; }

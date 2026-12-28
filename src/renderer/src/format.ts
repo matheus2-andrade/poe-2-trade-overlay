@@ -37,3 +37,6 @@ export const categoryName = (id: string): string => CATEGORIES[id] ?? id
 
 /** Uma casa depois da vírgula: "2,4". */
 export const decimal = (v: number): string => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** Número para um campo de texto: "2,5". */
+export const comma = (v: number): string => String(v).replace('.', ',')
