@@ -22,6 +22,14 @@ function quickCommands(quick: QuickSettings): Command[] {
   return [...quickActions(quick)].map(([hotkey, a]): Command => {
     const keys = hotkey.split('+')
     if (a.kind === 'chat') return { keys, title: a.text, description: 'Envia este texto no chat do jogo.' }
+    if (a.kind === 'item' && a.action === 'craft') {
+      return {
+        keys,
+        title: ITEM_ACTIONS.craft,
+        description:
+          'Com o mouse sobre um item raro ou mágico. Mostra quanto custa pôr mais um mod, a chance de ele valorizar o item e quanto o item passaria a valer. Diz "não compensa" quando nem na conta otimista o ganho paga o orb; nos outros casos, "sem garantia": o app ainda não garante lucro. Faz até umas 10 buscas no site de trade, então pode demorar, e o próximo preço pode pedir para esperar.'
+      }
+    }
     if (a.kind === 'item') return { keys, title: ITEM_ACTIONS[a.action], description: 'Com o mouse sobre o item.' }
     if (a.kind === 'ring') return { keys, ...RING_ACTIONS[a.action] }
     const name = quick.searches.find((s) => s.hotkey === hotkey)?.name

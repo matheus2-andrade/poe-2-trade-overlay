@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
 import { adjustRows, listedAgo, startStep } from '../src/shared/adjust'
 import { parseItemText } from '../src/shared/itemText'
+import { clean, ptText } from './ptText.mjs'
 
 const UA = 'vaalet-cli/0.4 (uso pessoal)'
 const league = process.env.LEAGUE ?? 'Conquerors of Wraeclast'
@@ -16,41 +17,6 @@ const api = 'https://br.pathofexile.com/api/trade2'
 const client = new TradeClient(join(process.cwd(), '.cache'), ((u: string, i?: RequestInit) => fetch(u, i)) as never, () => UA)
 const RATES: Record<string, number> = { exalted: 1, divine: 303, chaos: 12, alch: 0.3, regal: 0.4, vaal: 1, annul: 60, mirror: 600000 }
 const toEx = (a: number, c: string): number | null => (RATES[c] ? a * RATES[c] : null)
-const clean = (s: string): string => s.replace(/\[([^\]|]+\|)?([^\]]+)\]/g, '$2')
-
-const RARITY: Record<string, string> = { Unique: 'Único', Rare: 'Raro', Normal: 'Normal' }
-
-/** Texto do Ctrl+C detalhado no cliente em português. */
-export function ptText(it: any): string {
-  const mod = (kind: string, m: any): string => {
-    const mags = (m.mods ?? []).length === 1 ? m.mods[0].magnitudes : []
-    let i = 0
-    return `{ ${kind} }\n${clean(m.description).replace(/\d+(?:\.\d+)?/g, (n) => {
-      const g = mags[i++]
-      return g && g.min !== g.max && !g.min.startsWith('-') ? `${n}(${g.min}-${g.max})` : n
-    })}`
-  }
-  return [
-    `Classe do Item: ${clean(it.properties?.[0]?.name ?? '')}`,
-    `Raridade: ${RARITY[it.rarity]}`,
-    ...(it.name ? [it.name] : []),
-    it.typeLine,
-    '--------',
-    ...(it.properties ?? []).slice(1).filter((p: any) => p.values.length).map((p: any) => `${clean(p.name)}: ${p.values.map((v: any) => v[0]).join(', ')}`),
-    ...(it.sockets?.length ? [`Soquetes: ${it.sockets.map(() => 'S').join(' ')}`] : []),
-    '--------',
-    `Nível do Item: ${it.ilvl}`,
-    '--------',
-    ...(it.enchantMods ?? []).map((m: any) => `${clean(m.description)} (enchant)`),
-    ...(it.runeMods ?? []).map((m: any) => `${clean(m.description)} (rune)`),
-    ...(it.grantedSkills ?? []).map((g: any) => `${g.name}: ${clean(g.values[0][0])}`),
-    ...(it.implicitMods ?? []).map((m: any) => mod('Modificador Implícito', m)),
-    '--------',
-    ...(it.explicitMods ?? []).map((m: any) => mod('Modificador de Prefixo', m)),
-    ...(it.corrupted ? ['--------', 'Corrompido'] : [])
-  ].join('\n')
-}
-
 async function site(query: any, take = 10): Promise<{ id: string; total: number; items: any[]; error?: string }> {
   await sleep(6000)
   const s: any = await (await fetch(`${api}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers, body: JSON.stringify({ query, sort: { price: 'asc' } }) })).json().catch(() => ({ error: { message: 'página de erro' } }))

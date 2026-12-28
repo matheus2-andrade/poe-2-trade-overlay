@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, screen,
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
+import type { CraftPopup } from '../shared/craft'
 import { adjustRows, startStep, type AdjustSearch, type AdjustStart } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
 import { parseItemText, stateNote } from '../shared/itemText'
@@ -20,6 +21,7 @@ import { sanitizeRing } from '../shared/ring'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult } from '../shared/types'
 import { AdjustWindow } from './adjustWindow'
+import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
 import { gameInFront } from './foreground'
 import { IconStore } from './icons'
@@ -557,10 +559,42 @@ const hotkey = new PriceHotkey(
   (text) => void onAdjustText(text)
 )
 
+/** Avaliar crafting faz várias buscas e pode esperar o limite do trade: a etiqueta fica até terminar. */
+const CRAFT_SECONDS = 120
+
+async function onCraftItem(item: ParsedItem): Promise<void> {
+  const id = ++pressId
+  adjustWindow.hide()
+  await trade.ensureData(item.lang).catch(() => undefined)
+  const content = (state: CraftPopup['state']): { craft: CraftPopup } => ({
+    craft: {
+      name: item.name,
+      englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
+      rates: currentRates(),
+      names: item.lang === 'pt' ? (trade.portugueseNames ?? {}) : {},
+      state
+    }
+  })
+  const alive = (): boolean => id === pressId && popup.visible
+  await popup.show(content({ kind: 'working', done: 0, total: 1 }), CRAFT_SECONDS, true)
+  const state = await checkCraft(item, {
+    trade,
+    league: prices.state.snapshot?.league.id ?? 'Standard',
+    toExalted,
+    cost: (name) => findPrice(currentIndex(), name)?.exalted ?? null,
+    alive,
+    onState: (s) => popup.update(content(s))
+  }).catch((err): CraftPopup['state'] => ({ kind: 'error', message: err instanceof Error ? err.message : String(err) }))
+  if (!state || !alive()) return
+  popup.update(content(state))
+  popup.keep(Math.max(20, settings.get().popupSeconds * 3))
+}
+
 /** Atalhos do item sob o mouse: procurar iguais no baú ou abrir a página dele no navegador. */
 async function onQuickItem(text: string, action: ItemAction): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
+  if (action === 'craft') return onCraftItem(item)
   // Sem os dados do trade ainda dá para usar o nome como o jogo mostra.
   await trade.ensureData(item.lang).catch(() => undefined)
   const baseType = item.rarity === 'Magic' ? trade.describe(item).baseType : undefined
@@ -609,6 +643,8 @@ async function quickSelfTest(output: string): Promise<void> {
   try {
     const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
     const keys = new QuickKeys(() => actions, onQuickItem, onRingKey)
+    // Baixados antes: o atalho "same" espera estes dados, e com a rede lenta a leitura abaixo chegava no meio da colagem.
+    await trade.ensureData('en').catch(() => undefined)
     keys.listen()
     uIOhook.start()
     const game = new BrowserWindow({ width: 500, height: 300, alwaysOnTop: true })

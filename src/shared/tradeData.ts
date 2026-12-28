@@ -106,6 +106,8 @@ export interface StatMatcher {
   id: string
   group: string
   regex: RegExp
+  /** Como o trade escreve, com # no lugar dos números. */
+  text: string
   /** Stat "local" (ex.: precisão de uma arma), marcado com "(Local)" no texto do trade. */
   local: boolean
 }
@@ -127,7 +129,7 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join(NUM)
         .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
-      out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), local })
+      out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), text: e.text, local })
     }
   }
   return out

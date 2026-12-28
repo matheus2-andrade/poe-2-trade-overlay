@@ -212,7 +212,7 @@ export interface OverlayApi {
   searchAdjusted(search: AdjustSearch): Promise<AdjustResult>
   openAdjustSite(): Promise<void>
   closeAdjust(): Promise<void>
-  onPopup(cb: (data: PopupData) => void): () => void
+  onPopup(cb: (data: PopupData | { craft: import('./craft').CraftPopup; above?: boolean }) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>
   /** Nomes em português pelo nome em inglês normalizado (normKey); null enquanto não carregam. */

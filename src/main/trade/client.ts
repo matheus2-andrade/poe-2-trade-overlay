@@ -5,7 +5,7 @@ import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
-import { buildFeatureQuery, buildTradeQuery, settle, stepsFor, summarize, type Slack } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -175,6 +175,25 @@ export class TradeClient {
       category: unique ? undefined : tradeCategory(item.itemClass),
       baseType: item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
     }
+  }
+
+  /** Os reconhecedores de mods de uma língua (vazio antes de carregar). */
+  statMatchers(lang: 'en' | 'pt'): StatMatcher[] {
+    return this.matchers[lang] ?? []
+  }
+
+  /** Preço dos itens iguais ou melhores que um conjunto de atributos: uma comparação só, sem afrouxar. */
+  async priceFeatures(item: ParsedItem, features: Feature[], league: string, toExalted: ToExalted): Promise<TradeResult> {
+    const [step] = rareSteps(features)
+    const query = (recent: boolean): Record<string, unknown> => buildFeatureQuery(item, step.features, { ...step, category: tradeCategory(item.itemClass), recent })
+    const key = JSON.stringify([league, item.lang, query(false)])
+    const known = this.cached(key)
+    if (known) return known
+    const wait = this.waitSeconds()
+    if (wait > 0) return { kind: 'wait', seconds: wait }
+    const r = await this.cheapest(item, league, query, toExalted)
+    this.keep(key, r)
+    return r
   }
 
   /** Busca com os atributos e limites que o jogador escolheu na janela ajustável. */

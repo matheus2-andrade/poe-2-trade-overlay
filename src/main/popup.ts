@@ -1,9 +1,13 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
+import type { CraftPopup } from '../shared/craft'
 import type { PopupData } from '../shared/types'
 
+/** `craft` vem na avaliação de crafting; sem ele, é a etiqueta de preço. */
+export type PopupContent = PopupData | { craft: CraftPopup }
+
 const WIDTH = 340
-const HEIGHT = 440
+const HEIGHT = 480
 
 /** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
 export class PricePopup {
@@ -42,7 +46,8 @@ export class PricePopup {
     return load.then(() => undefined)
   }
 
-  async show(data: PopupData, seconds: number): Promise<void> {
+  /** `stay`: não some quando o mouse se afasta (contas que demoram). */
+  async show(data: PopupContent, seconds: number, stay = false): Promise<void> {
     if (!this.win) this.ready = this.create()
     await this.ready
     const win = this.win!
@@ -60,6 +65,7 @@ export class PricePopup {
 
     this.clearTimers()
     this.hideTimer = setTimeout(() => this.hide(), seconds * 1000)
+    if (stay) return
     // Some quando o mouse se afasta bastante (o jogador foi para outro item).
     this.watchTimer = setInterval(() => {
       const p = screen.getCursorScreenPoint()
@@ -68,8 +74,18 @@ export class PricePopup {
   }
 
   /** Atualiza o conteúdo sem mexer na posição (ex.: quando a busca no trade termina). */
-  update(data: PopupData): void {
-    if (this.win?.isVisible()) this.win.webContents.send('popup:show', { ...data, above: this.above })
+  update(data: PopupContent): void {
+    if (this.visible) this.win!.webContents.send('popup:show', { ...data, above: this.above })
+  }
+
+  get visible(): boolean {
+    return !!this.win?.isVisible()
+  }
+
+  /** Recomeça a contagem para sumir. */
+  keep(seconds: number): void {
+    if (this.hideTimer) clearTimeout(this.hideTimer)
+    this.hideTimer = setTimeout(() => this.hide(), seconds * 1000)
   }
 
   hide(): void {
