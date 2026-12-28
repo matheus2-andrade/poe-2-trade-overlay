@@ -7,7 +7,7 @@ import type { PopupData } from '../shared/types'
 export type PopupContent = PopupData | { craft: CraftPopup }
 
 const WIDTH = 340
-const HEIGHT = 440
+const HEIGHT = 480
 
 /** Janela pequena e transparente ao lado do mouse, que não rouba o foco do jogo. */
 export class PricePopup {
