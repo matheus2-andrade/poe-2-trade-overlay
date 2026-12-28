@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   priceKey: 'D',
   mapKey: 'M',
   popupSeconds: 8,
+  showCraft: true,
   updateToken: '',
   quick: DEFAULT_QUICK,
   ring: DEFAULT_RING
@@ -55,6 +56,7 @@ function sanitize(s: Settings): Settings {
     priceKey,
     mapKey,
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
+    showCraft: s.showCraft !== false,
     updateToken: typeof s.updateToken === 'string' ? s.updateToken.trim() : '',
     quick: sanitizeQuick(s.quick, { priceKey, mapKey }),
     ring: sanitizeRing(s.ring)

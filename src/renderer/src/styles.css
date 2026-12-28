@@ -94,6 +94,7 @@ kbd { display: inline-block; min-width: 26px; margin: 0 3px; padding: 2px 7px; b
 .row p { margin: 2px 0 0; color: var(--dim); font-size: 12px; }
 .row select, .row input { width: 230px; }
 .row input[type='number'] { width: 90px; }
+.row input[type='checkbox'] { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
 .row input.letter { width: 48px; text-align: center; font-weight: 600; }
 .field { display: flex; align-items: center; gap: 8px; }
 .saved { color: #9fd38a; font-size: 12px; }
