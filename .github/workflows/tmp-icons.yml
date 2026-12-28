@@ -1,0 +1,16 @@
+name: tmp icons
+on:
+  push:
+    branches: [claude/project-thread-mk36ac]
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm ci --ignore-scripts >/dev/null
+          mkdir -p /tmp/t && cd /tmp/t && npm init -y >/dev/null && npm i sharp >/dev/null && cd -
+          npx tsx scripts/tmp-icons.mts
