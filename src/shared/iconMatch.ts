@@ -147,6 +147,31 @@ export class IconMatcher<T> {
       .sort((a, b) => b.score - a.score)
   }
 
+  /**
+   * Diferença entre a cor média do espaço e a do ícone, em graus (0 = mesma cor).
+   * Só olha o miolo opaco do desenho, e o brilho não conta.
+   */
+  colorGap(img: Img, area: Rect, ref: T): number {
+    const icon = this.icons.find((i) => i.ref === ref)
+    if (!icon) return 180
+    const seen = [0, 0, 0]
+    const real = [0, 0, 0]
+    const px = area.width / ICON
+    for (let y = 0; y < ICON; y++) {
+      for (let x = 0; x < ICON; x++) {
+        const o = (y * ICON + x) * 4
+        if ((x < COUNT_W && y < COUNT_H) || icon.rgba[o + 3] < 230) continue
+        const c = sample(img, area.x + (x + 0.5) * px - 0.5, area.y + (y + 0.5) * px - 0.5)
+        for (let i = 0; i < 3; i++) {
+          seen[i] += c[i]
+          real[i] += icon.rgba[o + i]
+        }
+      }
+    }
+    const cos = seen.reduce((t, v, i) => t + v * real[i], 0) / (Math.hypot(...seen) * Math.hypot(...real) || 1)
+    return (Math.acos(Math.min(1, cos)) * 180) / Math.PI
+  }
+
   private fits(i: number, aspect: number | undefined): boolean {
     return aspect === undefined || Math.abs(Math.log((this.icons[i].aspect ?? 1) / aspect)) < 0.12
   }

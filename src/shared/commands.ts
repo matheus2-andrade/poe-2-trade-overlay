@@ -64,8 +64,8 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
         },
         {
           keys: ['Ctrl', 'Shift', mapKey],
-          title: 'Marcar o começo de um mapa',
-          description: `Com o inventário aberto. No fim do mapa, antes de guardar os itens no baú, use Ctrl+Shift+${priceKey} no inventário para medir o lucro.`
+          title: 'Começar ou encerrar um mapa',
+          description: `Com o inventário aberto. O primeiro aperto começa o mapa; o seguinte, antes de guardar os itens no baú, encerra e mostra o lucro. No meio do mapa, Ctrl+Shift+${priceKey} mostra o lucro até ali sem encerrar. Um mapa aberto há mais de 3 horas é deixado de lado, e o aperto começa outro.`
         },
         {
           keys: ['Esc'],

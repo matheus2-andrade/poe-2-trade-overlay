@@ -38,7 +38,7 @@ jobs:
       - name: Inventário, Ritual e Espólios de Guerra (preços e ícones reais)
         shell: bash
         run: |
-          for f in ritual-inventario-pt inventario-cheio-pt espolios-pt; do
+          for f in ritual-inventario-pt inventario-cheio-pt inventario-essencias-pt espolios-pt; do
             npx electron . --grid-selftest test/fixtures/$f.png grid-selftest.json
             cat grid-selftest.json
             node -e "const r = require('./grid-selftest.json'); if (!r.ok) process.exit(1)"
