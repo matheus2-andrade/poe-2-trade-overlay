@@ -75,6 +75,7 @@ jobs:
 
       # Abre o app de verdade, numa pasta com espaço, e confere o registro que o Windows lê ao ligar.
       - name: Autoteste de abrir na inicialização
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'minha pasta'
@@ -86,7 +87,8 @@ jobs:
           function Open-App([string]$line) {
             # Pelo cmd, com a linha inteira, como o Windows faz com o que está no registro.
             Set-Content "$env:RUNNER_TEMP/abrir.cmd" "@start `"`" $line" -Encoding oem
-            cmd /c "$env:RUNNER_TEMP/abrir.cmd"
+            # Start-Process: chamado direto, o PowerShell esperaria o Vaalet fechar para devolver a saída.
+            Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\abrir.cmd"
             Start-Sleep 15
             $windows = @(Get-Process Vaalet -ErrorAction Stop | Where-Object { $_.MainWindowTitle -eq 'Vaalet' }).Count
             Stop-Process -Name Vaalet -Force
