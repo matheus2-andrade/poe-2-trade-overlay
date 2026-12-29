@@ -2,7 +2,7 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
-## 0.38.0
+## 0.37.0
 
 - **Editar mapas do histórico.** Clique no nome de um mapa para dar um nome a ele, trocar de lote ou apagar. Marque vários para editar todos de uma vez.
 - **Custo só do que o mapa gastou.** Um mapa que não usa tabuletas, como um de Grand Expedition, não precisa mais pagar por elas: desligue esse custo no mapa. O custo e o lucro médios do lote acompanham.
