@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        s: [unicabr, unicaen, lidos, lidosen]
+        s: [listabr, listaen, testebr]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
