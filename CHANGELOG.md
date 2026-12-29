@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.30.0
+
+- **Atualização sem instalador na tela.** Ao clicar em "Atualizar agora", o Vaalet fecha, se atualiza e abre de novo sozinho.
+- **Instalador com a cara do Vaalet.** Quem instala pela primeira vez, ou desinstala, vê as cores, o ícone e os textos do app.
+
 ## 0.29.0
 
 - **Lotes de mapas.** Junte os mapas feitos com o mesmo setup de tabuletas e compare um setup com outro. Cada lote mostra o lucro médio por mapa e por hora, o tempo médio e quanto a média depende de um único drop de sorte.

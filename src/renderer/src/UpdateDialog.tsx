@@ -45,7 +45,7 @@ export function UpdateDialog({ update, installed, onPostpone }: { update: Ready;
         </div>
       )}
       <footer>
-        <p>O Vaalet fecha e abre o instalador.</p>
+        <p>O Vaalet fecha, se atualiza e abre de novo sozinho.</p>
         <button className="ghost" onClick={onPostpone}>
           Adiar para amanhã
         </button>

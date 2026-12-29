@@ -51,8 +51,9 @@ export class Updater extends EventEmitter {
     return this.state
   }
 
+  /** Instala sem mostrar o instalador e abre o app de novo no fim. */
   install(): void {
-    if (this.state.state === 'ready') autoUpdater.quitAndInstall()
+    if (this.state.state === 'ready') autoUpdater.quitAndInstall(true, true)
   }
 }
 
