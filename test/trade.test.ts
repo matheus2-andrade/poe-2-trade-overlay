@@ -309,6 +309,24 @@ Raridade: Mágico
 Espada
 --------
 Dano Físico: 40-67`)!.hasLocalMods).toBe(true)
+    expect(parseItemText('Item Class: Bows\nRarity: Magic\nBow\n--------\nFire Damage: 40-67 (augmented)\nAttacks per Second: 1.20')!.hasLocalMods).toBe(true)
+    expect(parseItemText('Classe do Item: Elmos\nRaridade: Mágico\nElmo\n--------\nEvasão: 151 (augmented)')!.hasLocalMods).toBe(true)
+  })
+  it('amuleto com armadura aumentada usa o atributo do personagem, não o da peça', () => {
+    const list = [
+      ['1062208444', 'Armadura aumentada em #% (Local)'],
+      ['2866361420', 'Armadura aumentada em #%'],
+      ['124859000', 'Evasão aumentada em #% (Local)'],
+      ['2106365538', 'Evasão aumentada em #%']
+    ].map(([id, text]) => ({ id: `explicit.stat_${id}`, text, type: 'explicit' }))
+    const matchers = buildStatMatchers({ result: [{ id: 'explicit', label: '', entries: list }] }, ['explicit'])
+    const ids = (text: string): string[] => {
+      const item = parseItemText(text)!
+      return readMods(item.lines, matchers, readOptions(item)).mods.map((m) => m.id)
+    }
+    const mods = 'Armadura aumentada em 15%\nEvasão aumentada em 20%'
+    expect(ids(`Classe do Item: Amuletos\nRaridade: Raro\nSufocador da Ventania\nAmuleto de Heliotrópio\n--------\n${mods}`)).toEqual(['explicit.stat_2866361420', 'explicit.stat_2106365538'])
+    expect(ids(`Classe do Item: Elmos\nRaridade: Raro\nNome\nElmo\n--------\nArmadura: 90\n--------\n${mods}`)).toEqual(['explicit.stat_1062208444', 'explicit.stat_124859000'])
   })
 })
 
