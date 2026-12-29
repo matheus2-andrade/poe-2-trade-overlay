@@ -14,7 +14,7 @@ import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
-import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
+import { markBest, rankAt, rankUncut, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { batchOf, changeMaps, costPerMap, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
 import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
@@ -510,7 +510,7 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    text: i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
+    text: i.problem === 'level' ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
@@ -533,13 +533,14 @@ function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
   if (stacks.length && !report.unknownCells && !report.items.some((i) => i.problem)) return { stacks }
   const title = stacks.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela'
-  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem etiqueta`
+  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem preço`
   return { stacks, summary: { title, note, compact: true, area: below(at, grid), missing: [] } }
 }
 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {
   const unread = report.items.filter((i) => i.problem === 'count').length
   const unsure = report.items.filter((i) => i.problem === 'item').length
+  const uncut = report.items.filter((i) => i.problem === 'level').length
   const others = [
     report.items.some((i) => i.average) ? `~ é preço médio: confira com Ctrl+${settings.get().priceKey}` : '',
     report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
@@ -555,6 +556,7 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
       note: [mapLine, ...others].filter(Boolean).join(' · ') || undefined,
       missing: [
         ...(unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []),
+        ...(uncut ? [`${uncut === 1 ? '1 gema bruta' : `${uncut} gemas brutas`} (veja com Ctrl+${settings.get().priceKey})`] : []),
         ...(unsure ? [unsure === 1 ? '1 item parecido demais com outro' : `${unsure} itens parecidos demais com outros`] : [])
       ]
     }
@@ -896,7 +898,15 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
           return `${g.kind} ${c},${r} ${size}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
         })
     )
-    await writeFile(output, JSON.stringify({ ok: grids.length > 0, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
+    // Gemas brutas: nota sem o numeral, da melhor e do primeiro item de outro tipo.
+    const gems = grids.flatMap((g) =>
+      Array.from({ length: g.rows * g.cols }, (_, n) => [n % g.cols, Math.floor(n / g.cols)] as const)
+        .filter(([c, r]) => cellLook(img, itemRect(g, c, r)).filled)
+        .map(([c, r]) => ({ c, r, hits: rankUncut(img, g, c, r, icons.matcher!) }))
+        .filter(({ hits }) => hits.length)
+        .map(({ c, r, hits }) => `${g.kind} ${c},${r}: ${[hits[0], hits.find((h) => h.ref.category !== hits[0].ref.category)].map((h) => (h ? `${h.ref.name} ${h.score.toFixed(3)}` : '-')).join(' | ')}`)
+    )
+    await writeFile(output, JSON.stringify({ ok: grids.length > 0, foundMs, ms, icons: icons.matcher?.size, items, gems, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }
