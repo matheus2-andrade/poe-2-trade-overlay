@@ -4,11 +4,6 @@ permissions: { contents: read }
 jobs:
   t:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    strategy: { fail-fast: false, matrix: { item: [anel, luva, varinha, bota, arco] } }
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: RAW=1 npx tsx scripts/upgrade-check.mts ${{ matrix.item }}
+      - run: curl -s -A vaalet-cli/0.3 https://www.pathofexile.com/api/trade2/data/stats | jq -r '.result[].entries[]|"ID \(.id) \(.text)"' | grep -i "resistances\?$" 
