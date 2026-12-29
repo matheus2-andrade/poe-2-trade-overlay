@@ -1,4 +1,4 @@
-/* Reconhece as abas de moedas, de essências, do Abismo, da Expedição e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
+/* Reconhece as abas de moedas, de essências, do Abismo, da Expedição, do Delirium e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
  * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
  *
  * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
@@ -27,6 +27,8 @@ export interface TabSlot {
   item?: string
   /** Lado da parte de dentro, nos espaços maiores que os comuns. */
   size?: number
+  /** Espaço fundo, com um chanfro claro junto da moldura. */
+  bevel?: boolean
 }
 
 /** Lado da parte de dentro de um espaço. */
@@ -175,6 +177,35 @@ export const EXPEDITION_TAB: TabSlot[] = [
   ...across(101.25, 506, ['Blazing Flux', 'Chilling Flux', 'Crackling Flux', 'Void Flux'])
 ]
 
+const DELIRIUM_LEFT = [['Diluted Liquid Ire', 'Diluted Liquid Guilt', 'Diluted Liquid Greed'], ['Liquid Paranoia', 'Liquid Envy']]
+const DELIRIUM_RIGHT = [
+  ['Liquid Disgust', 'Liquid Despair', 'Concentrated Liquid Fear'],
+  ['Concentrated Liquid Suffering', 'Concentrated Liquid Isolation']
+]
+const POTENT = ['Potent Liquid Melancholy', 'Potent Liquid Ferocity', 'Potent Liquid Contempt']
+const ancient = (items: string[]): string[] => items.map((i) => `Ancient ${i}`)
+/** Três líquidos em cima e dois embaixo, de cada lado da aba. */
+const liquids = (y: number, name: (items: string[]) => string[]): TabSlot[] =>
+  [DELIRIUM_LEFT, DELIRIUM_RIGHT].flatMap(([top, bottom], side) => [
+    ...across(side * 310.5, y, name(top)),
+    ...across(side * 310.5 + 33.75, y + 67, name(bottom))
+  ])
+
+/**
+ * Aba do Delirium, com x a partir do primeiro líquido e y a partir do Simulacrum Splinter, no alto. Os nomes foram
+ * conferidos com os ícones do poe.ninja, inclusive nos espaços vazios. Os três do meio aceitam qualquer item.
+ */
+export const DELIRIUM_TAB: TabSlot[] = [
+  { x: 183, y: 0, item: 'Simulacrum Splinter' },
+  { x: 264, y: 0, item: 'Simulacrum' },
+  { x: 222.75, y: 67.25, item: "Raven's Reflection" },
+  ...liquids(142.4, (items) => items),
+  ...[179, 246.5, 314].map((y) => ({ x: 222.75, y, bevel: true })),
+  ...liquids(294.1, ancient),
+  ...POTENT.map((item, i) => ({ x: 13.5 + i * 69.25, y: 449.2, item })),
+  ...ancient(POTENT).map((item, i) => ({ x: 290 + i * 69.25, y: 449.2, item }))
+]
+
 export interface TabLayout {
   /** Uma das telas de dentro da aba: o total é só dela. */
   sub?: boolean
@@ -196,6 +227,8 @@ export const TABS = {
   abyss: { slots: ABYSS_TAB, text: 1, total: { x: -10, y: 5, width: 200, height: 98 } },
   // À direita do Verisium e dos brasões.
   expedition: { slots: EXPEDITION_TAB, text: 1, total: { x: 369, y: 219, width: 164, height: 98 } },
+  // No alto, à esquerda do Simulacrum Splinter.
+  delirium: { slots: DELIRIUM_TAB, text: 1, total: { x: -10, y: 20, width: 180, height: 98 } },
   // Aprimoramentos: fora da aba, à direita do botão Melhorar. Dentro dela não há vão que caiba os avisos.
   rune: { sub: true, slots: RUNE_TAB, text: 1, total: { x: 372, y: 565, width: 236, height: 50 }, compact: true },
   ancient: { sub: true, slots: ANCIENT_TAB, text: 1, total: { x: 371, y: 565, width: 236, height: 50 }, compact: true },
@@ -320,7 +353,7 @@ const byScore = (a: Candidate, b: Candidate): number => scoreOf(b) - scoreOf(a) 
 function countHidden(img: Img, fit: TabFit, max: number): number | null {
   let hidden = 0
   for (const s of TABS[fit.kind].slots) {
-    if (slotState(img, slotRect(fit, s), fit.scale) === 'hidden' && ++hidden > max) return null
+    if (stateOf(img, fit, s) === 'hidden' && ++hidden > max) return null
   }
   return hidden
 }
@@ -429,6 +462,10 @@ export function readSlotCount(img: Img, fit: TabFit, slot: TabSlot): CountRead {
 
 export type SlotState = 'filled' | 'empty' | 'hidden'
 
+/** O que há neste espaço da aba. */
+export const stateOf = (img: Img, fit: TabFit, slot: TabSlot): SlotState =>
+  slotState(img, slotRect(fit, slot), fit.scale, slot.bevel)
+
 /** Brilho que só o desenho de um item de verdade alcança. */
 const LIT = 110
 
@@ -438,8 +475,9 @@ const LIT = 110
  * Escondido = fora do print, ou a moldura não aparece dos quatro lados (a descrição de um item
  * por cima, por exemplo): não dá para dizer se tem algo ali.
  * `unit` = pixels do print por unidade; só não sai do próprio espaço quando ele é maior que os comuns.
+ * `bevel` = espaço com chanfro: o escuro que contrasta com a moldura fica mais para dentro.
  */
-export function slotState(img: Img, r: Rect, unit = r.width / SLOT): SlotState {
+export function slotState(img: Img, r: Rect, unit = r.width / SLOT, bevel = false): SlotState {
   const side = r.width / unit
   const m = 5 * unit
   if (r.x < m || r.y < m || r.x + r.width + m > img.width || r.y + r.height + m > img.height) return 'hidden'
@@ -460,7 +498,7 @@ export function slotState(img: Img, r: Rect, unit = r.width / SLOT): SlotState {
   }
   for (let s = 0; s < 4; s++) {
     const frame = Math.max(...[1, 1.5, 2, 2.5, 3, 3.5, 4].map((d) => line(s, d)))
-    if (frame - Math.min(line(s, 0), line(s, 1)) < 10) return 'hidden'
+    if (frame - Math.min(line(s, 0), line(s, 1), bevel ? line(s, -6) : 255) < 10) return 'hidden'
   }
 
   const [ri, bi] = img.order === 'rgba' ? [0, 2] : [2, 0]
@@ -566,6 +604,8 @@ export interface CountRead {
   score: number
   /** Distância do pior algarismo para o segundo colocado. */
   margin: number
+  /** Nada no canto tem o brilho de um algarismo: não há número ali, só o desenho do item. */
+  blank?: boolean
 }
 
 /** Abaixo disso o número é tratado como não lido, nunca como 1. */
@@ -575,6 +615,8 @@ const MIN_MARGIN = 0.05
 const MAX_TAIL = 0.7
 /** Os algarismos são quase brancos; um graveto do ícone com a forma de um 1 não chega perto disto. */
 const MIN_INK = 110
+/** O primeiro algarismo de uma pilha à vista nunca fica abaixo de 195; o desenho de um item sem número chegou a 166. */
+const FIRST_INK = 180
 /** O K multiplica a pilha por mil: só vale bem desenhado e com tudo encostado (um vão pode ser uma vírgula). */
 const MIN_THOUSANDS = 0.87
 const MAX_GAP = 5
@@ -595,7 +637,7 @@ export function readCount(patch: Float32Array, glyphs: Glyph[] = GLYPHS): CountR
   for (;;) {
     const hit = bestGlyph(patch, glyphs, from, to, row)
     if (!digits) {
-      if (!hit || hit.score < MIN_SCORE) return fail(hit?.score)
+      if (!hit || hit.score < MIN_SCORE) return { ...fail(hit?.score), blank: !hit || inkOf(patch, hit) < FIRST_INK }
     } else if (!hit || hit.score < MIN_SCORE || inkOf(patch, hit) < MIN_INK) {
       if (hit && hit.score > MAX_TAIL && inkOf(patch, hit) >= MIN_INK) return fail(hit.score)
       break

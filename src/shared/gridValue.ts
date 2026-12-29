@@ -1,7 +1,7 @@
 /* Preço de cada item do inventário, do baú e das recompensas (Ritual, Espólios de Guerra), reconhecidos pelo ícone.
  * Mesma regra da aba de moedas: o que não der para ler com segurança fica fora e é avisado. */
 import { readGemLevel } from './gemLevel'
-import type { IconHit, IconMatcher } from './iconMatch'
+import type { IconArea, IconHit, IconMatcher } from './iconMatch'
 import { cellFor, cellLook, itemRect, type CellLook, type ItemGrid } from './itemGrid'
 import { findPrice } from './lookup'
 import { countPatch, readCount, readTier, type Img, type Rect } from './stashTab'
@@ -44,7 +44,7 @@ export const SHAPES: [w: number, h: number][] = [
 /** Itens que nunca empilham. */
 const SINGLE = /^(Unique|PrecursorTablets$|UncutGems$|LineageSupportGems$)/
 /** Itens que sempre mostram a quantidade, até quando é 1: sem número legível, algo está errado. */
-const NUMBERED = /^(Currency|Essences|Runes|Ritual)$/
+const NUMBERED = /^(Currency|Essences|Runes|Ritual|Abyss|Delirium)$/
 /** Abaixo disso não há número no canto; um número sujo ou cortado dá mais que isso. */
 const NO_NUMBER = 0.55
 
@@ -53,7 +53,23 @@ function countOf(img: Img, slot: Rect, category: string): number | null {
   const read = readCount(countPatch(img, slot))
   // O lucro por mapa subtrai quantidades: uma arredondada em milhares inventaria ganho ou perda.
   if (read.approx) return null
-  return read.value ?? (!NUMBERED.test(category) && read.score < NO_NUMBER ? 1 : null)
+  if (read.value !== null) return read.value
+  if (NUMBERED.test(category)) return null
+  // O convite do Kulemak tem um brilho no canto que lembra um algarismo, só que mais apagado.
+  return read.score < NO_NUMBER || (category === 'Fragments' && read.blank) ? 1 : null
+}
+
+/** Os mesmos espaços um pouco para os lados: a grade pode ficar um ou dois pixels fora do lugar. */
+function nudged(r: Rect, grid: ItemGrid): Rect[] {
+  const px = grid.cell / cellFor(1080)
+  const steps = [-2, -1, 0, 1, 2]
+  return steps.flatMap((y) => steps.map((x) => ({ ...r, x: r.x + x * px, y: r.y + y * px }))).filter((n) => n.x !== r.x || n.y !== r.y)
+}
+
+/** Número que só aparece inteiro com o espaço um pouco para o lado; vale se todas as leituras derem o mesmo. */
+function nudgedCount(img: Img, slot: Rect, grid: ItemGrid): number | null {
+  const reads = nudged(slot, grid).map((r) => readCount(countPatch(img, r))).filter((r) => r.value !== null)
+  return reads.length > 1 && reads.every((r) => !r.approx && r.value === reads[0].value) ? reads[0].value : null
 }
 
 /** Orbes com três versões de desenho idêntico: só o numeral no canto diz qual é. */
@@ -90,7 +106,8 @@ export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridRe
         items.push(hit.ref.category === UNCUT ? { ...item, name: gemKind(item.name), problem: 'level' } : { ...item, problem: 'item' })
         continue
       }
-      const count = countOf(img, itemRect(grid, col, row), hit.ref.category)
+      const slot = itemRect(grid, col, row)
+      const count = countOf(img, slot, hit.ref.category) ?? nudgedCount(img, slot, grid)
       if (count === null) item.problem = 'count'
       else {
         item.count = count
@@ -118,6 +135,42 @@ function clearHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined 
   if (!best || best.score < 0.82) return undefined
   const rival = rest.find((h) => h.ref.name !== best.ref.name)
   return !rival || rival.score < 0.65 ? best : undefined
+}
+
+const AROUND = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => [x, y])).filter(([x, y]) => x || y)
+
+/** Abaixo disso o desenho não é de nenhum item da tabela, e mexer no encaixe não ajuda. */
+const MIN_NUDGE = 0.72
+
+/**
+ * Itens de desenho parecido (Preserved Rib e Gnawed Rib) empatam quando a grade fica um pixel fora do lugar.
+ * Procura em volta onde o mais parecido (`like`) encaixa melhor e só então escolhe.
+ */
+function nudgedHit(
+  img: Img,
+  rect: Rect,
+  grid: ItemGrid,
+  icons: IconMatcher<PriceEntry>,
+  like: PriceEntry,
+  bg?: CellLook['bg']
+): IconHit<PriceEntry> | undefined {
+  const px = grid.cell / cellFor(1080)
+  const corner = grid.kind === 'ritual' ? grid.cell * 0.28 : 0
+  const areaOf = (r: Rect): IconArea => ({ area: r, item: r, bg, aspect: 1, corner })
+  let at = rect
+  let score = 0
+  // Dois passos de um pixel, cada um para o lado que mais melhora.
+  for (let step = 0; step < 2; step++) {
+    const from = at
+    for (const [x, y] of AROUND) {
+      const r = { ...from, x: from.x + x * px, y: from.y + y * px }
+      const s = icons.scoreOf(img, areaOf(r), like)
+      if (s > score) [score, at] = [s, r]
+    }
+    if (at === from) break
+  }
+  const hit = sureHit(icons.rank(img, areaOf(at)))
+  return hit && !TIERED.test(hit.ref.name) && hit.ref.category !== UNCUT ? hit : undefined
 }
 
 const gemKind = (name: string): string => name.replace(/ \(Level \d+\)$/, '')
@@ -152,20 +205,22 @@ function uncutOf(hits: IconHit<PriceEntry>[], level: number | null): PriceEntry 
   return hits.find((h) => h.ref.name === `${kind} (Level ${level})`)?.ref
 }
 
+const COLORED = /^(Essences|Delirium)$/
+
 /**
- * As essências de um mesmo nível têm o mesmo desenho em outra cor, e a comparação de desenhos quase não vê
+ * As essências de um mesmo nível têm o mesmo desenho em outra cor, assim como os líquidos do Delirium, e a comparação de desenhos quase não vê
  * a diferença. Entre as mais parecidas vale a de cor mais próxima, se nenhuma outra chegar perto dela.
  */
-export function essenceByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) => number): IconHit<PriceEntry> | undefined {
+export function pickByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) => number): IconHit<PriceEntry> | undefined {
   const top = hits[0]
-  if (!top || top.score < SAME_ART || top.ref.category !== 'Essences') return undefined
+  if (!top || top.score < SAME_ART || !COLORED.test(top.ref.category)) return undefined
   const [best, ...rest] = hits
     .filter((h) => h.score > top.score - 0.06)
     .map((h) => ({ ...h, gap: gap(h.ref) }))
     .sort((a, b) => a.gap - b.gap)
   // Mais longe que isso no desenho, basta a cor não ser melhor que a da escolhida.
   const near = (h: IconHit<PriceEntry>): boolean => h.score > top.score - 0.03
-  if (best.ref.category !== 'Essences' || !near(best) || best.gap > 3.5) return undefined
+  if (best.ref.category !== top.ref.category || !near(best) || best.gap > 3.5) return undefined
   return rest.some((h) => near(h) && best.gap > 0.7 * h.gap) ? undefined : { ref: best.ref, score: best.score }
 }
 
@@ -270,8 +325,9 @@ function identify(
     const hit =
       sureHit(hits) ??
       clearHit(hits) ??
-      essenceByColor(hits, gap) ??
+      pickByColor(hits, gap) ??
       omenByColor(hits, gap) ??
+      (w * h === 1 && ranked[0]?.score >= MIN_NUDGE && hits.length ? nudgedHit(img, rect, grid, icons, ranked[0].ref, bg) : undefined) ??
       (grid.kind === 'ritual' && w * h > 1 && bg && isGray(img, rect, bg)
         ? sureHit(rankAt(img, grid, col, row, w, h, icons, bg, true))
         : undefined)

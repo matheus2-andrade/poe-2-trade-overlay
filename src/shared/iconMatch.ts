@@ -169,6 +169,14 @@ export class IconMatcher<T> {
       .sort((a, b) => b.score - a.score)
   }
 
+  /** Nota deste ícone no espaço, sem comparar com os outros. */
+  scoreOf(img: Img, where: IconArea, ref: T): number {
+    const i = this.icons.findIndex((t) => t.ref === ref)
+    if (i < 0) return 0
+    const seen = slotVector(img, where, 1)
+    return Math.max(...this.fineOf(i, false, false).map((v) => dot(v, seen)))
+  }
+
   /**
    * Diferença entre a cor média do espaço e a do ícone, em graus (0 = mesma cor).
    * Só olha o miolo opaco do desenho, e o brilho não conta.

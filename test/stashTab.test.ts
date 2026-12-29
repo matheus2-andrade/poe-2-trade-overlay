@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, TABS, type Img, type TabKind, type TabSlot, type Rect } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, DELIRIUM_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, stateOf, TABS, type Img, type TabKind, type TabSlot, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -198,6 +198,36 @@ describe('aba do Abismo do baú', () => {
       const img = filled.filter((s) => s !== kept).reduce((i, s) => paint(i, slotRect(f, s), [12, 12, 12]), abyss)
       expect(readAbyss(img, 1)).toEqual({ [kept.item!]: expected[kept.item as keyof typeof expected] })
     }
+  })
+})
+
+describe('aba do Delirium do baú', () => {
+  /** Print com o jogo em inglês e 899 de altura. */
+  const delirium = load('aba-delirium-en.png')
+  const expected = {
+    'Diluted Liquid Ire': 47,
+    'Diluted Liquid Guilt': 20,
+    'Diluted Liquid Greed': 14,
+    'Liquid Paranoia': 5,
+    'Liquid Envy': 3,
+    'Liquid Disgust': 4,
+    'Liquid Despair': 2,
+    'Concentrated Liquid Fear': 2,
+    'Concentrated Liquid Suffering': 1,
+    'Ancient Diluted Liquid Ire': 3,
+    'Ancient Diluted Liquid Guilt': 1,
+    'Ancient Liquid Disgust': 1
+  }
+
+  it.each([1, 1080 / 899, 1.6])('lê todas as pilhas e vê os outros espaços vazios (%s×)', (k) => {
+    const img = k === 1 ? delirium : resize(delirium, k)
+    const f = findStashTab(img, (899 / 1080) * k)!
+    expect(f.kind).toBe('delirium')
+    const got = DELIRIUM_TAB.flatMap((s) => {
+      const state = stateOf(img, f, s)
+      return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
+    })
+    expect(Object.fromEntries(got)).toEqual(expected)
   })
 })
 
@@ -439,6 +469,7 @@ describe('abas com poucas pilhas', () => {
     ['essence', 'aba-essencias-pt.png'],
     ['abyss', 'aba-abismo-pt.png'],
     ['expedition', 'aba-expedicao-pt.png'],
+    ['delirium', 'aba-delirium-en.png'],
     ['rune', 'aba-runas-pt.png'],
     ['ancient', 'aba-runas-antigas-pt.png'],
     ['soulCore', 'aba-nucleos-pt.png'],
@@ -447,7 +478,9 @@ describe('abas com poucas pilhas', () => {
 
   it.each(files)('acha o lugar certo com 4 a 6 pilhas em qualquer combinação (%s)', (kind, file) => {
     const img = load(file)
-    const f = findStashTab(img, 1)!
+    // O print do Delirium veio de uma tela de 899 de altura.
+    const ui = kind === 'delirium' ? 899 / 1080 : 1
+    const f = findStashTab(img, ui)!
     const filled = TABS[kind].slots.filter((s: TabSlot) => slotState(img, slotRect(f, s), f.scale) === 'filled')
     let seed = 7
     const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
@@ -455,11 +488,12 @@ describe('abas com poucas pilhas', () => {
       const kept = new Set<TabSlot>()
       while (kept.size < size) kept.add(filled[random(filled.length)])
       const few = filled.filter((s) => !kept.has(s)).reduce((i, s) => paint(i, slotRect(f, s), [12, 12, 12]), img)
-      const got = findStashTab(few, 1)
+      const got = findStashTab(few, ui)
       expect(got?.kind).toBe(kind)
       expect(Math.hypot(got!.x - f.x, got!.y - f.y)).toBeLessThan(5)
     }
-  })
+    // São várias buscas no print inteiro: a aba de essências leva 4 s sozinha.
+  }, 20_000)
 })
 
 describe('total em Divine', () => {

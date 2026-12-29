@@ -1,8 +1,8 @@
-/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, Expedição, aprimoramentos). O que não der para ler ou precificar com
+/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, Expedição, Delirium, aprimoramentos). O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
 import type { IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'
-import { readSlotCount, slotRect, slotState, TABS, type Img, type Rect, type TabFit, type TabSlot } from './stashTab'
+import { readSlotCount, slotRect, stateOf, TABS, type Img, type Rect, type TabFit, type TabSlot } from './stashTab'
 import type { PriceEntry } from './types'
 
 export type StackProblem = 'hidden' | 'count' | 'item' | 'price'
@@ -60,7 +60,7 @@ const PROBE_SLACK = 0.06
  */
 export function tabHasItems(img: Img, fit: TabFit, icons: IconMatcher<PriceEntry> | null): boolean {
   if (!icons) return true
-  const filled = TABS[fit.kind].slots.filter((s: TabSlot) => s.item && slotState(img, slotRect(fit, s), fit.scale) === 'filled')
+  const filled = TABS[fit.kind].slots.filter((s: TabSlot) => s.item && stateOf(img, fit, s) === 'filled')
   const step = Math.max(1, filled.length / PROBES)
   let ok = 0
   let n = 0
@@ -77,7 +77,7 @@ export function valueStash(img: Img, fit: TabFit, prices: StashPrices): StashRep
   const stacks: StashStack[] = []
   for (const slot of TABS[fit.kind].slots) {
     const rect = slotRect(fit, slot)
-    const state = slotState(img, rect, fit.scale)
+    const state = stateOf(img, fit, slot)
     if (state === 'empty') continue
     if (state === 'hidden') {
       stacks.push({ rect, item: slot.item, problem: 'hidden' })

@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.38.0
+
+- **Aba do Delirium.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Delirium do baú, com o jogo em português ou em inglês.
+- **Kulemak's Invitation no total.** O brilho do desenho do convite parecia um número, e ele podia ficar fora da soma do inventário.
+- **Itens de desenho parecido.** Preserved Rib, Gnawed Rib e outros itens quase iguais agora são reconhecidos com mais folga, e a quantidade deles também.
+
 ## 0.37.0
 
 - **Editar mapas do histórico.** Clique no nome de um mapa para dar um nome a ele, trocar de lote ou apagar. Marque vários para editar todos de uma vez.
