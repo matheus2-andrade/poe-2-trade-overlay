@@ -7,6 +7,10 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Aviso de atualização durante o uso.** O app agora procura versão nova a cada 3 horas enquanto está aberto. Se achar uma no meio da partida, espera você sair do jogo para mostrar o aviso do Windows, sem som e sem trocar de janela.
 - **Sem interromper o que você faz no app.** Se você estiver escrevendo num campo, as novidades esperam você terminar, e uma faixa no alto mostra que a versão está pronta.
 
+## 0.40.2
+
+- **Amuletos, anéis e joias sem preço.** Com o jogo em português, itens com armadura, evasão ou dano físico aumentados podiam responder "Nenhum anúncio parecido", mesmo com milhares à venda. O app procurava um atributo que só existe em armas e armaduras.
+
 ## 0.40.1
 
 - **Mapa perdido mais visível.** No histórico, o mapa perdido agora tem um selo vermelho com uma caveira ao lado do nome, no lugar do texto cinza.
