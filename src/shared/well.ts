@@ -120,7 +120,7 @@ export function wellSteps({ features, gained }: WellOption): Step[] {
   const equal = { ...strict, features: first(strict.features) }
   const main = first(features).filter((f) => !f.addon && !f.id.startsWith('skill.') && (!f.minor || gained.includes(f.id))).map((f) => ({ ...f, minor: false }))
   // Deixar faltar um mod não serve aqui: a opção comum se enche de itens ruins, a rara não, e a rara pareceria valer cem vezes mais.
-  return [equal, { basis: 'wide', features: main, slack: { value: 0.4 } }, { basis: 'wide', features: main, slack: { value: 0.6 } }]
+  return [equal, { basis: 'wide', features: main, slack: { value: 0.25 } }, { basis: 'wide', features: main, slack: { value: 0.4 } }]
 }
 
 /** Com menos diferença que isto, a escolha é acaso dos anúncios. */

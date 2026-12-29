@@ -122,9 +122,15 @@ describe('melhor opção', () => {
   })
 
   it('afrouxa para todas quando falta anúncio para uma', async () => {
-    const { r, steps } = await run([listings(50, 10), listings(1, 900), listings(9, 5), listings(9, 5), listings(9, 5)])
+    const { r, steps } = await run([listings(50, 10), listings(1, 900), listings(20, 5), listings(20, 5), listings(20, 5)])
     expect(steps).toEqual(['equal', 'equal', 'wide', 'wide', 'wide'])
     expect(r).toEqual({ prices: [10, 10, 10], approx: true, verdict: { kind: 'close' } })
+  })
+
+  it('não dá preço nem ★ com meia dúzia de itens mais fracos', async () => {
+    const few = (): TradeResult => ({ ...listings(3, 24), median: 1500 }) as TradeResult
+    const { r } = await run([listings(0, 0), listings(40, 1), few(), listings(40, 1), few(), few()])
+    expect(r).toMatchObject({ prices: [2, null, null], verdict: { kind: 'unknown' } })
   })
 
   it('espera o limite do trade, mas não para sempre', async () => {
