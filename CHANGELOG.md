@@ -2,9 +2,10 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
-## 0.40.2
+## 0.40.3
 
 - **Poço das Almas sem preço inflado.** Com só 3 anúncios de itens mais fracos que o seu, o app mostrava o preço do meio e podia dar a ★ por causa dele. Agora ele exige 10 anúncios nessa comparação e, sem isso, avisa que há poucos.
+- **Dano elemental nas armas do Poço.** Uma opção como "Adiciona de 3 a 70 de dano elétrico" agora aumenta o DPS usado na busca. Antes ela era avaliada como se não mudasse nada.
 
 ## 0.40.1
 

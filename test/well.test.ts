@@ -19,6 +19,7 @@ const STATS: [string, string, string][] = [
   ['stat_809229260', '# de armadura', '# to Armour'],
   ['stat_2881298780', '# a # de dano de espinhos físico', '# to # Physical Thorns damage'],
   ['stat_3639275092', 'Requisitos de atributo aumentados em #%', '#% increased Attribute Requirements'],
+  ['stat_3336890334', 'Adiciona de # a # de dano elétrico', 'Adds # to # Lightning Damage'],
   ['stat_1', '# à resistência-limite a atordoamento', '# to Stun Threshold']
 ]
 const matchers = (col: 1 | 2) =>
@@ -88,6 +89,14 @@ describe('o item com cada opção', () => {
     // 467 vira 560,4 com os 20% de qualidade que o trade conta.
     expect(ar(option('ARMADURA AUMENTADA EM 65%'))).toBeCloseTo(924.7)
     expect(ar(option('+204 DE ARMADURA'))).toBeCloseTo(805.2)
+  })
+
+  it('soma o dano elétrico no DPS da arma', () => {
+    const sword = parseItemText('Classe do Item: Espadas de Uma Mão\nRaridade: Raro\nPresa do Golem\nSabre\n--------\nDano Físico: 55-95\nAtaques por Segundo: 1.99\n--------\nNível do Item: 80\n--------\nSufixo Profanado')!
+    const o = withOption(sword, readOption(['ADICIONA DE 3 A 70 DE DANO ELÉTRICO'], templates, sword, pt)!, pt, en)
+    // 179,1 do dano físico com 20% de qualidade, mais 36,5 × 1,99.
+    expect(o.features.find((f) => f.id === 'dps')!.value).toBeCloseTo(251.7)
+    expect(o.gained).toContain('dps')
   })
 
   it('nunca deixa a opção de fora da comparação', () => {

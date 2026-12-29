@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sample: [2, 3, 5]
+        sample: [5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

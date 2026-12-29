@@ -1,6 +1,6 @@
 /* Poço das Almas: como o item fica com cada uma das três opções, e qual delas dá o item mais caro. */
 import { HIDDEN, localEffect, withLocal, withMods, type Local } from './craft'
-import { rareFeatures, type Feature } from './itemFeatures'
+import { IN_DPS, rareFeatures, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import { foldText, levenshtein } from './screenMatch'
 import { normLine, readMods, readOptions, type MatchedMod, type StatMatcher } from './tradeData'
@@ -95,14 +95,17 @@ export interface WellOption {
   gained: string[]
 }
 
+/** Mod que muda a própria peça. Nem todo dano de arma vem marcado como local no texto do trade. */
+const isLocal = (item: ParsedItem, m: MatchedMod): boolean => !!m.local || (!!item.weapon && IN_DPS.has(m.id.slice(m.id.indexOf('.') + 1)))
+
 export function withOption(item: ParsedItem, mods: MatchedMod[], own: StatMatcher[], english: StatMatcher[]): WellOption {
   const current = readMods(item.lines, own, readOptions(item)).mods
   const has: Local['inc'] = {}
   for (const m of current) {
-    if (!m.local) continue
+    if (!isLocal(item, m)) continue
     for (const [k, v] of Object.entries(localEffect([inEnglish(m, english)]).inc) as [keyof Local['inc'], number][]) has[k] = (has[k] ?? 0) + v
   }
-  const effect = localEffect(mods.filter((m) => m.local).map((m) => inEnglish(m, english)))
+  const effect = localEffect(mods.filter((m) => isLocal(item, m)).map((m) => inEnglish(m, english)))
   const before = new Map(rareFeatures(item, current).map((f) => [f.id, f.value]))
   const features = rareFeatures(withLocal(item, effect, has), withMods(current, mods))
   const gained = features.filter((f) => !f.lowerBetter && (f.value === null ? !before.has(f.id) : f.value > (before.get(f.id) ?? 0))).map((f) => f.id)
