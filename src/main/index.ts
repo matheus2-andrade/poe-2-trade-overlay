@@ -455,7 +455,7 @@ function markBestLabel(labels: ScreenLabel[]): void {
   for (const l of labels) l.best = l.exalted === top
 }
 
-// ---- Abas especiais do baú (moedas, essências, Abismo, Expedição, Delirium, aprimoramentos): quanto valem ----
+// ---- Abas especiais do baú (moedas, essências, Abismo, Expedição, Delirium, Ritual, aprimoramentos): quanto valem ----
 
 const icons = new IconStore(
   join(app.getPath('userData'), 'prices'),

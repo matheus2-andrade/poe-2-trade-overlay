@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.42.0
+
+- **Aba do Ritual do baú.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Ritual: os presságios e, no alto, An Audience with the King, Head of the King e Call of the Shadows.
+- **Leitura mais rápida.** O app leva menos tempo para reconhecer qual aba especial do baú está aberta.
+
 ## 0.41.0
 
 - **Aviso de atualização durante o uso.** O app agora procura versão nova a cada 3 horas enquanto está aberto. Se achar uma no meio da partida, espera você sair do jogo para mostrar o aviso do Windows, sem som e sem trocar de janela.

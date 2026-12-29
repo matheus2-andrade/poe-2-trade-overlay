@@ -1,4 +1,4 @@
-/* Reconhece as abas de moedas, de essências, do Abismo, da Expedição, do Delirium e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
+/* Reconhece as abas de moedas, de essências, do Abismo, da Expedição, do Delirium, do Ritual e de aprimoramentos do baú num print do jogo e lê a quantidade de cada pilha.
  * Só aritmética de pixels (sem Electron), para rodar igual no app, nos testes e no CI.
  *
  * As medidas estão em "unidades": pixels do print de referência (test/fixtures/aba-moedas-pt.png).
@@ -27,6 +27,8 @@ export interface TabSlot {
   item?: string
   /** Lado da parte de dentro, nos espaços maiores que os comuns. */
   size?: number
+  /** Largura da parte de dentro, nos espaços deitados. */
+  width?: number
   /** Espaço fundo, com um chanfro claro junto da moldura. */
   bevel?: boolean
 }
@@ -206,6 +208,33 @@ export const DELIRIUM_TAB: TabSlot[] = [
   ...ancient(POTENT).map((item, i) => ({ x: 290 + i * 69.25, y: 449.2, item }))
 ]
 
+/** Presságios da aba do Ritual em volta da moeda ou essência que cada grupo melhora. */
+const omens = (x: number, y: number, names: string[]): TabSlot[] =>
+  names.map((name, i) => ({ x: x + i * 60.75, y, item: `Omen of ${name}` }))
+
+/**
+ * Aba do Ritual, com x a partir do Omen of Sinistral Exaltation e y a partir do An Audience with the King, no alto. Os
+ * nomes foram conferidos com os ícones do poe.ninja, inclusive nos espaços vazios. Os que ele não lista (Homogenising
+ * Coronation, Homogenising Exaltation e Chaotic Effectiveness) vêm do grupo em que estão e da lista do poe2db.
+ */
+export const RITUAL_TAB: TabSlot[] = [
+  { x: 95, y: 0, item: 'An Audience with the King' },
+  { x: 170, y: 0, item: 'Head of the King', width: 106 },
+  { x: 297, y: 0, item: 'Call of the Shadows' },
+  ...omens(95, 101, ['Homogenising Coronation']),
+  ...omens(240, 101, ['Gambling', 'Bartering']),
+  ...omens(0, 189, ['Sinistral Exaltation', 'Dextral Exaltation', 'Greater Exaltation']),
+  ...omens(209.5, 189, ['Sinistral Erasure', 'Dextral Erasure', 'Whittling']),
+  ...omens(31, 250, ['Homogenising Exaltation', 'Catalysing Exaltation']),
+  ...omens(209.5, 250, ['Chaotic Rarity', 'Chaotic Quantity', 'Chaotic Monsters', 'Chaotic Effectiveness']),
+  ...omens(17, 337, ['Sinistral Annulment', 'Dextral Annulment']),
+  ...omens(165.75, 337, ['Chance', 'the Ancients']),
+  ...omens(314, 337, ['the Blessed', 'Sanctification']),
+  ...omens(17, 425, ['Dextral Crystallisation', 'Sinistral Crystallisation']),
+  ...omens(0, 526, ['Resurgence', 'Amelioration', 'Refreshment']),
+  ...omens(209.5, 526, ['the Hunt', 'Answered Prayers', 'Secret Compartments', 'Reinforcements'])
+]
+
 export interface TabLayout {
   /** Uma das telas de dentro da aba: o total é só dela. */
   sub?: boolean
@@ -229,6 +258,8 @@ export const TABS = {
   expedition: { slots: EXPEDITION_TAB, text: 1, total: { x: 369, y: 219, width: 164, height: 98 } },
   // No alto, à esquerda do Simulacrum Splinter.
   delirium: { slots: DELIRIUM_TAB, text: 1, total: { x: -10, y: 20, width: 180, height: 98 } },
+  // Embaixo dos presságios de anulação, à direita dos de essência.
+  ritual: { slots: RITUAL_TAB, text: 1, total: { x: 170, y: 408, width: 200, height: 98 } },
   // Aprimoramentos: fora da aba, à direita do botão Melhorar. Dentro dela não há vão que caiba os avisos.
   rune: { sub: true, slots: RUNE_TAB, text: 1, total: { x: 372, y: 565, width: 236, height: 50 }, compact: true },
   ancient: { sub: true, slots: ANCIENT_TAB, text: 1, total: { x: 371, y: 565, width: 236, height: 50 }, compact: true },
@@ -374,11 +405,12 @@ function fitTab(img: Img, squares: Rect[], kind: TabKind): Candidate[] {
     const same = squares.filter((s) => Math.abs((s.width + s.height) / 2 / SLOT / scale - 1) < 0.05)
     if (same.length < MIN_PAIRS) continue
     const tol = 3 * scale
+    const near = nearestSquare(img, same, tol)
     for (const a of same) {
       for (const slot of slots) {
         const ox = a.x - slot.x * scale
         const oy = a.y - slot.y * scale
-        const pairs = pairUp(slots, same, ox, oy, scale, tol)
+        const pairs = pairUp(slots, near, ox, oy, scale)
         if (pairs.length < MIN_PAIRS || pairs.length < best) continue
         const at = refine(pairs) ?? { x: ox, y: oy, scale }
         if (shareInside(same, pairs, at) < 0.8) continue
@@ -404,11 +436,12 @@ function fitSparse(img: Img, squares: Rect[], kind: TabKind, uiScale: number): C
   const same = squares
     .filter((s) => Math.abs((s.width + s.height) / 2 / side - 1) < 0.08)
     .map((s) => ({ x: s.x + (s.width - side) / 2, y: s.y + (s.height - side) / 2, width: side, height: side }))
+  const near = nearestSquare(img, same, 3 * scale)
   const out: Candidate[] = []
   for (const a of same) {
     for (const slot of slots) {
       const at = { x: a.x - slot.x * scale, y: a.y - slot.y * scale, scale }
-      const pairs = pairUp(slots, same, at.x, at.y, scale, 3 * scale)
+      const pairs = pairUp(slots, near, at.x, at.y, scale)
       if (shareInside(same, pairs, at) < 0.8) continue
       const fit: TabFit = { kind, ...at, matched: pairs.length }
       const hidden = countHidden(img, fit, MAX_HIDDEN_SPARSE * slots.length)
@@ -420,10 +453,26 @@ function fitSparse(img: Img, squares: Rect[], kind: TabKind, uiScale: number): C
 
 type Pair = { s: Rect; slot: TabSlot }
 
-function pairUp(slots: TabSlot[], squares: Rect[], ox: number, oy: number, scale: number, tol: number): Pair[] {
+type Near = (x: number, y: number) => Rect | undefined
+
+/** Quadrado com o canto a até `tol` de um ponto, sem percorrer a lista: esta busca se repete milhões de vezes. */
+function nearestSquare(img: Img, squares: Rect[], tol: number): Near {
+  const at = new Int16Array(img.width * img.height)
+  squares.forEach((s, i) => {
+    for (let y = Math.max(0, Math.round(s.y - tol)); y <= Math.min(img.height - 1, Math.round(s.y + tol)); y++) {
+      for (let x = Math.max(0, Math.round(s.x - tol)); x <= Math.min(img.width - 1, Math.round(s.x + tol)); x++) at[y * img.width + x] ||= i + 1
+    }
+  })
+  return (x, y) => {
+    const [px, py] = [Math.round(x), Math.round(y)]
+    return px < 0 || py < 0 || px >= img.width || py >= img.height ? undefined : squares[at[py * img.width + px] - 1]
+  }
+}
+
+function pairUp(slots: TabSlot[], near: Near, ox: number, oy: number, scale: number): Pair[] {
   const out: Pair[] = []
   for (const slot of slots) {
-    const s = squares.find((q) => Math.abs(q.x - ox - slot.x * scale) <= tol && Math.abs(q.y - oy - slot.y * scale) <= tol)
+    const s = near(ox + slot.x * scale, oy + slot.y * scale)
     if (s) out.push({ s, slot })
   }
   return out
@@ -449,7 +498,7 @@ function refine(pairs: Pair[]): { x: number; y: number; scale: number } | null {
 
 export function slotRect(fit: TabFit, slot: TabSlot): Rect {
   const side = (slot.size ?? SLOT) * fit.scale
-  return { x: fit.x + slot.x * fit.scale, y: fit.y + slot.y * fit.scale, width: side, height: side }
+  return { x: fit.x + slot.x * fit.scale, y: fit.y + slot.y * fit.scale, width: slot.width ? slot.width * fit.scale : side, height: side }
 }
 
 /** Quantidade da pilha neste espaço, no tamanho de número da aba. */
@@ -478,7 +527,7 @@ const LIT = 110
  * `bevel` = espaço com chanfro: o escuro que contrasta com a moldura fica mais para dentro.
  */
 export function slotState(img: Img, r: Rect, unit = r.width / SLOT, bevel = false): SlotState {
-  const side = r.width / unit
+  const [wide, tall] = [r.width / unit, r.height / unit]
   const m = 5 * unit
   if (r.x < m || r.y < m || r.x + r.width + m > img.width || r.y + r.height + m > img.height) return 'hidden'
 
@@ -489,10 +538,9 @@ export function slotState(img: Img, r: Rect, unit = r.width / SLOT, bevel = fals
   const line = (edge: number, d: number): number => {
     let sum = 0
     let n = 0
-    for (let k = 8; k < side - 8; k++, n++) {
-      const [u, v] = edge === 0 ? [k, -d] : edge === 1 ? [k, side - 1 + d] : edge === 2 ? [-d, k] : [side - 1 + d, k]
-      const [red, green] = sample(img, r.x + u * unit, r.y + v * unit)
-      sum += Math.max(red, green)
+    for (let k = 8; k < (edge < 2 ? wide : tall) - 8; k++, n++) {
+      const [u, v] = edge === 0 ? [k, -d] : edge === 1 ? [k, tall - 1 + d] : edge === 2 ? [-d, k] : [wide - 1 + d, k]
+      sum += redGreen(img, r.x + u * unit, r.y + v * unit)
     }
     return sum / n
   }
@@ -502,7 +550,7 @@ export function slotState(img: Img, r: Rect, unit = r.width / SLOT, bevel = fals
   }
 
   const [ri, bi] = img.order === 'rgba' ? [0, 2] : [2, 0]
-  const edge = 0.09 * r.width
+  const edge = 0.09 * r.height
   let blue = 0
   let n = 0
   for (let y = Math.ceil(r.y + 1); y < r.y + r.height - 1; y++) {
@@ -561,6 +609,22 @@ export function sample(img: Img, x: number, y: number): [number, number, number]
   const ch = (c: number): number =>
     (at(x0, y0, c) * (1 - fx) + at(x1, y0, c) * fx) * (1 - fy) + (at(x0, y1, c) * (1 - fx) + at(x1, y1, c) * fx) * fy
   return img.order === 'rgba' ? [ch(0), ch(1), ch(2)] : [ch(2), ch(1), ch(0)]
+}
+
+/** O maior entre vermelho e verde de `sample`, para a conferência das molduras, que é quase todo o tempo da busca. */
+function redGreen({ data, width, height, order }: Img, x: number, y: number): number {
+  const cx = Math.min(Math.max(x, 0), width - 1)
+  const cy = Math.min(Math.max(y, 0), height - 1)
+  const x0 = Math.floor(cx)
+  const y0 = Math.floor(cy)
+  const fx = cx - x0
+  const fy = cy - y0
+  const a = (y0 * width + x0) * 4
+  const right = x0 + 1 < width ? 4 : 0
+  const down = y0 + 1 < height ? width * 4 : 0
+  const ch = (c: number): number =>
+    (data[a + c] * (1 - fx) + data[a + right + c] * fx) * (1 - fy) + (data[a + down + c] * (1 - fx) + data[a + down + right + c] * fx) * fy
+  return Math.max(ch(order === 'rgba' ? 0 : 2), ch(1))
 }
 
 /** Numeral branco no canto de baixo dos orbes melhorados, em unidades do espaço. */

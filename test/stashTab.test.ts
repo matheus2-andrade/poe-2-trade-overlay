@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
 import { ICON, IconMatcher } from '../src/shared/iconMatch'
-import { ABYSS_TAB, countPatch, CURRENCY_TAB, DELIRIUM_TAB, ESSENCE_TAB, EXPEDITION_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, stateOf, TABS, type Img, type TabKind, type TabSlot, type Rect } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, DELIRIUM_TAB, ESSENCE_TAB, EXPEDITION_TAB, RITUAL_TAB, RUNE_TAB, findStashTab, readCount, readSlotCount, sample, slotRect, slotState, stateOf, TABS, type Img, type TabKind, type TabSlot, type Rect } from '../src/shared/stashTab'
 import { missingText, tabHasItems, valueStash } from '../src/shared/stashValue'
 import type { PriceEntry } from '../src/shared/types'
 
@@ -228,6 +228,32 @@ describe('aba do Delirium do baú', () => {
       return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
     })
     expect(Object.fromEntries(got)).toEqual(expected)
+  })
+})
+
+describe('aba do Ritual do baú', () => {
+  /** Só dois presságios guardados: a posição sai das molduras dos espaços vazios. */
+  const ritual = load('aba-ritual-pt.png')
+
+  it.each([0.83, 1, 1.33, 2])('lê as duas pilhas e vê os outros espaços vazios (%s×)', (k) => {
+    const img = k === 1 ? ritual : resize(ritual, k)
+    const f = findStashTab(img, k)!
+    expect(f.kind).toBe('ritual')
+    const got = RITUAL_TAB.flatMap((s) => {
+      const state = stateOf(img, f, s)
+      return state === 'empty' ? [] : [[s.item, state === 'filled' ? readSlotCount(img, f, s).value : state]]
+    })
+    expect(got).toEqual([
+      ['Omen of Greater Exaltation', 1],
+      ['Omen of Whittling', 1]
+    ])
+  })
+
+  it('o espaço deitado do Head of the King tem o dobro da largura', () => {
+    const f = findStashTab(ritual, 1)!
+    const wide = slotRect(f, RITUAL_TAB.find((s) => s.item === 'Head of the King')!)
+    expect(wide.width / wide.height).toBe(2)
+    expect(stateOf(paint(ritual, wide, [3, 3, 29]), f, RITUAL_TAB[1])).toBe('filled')
   })
 })
 
