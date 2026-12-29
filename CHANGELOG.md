@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.39.1
+
+- **Combinações da Expedição completas.** O Ctrl+Shift+D deixava algumas opções sem preço, como Chaos Orb, Regal Orb e Blazing Flux. Agora ele lê todas as opções da lista, onde quer que o mouse esteja.
+- **Quantidade certa.** Uma única Lesser Robust Rune podia ser lida como 17 e ganhar a estrela de melhor opção por engano.
+- **Aviso de "sem preço" em inglês.** Com o jogo em inglês, um item reconhecido que não tem preço agora mostra "sem preço", como já acontecia em português.
+
 ## 0.39.0
 
 - **Link nos custos do lote.** Clique no ícone de corrente ao lado de um custo e cole o endereço de uma página, como a busca no trade em que você comprou as tabuletas. Depois é só clicar em "Abrir" para voltar a ela no navegador. Duplicar o lote leva os links junto.

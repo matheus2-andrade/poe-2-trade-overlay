@@ -5,7 +5,9 @@ import { createWorker } from 'tesseract.js'
 import { describe, expect, it } from 'vitest'
 import { isGemLine, matchGemLine, missingGemLevel, rewardGem } from '../src/shared/gems'
 import { parseItemText } from '../src/shared/itemText'
+import type { Img } from '../src/shared/stashTab'
 import { buildTradeQuery } from '../src/shared/tradeQuery'
+import { cropName, findChoiceNames } from '../src/shared/choiceRows'
 import { binarize, foldText, ScreenMatcher, type NameCandidate, type OcrLine } from '../src/shared/screenMatch'
 
 const runes: NameCandidate[] = [
@@ -189,4 +191,63 @@ describe('OCR de verdade nos prints do Matheus', () => {
     ])
     for (const g of found) expect(Math.abs(g.match.bbox.x1 - 514)).toBeLessThan(15)
   }, 60_000)
+})
+
+describe('combinações da Expedição, um nome por vez', () => {
+  const names = (list: string[]): NameCandidate[] => list.map((en) => ({ display: en, en }))
+  const all = [
+    ...runes,
+    ...names(['Orb of Alchemy', 'Chaos Orb', 'Greater Chaos Orb', 'Runic Alloy', 'Regal Orb', 'Greater Regal Orb', 'Blazing Flux', 'Lesser Robust Rune', 'Robust Rune', 'Lesser Desert Rune', 'Desert Rune', "Blacksmith's Whetstone"])
+  ]
+  const load = (file: string): Img => ({ ...PNG.sync.read(readFileSync(join(__dirname, 'fixtures', file))), order: 'rgba' })
+
+  async function readNames(file: string): Promise<OcrLine[]> {
+    const img = load(file)
+    const worker = await createWorker('por', 1, {
+      langPath: join(__dirname, '../node_modules/@tesseract.js-data/por/4.0.0'),
+      cachePath: join(__dirname, '../.cache/ocr'),
+      gzip: true
+    })
+    try {
+      const lines: OcrLine[] = []
+      for (const bbox of findChoiceNames(img, 1)) {
+        const crop = cropName(img, bbox, 1)
+        const png = new PNG({ width: crop.width, height: crop.height })
+        png.data = Buffer.from(crop.data)
+        lines.push({ text: (await worker.recognize(PNG.sync.write(png))).data.text.trim(), bbox })
+      }
+      return lines
+    } finally {
+      await worker.terminate()
+    }
+  }
+
+  it.each([
+    ['combinacoes-en.png', [['Orb of Alchemy', 1], ['Chaos Orb', 1], ['Exalted Orb', 2], ['Runic Alloy', 1], ['Regal Orb', 1], ['Exalted Orb', 1]]],
+    // Blazing Flux tem os símbolos numa linha e o nome na de baixo.
+    ['combinacoes-fluxo-en.png', [['Blazing Flux', 1], ['Lesser Robust Rune', 1], ['Lesser Desert Rune', 1], ["Blacksmith's Whetstone", 2]]],
+    ['runas-pt.png', expected.map((en) => [en, 1])]
+  ])('lê todas as opções e quantidades de %s', async (file, want) => {
+    const found = new ScreenMatcher(all).matchLines(await readNames(file))
+    expect(found.map((m) => [m.candidate.en, m.quantity])).toEqual(want)
+    for (const m of found) expect(Math.abs(m.bbox.x1 - 536)).toBeLessThan(5)
+  })
+
+  it('lê as gemas com os símbolos em cima do nome', async () => {
+    const found = (await readNames('gemas-pt.png')).map((l) => l.text)
+    expect(found).toEqual([
+      'Nível da Habilidade 20: Céu em Queda',
+      'Nível da Habilidade 20: Cascata Triskelion',
+      'Nível da Habilidade 20: Alívio Rúnico',
+      'Nível da Habilidade 20: Fluxos Energéticos',
+      'Nível da Habilidade 20: Troca de Ânimo',
+      'Reforço: Runas Curativas',
+      'Habilidade: Céu em Queda'
+    ])
+  })
+
+  it('não confunde outras telas com a de combinações', () => {
+    for (const f of ['ritual-inventario-pt.png', 'espolios-pt.png', 'poco-das-almas-pt.png', 'aba-especiais-pt.png', 'aba-moedas-pt.png', 'inventario-cheio-pt.png'])
+      expect(findChoiceNames(load(f), 1)).toEqual([])
+  })
 })

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { createWorker, type Worker } from 'tesseract.js'
 import { isGemLine } from '../shared/gems'
-import type { OcrLine } from '../shared/screenMatch'
+import type { Box, OcrLine } from '../shared/screenMatch'
 
 /** Confiança mínima de uma linha que começa com "Habilidade:", "Reforço:" etc. */
 const GEM_CONFIDENCE = 20
@@ -55,6 +55,13 @@ export class Ocr {
       }
     }
     return lines
+  }
+
+  /** Lê um nome por recorte (ver choiceRows.ts); cada linha fica na posição do recorte. */
+  async readNames(names: { png: Buffer; bbox: Box }[]): Promise<OcrLine[]> {
+    const out: OcrLine[] = []
+    for (const { png, bbox } of names) out.push({ text: (await this.read(png, 0)).map((l) => l.text).join(' '), bbox })
+    return out
   }
 
   async stop(): Promise<void> {
