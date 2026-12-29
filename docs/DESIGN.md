@@ -28,6 +28,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 | Bom | `--good` | `#8fd0a5` |
 | Aviso, parcial | `--warn` | `#f0b35e` |
 | Erro, prejuízo | `--bad` | `#f59a8b` |
+| Fundo do selo de perda | `--bad-soft` | `#42292b` |
 | Divine | `--div` | `#ffd35c` |
 | Caos | `--caos` | `#7fe0c0` |
 | Exalted | `--ex` | `#b7c7e0` |
@@ -64,6 +65,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Botão só com ícone:** classe `icon`, 30 × 30, com um SVG de 18 px como os de `NavIcon.tsx`. Nada de caractere de texto como desenho: ele não fica centralizado.
 - **Liga e desliga:** a chave (`input type="checkbox"` dentro de `.row`). Escolha entre poucas opções: `.choice`. Muitas: `select`.
 - **Editar um item da tabela:** o nome, num botão `link`, abre um `<dialog>` com os campos, que valem na hora, e um botão Pronto. Para vários de uma vez, caixas na primeira coluna e a `.marked-bar` embaixo. O que foge do normal aparece em `--dim` sob o nome, sem coluna nova.
+- **Selo de situação:** `.mark` ao lado do nome, com ícone e texto, só para o que muda como se lê a linha inteira, como "Perdido" (`.mark.bad`). No máximo um por linha; detalhe continua em `--dim`.
 - **Dois modos na mesma janela:** um `.choice` no cabeçalho, com o modo de sempre primeiro. Trocar de modo não apaga o que foi marcado nem gasta busca.
 - **Comparar com o item do jogador:** cada diferença inteira, sem quebrar no meio de outra, em `--good` ou `--bad`, sempre com "Ganha", "Perde" ou o sinal (+ ou −). Os atributos pedidos vêm primeiro.
 - **Salvar:** a mudança vale ao sair do campo ou com Enter, sem botão Salvar. Criar algo novo é diferente: a página termina com Cancelar e o botão principal ("Criar lote"), e nada é gravado antes dele.

@@ -2,6 +2,10 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.40.1
+
+- **Mapa perdido mais visível.** No histórico, o mapa perdido agora tem um selo vermelho com uma caveira ao lado do nome, no lugar do texto cinza.
+
 ## 0.40.0
 
 - **Tecla para esconder os preços.** Em Configurações, no grupo Atalhos, escolha uma tecla que some com os preços na hora, como o Esc. Pode ser uma tecla só, como uma letra ou o espaço. Vem sem tecla.

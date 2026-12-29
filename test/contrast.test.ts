@@ -22,6 +22,9 @@ describe('contraste das cores', () => {
   it.each(['text', 'dim', 'brand-text', 'good', 'warn', 'bad'])('%s em todos os fundos da janela', (name) => {
     for (const bg of ['side', 'bg', 'raised', 'hover', 'sunken']) expect(contrast(color(name), color(bg))).toBeGreaterThanOrEqual(4.5)
   })
+  it('selo de mapa perdido', () => {
+    expect(contrast(color('bad'), color('bad-soft'))).toBeGreaterThanOrEqual(4.5)
+  })
   it('texto branco nos botões', () => {
     for (const bg of ['brand', 'brand-hover']) expect(contrast('#ffffff', color(bg))).toBeGreaterThanOrEqual(4.5)
   })
