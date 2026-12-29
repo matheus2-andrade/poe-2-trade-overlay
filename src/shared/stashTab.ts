@@ -457,15 +457,21 @@ type Near = (x: number, y: number) => Rect | undefined
 
 /** Quadrado com o canto a até `tol` de um ponto, sem percorrer a lista: esta busca se repete milhões de vezes. */
 function nearestSquare(img: Img, squares: Rect[], tol: number): Near {
-  const at = new Int16Array(img.width * img.height)
-  squares.forEach((s, i) => {
-    for (let y = Math.max(0, Math.round(s.y - tol)); y <= Math.min(img.height - 1, Math.round(s.y + tol)); y++) {
-      for (let x = Math.max(0, Math.round(s.x - tol)); x <= Math.min(img.width - 1, Math.round(s.x + tol)); x++) at[y * img.width + x] ||= i + 1
-    }
-  })
+  // Casas do tamanho da tolerância toda: o canto procurado só pode estar na casa do ponto ou nas vizinhas.
+  const cell = 2 * tol
+  const cols = Math.ceil(img.width / cell) + 3
+  const rows = Math.ceil(img.height / cell) + 3
+  const at = new Int16Array(cols * rows)
+  squares.forEach((s, i) => (at[(Math.floor(s.y / cell) + 1) * cols + Math.floor(s.x / cell) + 1] ||= i + 1))
   return (x, y) => {
-    const [px, py] = [Math.round(x), Math.round(y)]
-    return px < 0 || py < 0 || px >= img.width || py >= img.height ? undefined : squares[at[py * img.width + px] - 1]
+    const col = Math.floor((x - tol) / cell) + 1
+    const row = Math.floor((y - tol) / cell) + 1
+    if (col < 0 || row < 0 || col + 1 >= cols || row + 1 >= rows) return undefined
+    for (let k = 0; k < 4; k++) {
+      const s = squares[at[(row + (k >> 1)) * cols + col + (k & 1)] - 1]
+      if (s && Math.abs(s.x - x) <= tol && Math.abs(s.y - y) <= tol) return s
+    }
+    return undefined
   }
 }
 

@@ -297,8 +297,9 @@ describe('aba da Expedição do baú', () => {
   })
 
   it.each([0.83, 0.9, 1.33, 2])('lê em outra resolução (%s×), e os milhares nunca viram dezenas', (k) => {
-    expect([36000, null]).toContain(readExpedition(resize(expedition, k)).Verisium)
-    expect({ ...readExpedition(resize(expedition, k)), Verisium: 36000 }).toEqual(expected)
+    const got = readExpedition(resize(expedition, k))
+    expect([36000, null]).toContain(got.Verisium)
+    expect({ ...got, Verisium: 36000 }).toEqual(expected)
   })
 
   it('soma os milhares e marca a pilha como aproximada', () => {
