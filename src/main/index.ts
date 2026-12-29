@@ -15,7 +15,7 @@ import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMat
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, rankUncut, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
-import { batchOf, changeMaps, costPerMap, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
+import { batchOf, changeMaps, costOf, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
 import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
@@ -571,7 +571,7 @@ function readInventoryView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnap
   if (during) {
     void maps.set(during.log).catch((err) => console.error('Falha ao salvar os mapas', err))
     const map = during.log.maps[0]
-    const cost = costPerMap(batchOf(during.log, map), currentRates())
+    const cost = costOf(during.log, map, currentRates())
     const net = during.exalted - cost
     line = `Mapa ${map.number}: ${net < 0 ? '−' : '+'}${stackText(Math.abs(net), currentRates())}${cost ? ', já sem o custo' : ''}${during.partial ? ' (parcial)' : ''}`
   }

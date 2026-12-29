@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { withCostIds } from '../shared/mapBatch'
 import { EMPTY_LOG, type MapLog } from '../shared/mapSession'
 
 /** Histórico de lucro por mapa, guardado em maps.json. */
@@ -16,7 +17,7 @@ export class MapStore {
       const saved = JSON.parse(await readFile(this.file, 'utf8')) as MapLog
       if (Array.isArray(saved.maps)) {
         // Até a 0.28 o arquivo não tinha lotes.
-        this.value = { start: saved.start ?? null, maps: saved.maps, batches: saved.batches ?? [], activeBatch: saved.activeBatch ?? null }
+        this.value = { start: saved.start ?? null, maps: saved.maps, batches: withCostIds(saved.batches ?? []), activeBatch: saved.activeBatch ?? null }
       }
     } catch {
       this.value = EMPTY_LOG
