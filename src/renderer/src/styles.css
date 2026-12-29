@@ -26,6 +26,7 @@
   --good: #8fd0a5;
   --warn: #f0b35e;
   --bad: #f59a8b;
+  --bad-soft: #42292b;
   --div: #ffd35c;
   --caos: #7fe0c0;
   --ex: #b7c7e0;
@@ -177,6 +178,10 @@ kbd { display: inline-block; min-width: 25px; margin: 0 3px; padding: 1px 7px; b
 .maps td.wide { white-space: nowrap; }
 .maps .check { width: 30px; padding-right: 0; }
 .maps .check input { display: block; width: 16px; height: 16px; margin: 0; }
+/* Situação de uma linha da tabela, ao lado do nome. */
+.mark { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border-radius: 4px; font-size: 14px; font-weight: 550; line-height: 1.45; white-space: nowrap; }
+.mark.bad { background: var(--bad-soft); color: var(--bad); }
+.map-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .map-about { color: var(--dim); font-size: 14px; line-height: 1.25; }
 .marked-bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 12px; background: var(--hover); border: 1px solid var(--line); border-radius: 8px; }
 .marked-bar span { flex: 1; }

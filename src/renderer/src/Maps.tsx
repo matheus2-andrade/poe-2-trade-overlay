@@ -411,7 +411,20 @@ function BatchOptions({ log }: { log: MapLog }): React.JSX.Element {
 /** O que muda a conta deste mapa e não aparece nas colunas. */
 function tags(log: MapLog, m: MapRecord): string {
   const skipped = (batchOf(log, m)?.costs ?? []).flatMap((c, i) => (m.skip?.includes(c.id) ? [c.label || `custo ${i + 1}`] : []))
-  return [m.lost ? 'perdido' : '', skipped.length ? `não gastou ${skipped.join(', ')}` : '', m.extra ? `${m.extra.amount > 0 ? 'ganho' : 'gasto'} extra` : ''].filter(Boolean).join(' · ')
+  return [skipped.length ? `não gastou ${skipped.join(', ')}` : '', m.extra ? `${m.extra.amount > 0 ? 'ganho' : 'gasto'} extra` : ''].filter(Boolean).join(' · ')
+}
+
+/** Caveira e texto: o mapa perdido se acha de relance, sem depender só da cor. */
+function Lost(): React.JSX.Element {
+  return (
+    <span className="mark bad" title="Você morreu e não deu para voltar. O custo conta na média.">
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10 2.2a7 7 0 0 0-4.2 12.6v3h8.4v-3A7 7 0 0 0 10 2.2zM10 15.2v2.6" />
+        <path d="M7.3 8.2a1.7 1.7 0 1 0 .01 0zM12.7 8.2a1.7 1.7 0 1 0 .01 0z" fill="currentColor" stroke="none" />
+      </svg>
+      Perdido
+    </span>
+  )
 }
 
 type HistoryProps = Pick<Props, 'log' | 'snap' | 'names'> & { maps: MapRecord[]; rates: Rates; inBatch?: boolean }
@@ -461,11 +474,16 @@ function History({ log, maps, rates, snap, names, inBatch }: HistoryProps): Reac
                   <input type="checkbox" aria-label={`Marcar o mapa ${m.number}`} checked={marked.has(m.number)} onChange={(e) => mark(m.number, e.target.checked)} />
                 </td>
                 <td>
-                  <button className="link" onClick={() => setEditing([m.number])}>
-                    {m.name ?? `Mapa ${m.number}`}
-                  </button>
-                  {m.name && <span className="dim"> {m.number}</span>}
-                  {running && ' (em andamento)'}
+                  <div className="map-name">
+                    <span>
+                      <button className="link" onClick={() => setEditing([m.number])}>
+                        {m.name ?? `Mapa ${m.number}`}
+                      </button>
+                      {m.name && <span className="dim"> {m.number}</span>}
+                      {running && ' (em andamento)'}
+                    </span>
+                    {m.lost && <Lost />}
+                  </div>
                   {about && <div className="map-about">{about}</div>}
                 </td>
                 <td className="wide">{fmtDate(m.startedAt)}</td>
