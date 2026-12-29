@@ -60,6 +60,7 @@ jobs:
           Get-Content $out -Encoding utf8
           $r = Get-Content $out -Encoding utf8 | ConvertFrom-Json
           if (-not $r.ok) { throw 'O autoteste dos atalhos falhou' }
+          if (-not ($r.notified.supported -and $r.notified.before -and $r.notified.kept)) { throw 'O aviso de atualização tirou o jogo da frente' }
           $end = 'área de transferência: guardado'
           $want = @{
             chat = @('F5', 'ENTER', 'Ctrl+A', 'Ctrl+V', '/hideout', 'ENTER', $end)

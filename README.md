@@ -148,7 +148,7 @@ O app abre junto com o Windows e fica na bandeja, sem mostrar a janela. Vem liga
 
 ### Checar atualizações
 
-O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e avisa que tem versão nova, com o que mudou desde a versão instalada. Dá para atualizar na hora ou adiar para o dia seguinte; nada é instalado sem o clique. Ao atualizar, o app fecha, instala sem mostrar o instalador e abre de novo. Com a janela na bandeja, o aviso vem pelo Windows, e nunca durante o jogo. Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
+O app procura versões novas ao abrir e a cada 3 horas, baixa em segundo plano e avisa que tem versão nova, com o que mudou desde a versão instalada. Dá para atualizar na hora ou adiar para o dia seguinte; nada é instalado sem o clique. Ao atualizar, o app fecha, instala sem mostrar o instalador e abre de novo. Fora da janela, o aviso vem pelo Windows, sem som, e nunca durante o jogo: ele espera o jogador sair da partida. Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.
 
 O texto do aviso sai do `CHANGELOG.md`: a cada versão, escreva as novidades nele ao subir o número no `package.json` (um teste confere).
 

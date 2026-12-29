@@ -15,6 +15,14 @@ import { UpdateDialog } from './UpdateDialog'
 
 const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', settings: 'Configurações' }
 
+/** Escrevendo num campo ou com um quadro aberto, um Enter cairia no botão de atualizar. */
+function busy(): boolean {
+  if (!document.hasFocus()) return false
+  const el = document.activeElement
+  const typing = (el instanceof HTMLInputElement && el.type !== 'checkbox') || el instanceof HTMLTextAreaElement
+  return (typing && el.value !== '') || el instanceof HTMLSelectElement || !!document.querySelector('dialog[open], :popover-open')
+}
+
 export function App(): React.JSX.Element {
   const [tab, setTab] = useState<TabId>('prices')
   const [state, setState] = useState<PriceState | null>(null)
@@ -52,9 +60,11 @@ export function App(): React.JSX.Element {
     const tick = (): void => setNow(Date.now())
     const timer = setInterval(tick, 5 * 60_000)
     window.addEventListener('focus', tick)
+    window.addEventListener('blur', tick)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', tick)
+      window.removeEventListener('blur', tick)
     }
   }, [])
 
@@ -63,11 +73,19 @@ export function App(): React.JSX.Element {
   const save = async (patch: Partial<Settings>): Promise<void> => setSettings(await window.overlay.setSettings(patch))
 
   const ready = update.state === 'ready' ? update : null
-  const asking = ready && settings && (showNotes || !isSnoozed(settings.updateSnooze, ready.version, now))
+  const due = !!ready && !!settings && !isSnoozed(settings.updateSnooze, ready.version, now)
+  // As novidades abrem sozinhas, mas esperam quem está no meio de algo; até lá, a faixa já mostra a versão.
+  useEffect(() => {
+    if (due && !busy()) setShowNotes(true)
+  }, [due, now])
+  const asking = ready && settings && showNotes
   const postpone = (version: string): void => {
     setShowNotes(false)
     setNow(Date.now())
-    void save({ updateSnooze: { version, until: Date.now() + SNOOZE_MS } })
+    const updateSnooze = { version, until: Date.now() + SNOOZE_MS }
+    // Já vale aqui, sem esperar a gravação: senão o quadro abriria de novo.
+    setSettings((s) => s && { ...s, updateSnooze })
+    void save({ updateSnooze })
   }
 
   return (

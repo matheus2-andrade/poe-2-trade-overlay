@@ -22,6 +22,7 @@ import { sanitizeRing } from '../shared/ring'
 import { isSnoozed } from '../shared/changelog'
 import { DEFAULT_QUICK, itemPage, normalizeHotkey, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
+import { CHECK_EVERY_MS, LOOK_EVERY_MS, UpdateNotice } from '../shared/updateNotice'
 import { hasHiddenMod, optionTemplates, readOption, withOption } from '../shared/well'
 import { findWellOptions, optionPixels } from '../shared/wellScreen'
 import type { UpgradeResult, UpgradeSearch } from '../shared/upgrade'
@@ -64,6 +65,7 @@ const prices = new PriceService({
 })
 
 const updater = new Updater()
+const notice = new UpdateNotice()
 const popup = new PricePopup()
 const adjustWindow = new AdjustWindow()
 
@@ -831,7 +833,20 @@ async function quickSelfTest(output: string): Promise<void> {
     const shown = screenOverlay.visible
     // Uma tecla solta esconde os preços, chega ao jogo e deixa o anel.
     const hide = [`preços: ${shown}`, ...(await press('Path of Exile 2', UiohookKey.Q)), `preços: ${screenOverlay.visible}`, `anel: ${ringOverlay.visible}`]
+    // O aviso de versão nova não pode tirar o jogo da frente nem minimizar a janela dele.
+    game.setTitle('Path of Exile 2')
+    await wait(300)
+    const before = gameInFront()
+    showNotice('0.0.0')
+    const during: boolean[] = []
+    for (let i = 0; i < 12; i++) {
+      await wait(500)
+      during.push(gameInFront() && game.isFocused() && !game.isMinimized())
+    }
+    updateNotice?.close()
+    const notified = { supported: Notification.isSupported(), before, kept: during.every(Boolean) }
     const out = {
+      notified,
       ringOn,
       hide,
       chat: await press('Path of Exile 2', UiohookKey.F5),
@@ -972,11 +987,21 @@ function showWindow(): void {
   win!.focus()
 }
 
-/** Com a janela na bandeja, um aviso do Windows leva até as novidades. Durante o jogo, elas esperam a janela ser aberta. */
-function notifyUpdate(version: string): void {
-  if (win?.isVisible() || isSnoozed(settings.get().updateSnooze, version, Date.now())) return
-  if (!Notification.isSupported() || (process.platform === 'win32' && gameInFront())) return
-  updateNotice = new Notification({ title: `Vaalet ${version} está pronto`, body: 'Clique para ver o que mudou.' })
+/** Durante o jogo, nada aparece: o aviso do Windows espera o jogador sair dele. Um clique leva até as novidades. */
+function lookForNotice(): void {
+  if (updater.state.state !== 'ready') return
+  const { version } = updater.state
+  const now = notice.look(version, {
+    playing: gameInFront() || adjustWindow.focused,
+    inApp: win?.isFocused() ?? false,
+    snoozed: isSnoozed(settings.get().updateSnooze, version, Date.now())
+  })
+  if (now) showNotice(version)
+}
+
+function showNotice(version: string): void {
+  if (!Notification.isSupported()) return
+  updateNotice = new Notification({ title: `Vaalet ${version} está pronto`, body: 'Clique para ver o que mudou.', silent: true })
   updateNotice.on('click', showWindow)
   updateNotice.show()
 }
@@ -1056,7 +1081,6 @@ function registerIpc(): void {
   })
   updater.on('state', (state: UpdateState) => {
     win?.webContents.send('update:state', state)
-    if (state.state === 'ready') notifyUpdate(state.version)
   })
 }
 
@@ -1103,9 +1127,10 @@ if (quickTest >= 0) {
       // Dados do trade (tradução e mods) ficam prontos antes do primeiro atalho.
       void loadNames()
       void trade.ensureData('en').catch(() => undefined)
-      // Procura atualização ao abrir e a cada 6 horas.
+      // Procura atualização ao abrir e de tempos em tempos durante o uso.
       setTimeout(() => void updater.check(), 10_000)
-      setInterval(() => void updater.check(), 6 * 60 * 60_000)
+      setInterval(() => void updater.check(), CHECK_EVERY_MS)
+      setInterval(lookForNotice, LOOK_EVERY_MS)
     })
     try {
       quickKeys.listen()

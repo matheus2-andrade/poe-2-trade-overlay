@@ -81,7 +81,8 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Apagar:** o componente `Confirm` abre um quadro preso ao botão, sem cobrir a linha nem encostar nos campos. A pergunta leva o nome do que sai, a frase de baixo diz o que se perde, e os botões ficam à direita: `ghost` para cancelar, que recebe o foco, e por último `danger` (contorno em `--bad`) com a ação por extenso, nunca "Sim". Esc ou um clique fora cancela. Nada salvo sai com um clique só; linha em branco e filtro de busca podem sair direto.
 - **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo ou edita um item de uma tabela. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
 - **Aberto pelo Windows:** ao ligar o computador, o app vai direto para a bandeja, sem janela.
-- **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
+- **Fora da janela:** aviso do Windows, uma vez, sem som e só sem o jogo na frente. O que aconteceu durante a partida espera o jogador sair dela (`src/shared/updateNotice.ts`).
+- **Quadro que abre sozinho:** nunca enquanto a pessoa escreve num campo ou tem outro quadro aberto. A faixa `.banner` avisa até lá.
 
 ## Instalador
 

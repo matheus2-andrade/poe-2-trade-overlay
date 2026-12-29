@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.41.0
+
+- **Aviso de atualização durante o uso.** O app agora procura versão nova a cada 3 horas enquanto está aberto. Se achar uma no meio da partida, espera você sair do jogo para mostrar o aviso do Windows, sem som e sem trocar de janela.
+- **Sem interromper o que você faz no app.** Se você estiver escrevendo num campo, as novidades esperam você terminar, e uma faixa no alto mostra que a versão está pronta.
+
 ## 0.40.1
 
 - **Mapa perdido mais visível.** No histórico, o mapa perdido agora tem um selo vermelho com uma caveira ao lado do nome, no lugar do texto cinza.
