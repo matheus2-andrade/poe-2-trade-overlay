@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        s: [app, site, site2]
+        s: [lista]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
