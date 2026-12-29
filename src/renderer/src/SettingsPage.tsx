@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { hotkeyOwner } from '../../shared/quick'
 import type { League, Settings } from '../../shared/types'
+import { Hotkey } from './Quick'
 
 interface Props {
   settings: Settings
@@ -27,6 +29,18 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
           </Row>
           <Row label="Letra do começo e fim de mapa" help={`Ctrl+Shift+${settings.mapKey}. Precisa ser diferente da letra dos preços.`}>
             {(id) => <Field id={id} letter value={settings.mapKey} commit={(v) => save({ mapKey: v })} />}
+          </Row>
+          <Row label="Esconder os preços" help="Some com eles na hora, como o Esc. Pode ser uma tecla só, e ela continua fazendo o que já faz no jogo.">
+            {(id) => (
+              <Hotkey
+                id={id}
+                single
+                label="esconder os preços"
+                value={settings.hideKey}
+                commit={(hideKey) => void save({ hideKey })}
+                owner={(k) => hotkeyOwner(k, settings, settings.quick)}
+              />
+            )}
           </Row>
           <Row label="Tempo do preço na tela" help="De 2 a 60 segundos. As leituras de tela inteira ficam o dobro, com mínimo de 12.">
             {(id) => <Field id={id} type="number" unit="s" value={String(settings.popupSeconds)} commit={(v) => save({ popupSeconds: Number(v) })} />}

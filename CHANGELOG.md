@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.40.0
+
+- **Tecla para esconder os preços.** Em Configurações, no grupo Atalhos, escolha uma tecla que some com os preços na hora, como o Esc. Pode ser uma tecla só, como uma letra ou o espaço. Vem sem tecla.
+- **Esconder no meio da leitura.** Se você esconder os preços enquanto o app ainda lê a tela ou busca o item, eles não aparecem mais depois.
+
 ## 0.39.0
 
 - **Link nos custos do lote.** Clique no ícone de corrente ao lado de um custo e cole o endereço de uma página, como a busca no trade em que você comprou as tabuletas. Depois é só clicar em "Abrir" para voltar a ela no navegador. Duplicar o lote leva os links junto.

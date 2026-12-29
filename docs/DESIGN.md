@@ -102,6 +102,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - Animação só para mostrar mudança de estado, até 0,15 s.
 - Tudo funciona pelo teclado, com o foco visível (`--brand-text`). Botão só com ícone leva `aria-label`.
 - Atalho novo ou mudado também entra em `src/shared/commands.ts`.
+- Campo de atalho é o componente `Hotkey`. Tecla solta (`single`) só para ação que não envia nada ao jogo, porque a tecla continua chegando a ele.
 
 ## Textos
 

@@ -95,7 +95,7 @@ export function Text(p: { id?: string; label: string; value: string; placeholder
 }
 
 /** Clique e aperte o atalho. Apagar tira o atalho; Esc desiste. */
-export function Hotkey(p: { label: string; value: string; commit: (hotkey: string) => void; owner: (hotkey: string) => string | null }): React.JSX.Element {
+export function Hotkey(p: { label: string; value: string; commit: (hotkey: string) => void; owner: (hotkey: string) => string | null; id?: string; single?: boolean }): React.JSX.Element {
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
   const onKeyDown = (e: React.KeyboardEvent): void => {
@@ -107,10 +107,10 @@ export function Hotkey(p: { label: string; value: string; commit: (hotkey: strin
       return p.commit('')
     }
     if (['Control', 'Shift', 'Alt', 'AltGraph', 'Meta'].includes(e.key)) return
-    const hotkey = hotkeyFromPress({ code: e.code, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey })
-    if (!hotkey) return setProblem('Use F1 a F12, ou Ctrl ou Alt com letra ou número.')
+    const hotkey = hotkeyFromPress({ code: e.code, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }, p.single)
+    if (!hotkey) return setProblem(p.single ? 'Use uma letra, um número, espaço ou F1 a F12.' : 'Use F1 a F12, ou Ctrl ou Alt com letra ou número.')
     const owner = hotkey === p.value ? null : p.owner(hotkey)
-    if (owner) return setProblem(`${hotkey} já é de ${owner}.`)
+    if (owner) return setProblem(`${hotkey} já está em uso: ${owner}.`)
     setReading(false)
     setProblem('')
     p.commit(hotkey)
@@ -118,6 +118,7 @@ export function Hotkey(p: { label: string; value: string; commit: (hotkey: strin
   return (
     <span className="hotkey">
       <button
+        id={p.id}
         className="ghost"
         aria-label={`Atalho de ${p.label}: ${p.value || 'nenhum'}`}
         onClick={() => {

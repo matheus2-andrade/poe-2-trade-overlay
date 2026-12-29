@@ -67,6 +67,7 @@ jobs:
             same = @('Ctrl+Alt+F', 'Ctrl+C', 'Ctrl+F', 'Ctrl+V', '"Divine Orb"', 'ENTER', $end)
             outside = @('F5', $end)
             ringOn = @('F6', $end, 'anel: true')
+            hide = @('preços: true', 'Q', $end, 'preços: false', 'anel: true')
             ringOutside = @('anel: false')
             ringAgain = @('F5', 'anel: true')
             ringOff = @('F6', $end, 'anel: false')

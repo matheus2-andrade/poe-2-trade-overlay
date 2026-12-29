@@ -36,3 +36,12 @@ it('abrir na inicialização vem ligado, também para quem já tinha o app, e fi
   await store.set({ openAtLogin: false })
   expect((await new SettingsStore(file).load()).openAtLogin).toBe(false)
 })
+
+it('a tecla de esconder os preços vem vazia, fica salva e dá para tirar', async () => {
+  const file = await tempFile()
+  const store = new SettingsStore(file)
+  expect((await store.load()).hideKey).toBe('')
+  await store.set({ hideKey: 'Q' })
+  expect((await new SettingsStore(file).load()).hideKey).toBe('Q')
+  expect((await store.set({ hideKey: '' })).hideKey).toBe('')
+})
