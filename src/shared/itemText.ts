@@ -67,6 +67,9 @@ const DEFENCE_LABELS: ['ar' | 'ev' | 'es', RegExp][] = [
   ['ev', /^(?:Evasion Rating|Evasion|Evasão):\s*([\d.,]+)/],
   ['es', /^(?:Energy Shield|Escudo de Energia):\s*([\d.,]+)/i]
 ]
+/** Arma ou armadura. Os dois-pontos importam: em português, "Armadura aumentada em 15%" é um mod, que amuletos, anéis e joias também têm. */
+const OWN_PROPERTY =
+  /^(Physical Damage|Dano Físico|Attacks per Second|Ataques por Segundo|Armour|Armadura|Evasion Rating|Evasão|Energy Shield|Escudo de Energia|Chance to Block|Block Chance|Chance de Bloqueio)(\s*\([^)]*\))?:/i
 /** Qualidade ou soquete a mais no nome da base: antes dela em inglês, depois em português. */
 const SUPERIOR = /^(Superior|Exceptional) | (Superior(es)?|Excepciona(l|is))$/
 
@@ -104,9 +107,7 @@ export function parseItemText(text: string): ParsedItem | null {
   // Mantém os separadores (como '--------'): na cópia detalhada eles fecham o bloco de cada cabeçalho.
   const body = headerEnd < 0 ? [] : lines.slice(headerEnd + 1).filter(Boolean).map((l) => (SEP.test(l) ? '--------' : l))
 
-  const hasLocalMods = body.some((l) =>
-    /^(Physical Damage|Dano Físico|Armour|Armadura|Evasion Rating|Evasão|Energy Shield|Escudo de Energia|Chance to Block|Chance de Bloqueio)\b/i.test(l)
-  )
+  const hasLocalMods = body.some((l) => OWN_PROPERTY.test(l))
 
   return {
     itemClass,
