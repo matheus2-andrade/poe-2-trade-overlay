@@ -73,6 +73,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Erro:** o que houve e o que ainda funciona, numa faixa `.banner`. Sem código de erro solto.
 - **Apagar:** pergunta no próprio lugar, com `danger` (contorno em `--bad`) para apagar e `ghost` para cancelar, que recebe o foco.
 - **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
+- **Aberto pelo Windows:** ao ligar o computador, o app vai direto para a bandeja, sem janela.
 - **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
 
 ## Instalador

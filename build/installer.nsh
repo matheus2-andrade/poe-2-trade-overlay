@@ -188,6 +188,14 @@
     !insertmacro _CHECK_APP_RUNNING
   !macroend
 
+  # Tira o app da inicialização do Windows. Numa atualização, fica como a pessoa deixou.
+  !macro customUnInstall
+    ${IfNot} ${isUpdated}
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Vaalet"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Vaalet"
+    ${EndIf}
+  !macroend
+
   !macro customUninstallPage
     !define MUI_FINISHPAGE_TITLE "Vaalet removido"
     !define MUI_FINISHPAGE_TEXT "O Vaalet foi removido deste computador."
