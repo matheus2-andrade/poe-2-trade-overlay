@@ -30,6 +30,8 @@ export interface ParsedItem {
   itemLevel?: number
   /** Soquetes de runa. */
   sockets?: number
+  /** Só nas tábuas (Precursor Tablets): em quantos mapas ainda dá para usar. */
+  uses?: number
   /** Dano médio por golpe e ataques por segundo. */
   weapon?: { physical: number; other: number; speed: number }
   defences?: { ar?: number; ev?: number; es?: number }
@@ -56,6 +58,8 @@ const QUALITY_LABEL = /^(Quality|Qualidade)[^:]*:\s*\+?(\d+)/
 /** "Sem Identificação (Nível 3)": o nível aparece em alguns itens do fim do jogo. */
 const UNIDENTIFIED = /^(Unidentified|Sem Identificação|Não Identificad[oa])(\s*\((Tier|Nível)\s*\d+\))?$/i
 const SOCKETS_LABEL = /^(Sockets|Soquetes?|Encaixes?|Engastes?)[^:]*:\s*((?:[A-Z]\s*)+)$/
+/** "10 uses remaining", "Restam 10 utilizações", "Resta 1 utilização". */
+const USES = /(\d+) uses? remaining|Restam? (\d+) utiliza/i
 const DAMAGE_LABEL = /^(Dano [^:]+|[^:]+ Damage):\s*(\d.*)$/
 const SPEED_LABEL = /^(Attacks per Second|Ataques por Segundo):\s*(\d+(?:[.,]\d+)?)/
 const DEFENCE_LABELS: ['ar' | 'ev' | 'es', RegExp][] = [
@@ -123,12 +127,13 @@ export function parseItemText(text: string): ParsedItem | null {
 }
 
 /** Propriedades de arma e armadura que pesam no preço. */
-function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' | 'itemLevel' | 'sockets' | 'weapon' | 'defences'> {
+function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' | 'itemLevel' | 'sockets' | 'uses' | 'weapon' | 'defences'> {
   const first = (re: RegExp): RegExpExecArray | undefined => body.map((l) => re.exec(l)).find((m) => m !== null) ?? undefined
   const quality = first(QUALITY_LABEL)
   const sockets = first(SOCKETS_LABEL)
   const itemLevel = first(ITEM_LEVEL_LABEL)
   const speed = first(SPEED_LABEL)
+  const uses = first(USES)
   let physical = 0
   let other = 0
   for (const l of body) {
@@ -149,6 +154,7 @@ function equipment(body: string[]): Pick<ParsedItem, 'quality' | 'unidentified' 
     itemLevel: itemLevel ? parseInt(itemLevel[2], 10) : undefined,
     unidentified: body.some((l) => UNIDENTIFIED.test(l)) || undefined,
     sockets: sockets ? sockets[2].replace(/\s/g, '').length : undefined,
+    uses: uses ? parseInt(uses[1] ?? uses[2], 10) : undefined,
     weapon: speed && physical + other > 0 ? { physical, other, speed: parseFloat(speed[2].replace(',', '.')) } : undefined,
     defences: Object.keys(defences).length ? defences : undefined
   }

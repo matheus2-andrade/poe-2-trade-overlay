@@ -18,6 +18,8 @@ export interface Feature {
   exact?: boolean
   /** Quanto menor, melhor (requisitos, custo, dano recebido). */
   lowerBetter?: boolean
+  /** Nunca pode ser o que falta na busca mais folgada. */
+  required?: boolean
   /** Limites escolhidos pelo jogador, no lugar dos calculados. */
   limits?: { min?: number; max?: number }
   /** Pesa pouco no preço: fica fora da busca, mas é mostrado. */
@@ -96,12 +98,14 @@ const MINOR =
 const OWN_DEFENCE = /^\+?\d+% increased (armour|evasion|energy shield)|^(armadura|evasao|escudo de energia)(,? .*)? aumentad[oa]s? em/
 
 /** "Aumentado" aqui é ruim. "Dano recebido recuperado como vida" é bom, por isso a exceção. */
-const COSTLY = /requisitos?|requirements|custo|cost\b|em voce|on you\b|dano recebido|damage taken/
+const COSTLY = /requisitos?|requirements|custo|costs?\b|em voce|on you\b|dano recebido|damage taken/
 const RELATIVE = /aumentad|reduzid|increased|reduced|\bmais\b|\bmenos\b|\bmore\b|\bless\b/
 const RECOVER = /recuper|recoup|antes|before/
 
 const lowerBetter = (text: string): boolean => {
   const t = fold(text)
+  // A névoa do Delírio que demora mais a sumir é a boa.
+  if (/dissip/.test(t) && /faster|slower|mais (rapid|lent|devagar)/.test(t)) return true
   return COSTLY.test(t) && RELATIVE.test(t) && !RECOVER.test(t)
 }
 
@@ -140,21 +144,29 @@ function extraSockets(item: ParsedItem): Feature[] {
   return item.corrupted && n > normalSockets(item) ? [{ id: 'rune_sockets', kind: 'equipment', label: `${n} soquetes`, value: n, exact: true }] : []
 }
 
+/** Uma tábua com 1 uso vale bem menos que a mesma com 10. */
+const usesLeft = (item: ParsedItem): Feature[] =>
+  item.uses ? [{ id: 'pseudo.pseudo_number_of_uses_remaining', kind: 'stat', label: 'Usos restantes', value: item.uses, exact: true, required: true }] : []
+
 /** Único: cada rolagem do item, o nível da habilidade que ele concede e o que a corrupção trouxe. */
 export function uniqueFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
-  const own = mods.filter((m) => !isAddon(m) && (m.value !== null || isVariant(m)))
+  // Tábuas: os usos têm filtro próprio, e os mods sem número mudam de uma para outra (o bioma, o chefe).
+  const tablet = !!item.uses
+  const own = mods.filter((m) => !isAddon(m) && !(tablet && m.group === 'implicit') && (m.value !== null || tablet || isVariant(m)))
   // Rolagem fixa (30–30) é igual em todos, a não ser que a corrupção tenha mexido nela.
   const varies = own.filter((m) => !m.range || m.range[0] !== m.range[1] || m.value !== m.range[0])
   // Runa comum qualquer um troca; as que dão nível ou liberam mods custam caro.
   const addons = mods.filter((m) => isAddon(m) && !BONDED.test(m.text) && (m.value === null || isStep(m)))
-  return [...varies.map(fromMod), ...extraSockets(item), ...addons.map((m) => ({ ...fromMod(m), minor: true, addon: true }))]
+  // Bioma ou chefe da tábua: nunca sai da busca.
+  const read = (m: MatchedMod): Feature => (tablet && m.value === null ? { ...fromMod(m), exact: true } : fromMod(m))
+  return [...usesLeft(item), ...varies.map(read), ...extraSockets(item), ...addons.map((m) => ({ ...fromMod(m), minor: true, addon: true }))]
 }
 
 const to20 = (value: number, quality: number): number => (quality >= 20 ? value : (value / (1 + quality / 100)) * 1.2)
 
 /** Raro ou mágico: DPS, defesas, totais de vida e resistência, e os mods que sobram. */
 export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
-  const out: Feature[] = []
+  const out: Feature[] = usesLeft(item)
   const category = tradeCategory(item.itemClass) ?? ''
   const q = item.quality ?? 0
   const equip = (id: string, label: string, value: number, minor = false): void => {
@@ -215,7 +227,7 @@ const topItemLevel = (category: string): number => (/weapon\.(wand|staff)$/.test
 
 /** Item branco: vale pelo que dá para criar nele, ou seja, nível do item, qualidade e soquetes acima do comum. */
 export function baseFeatures(item: ParsedItem): Feature[] {
-  const out: Feature[] = []
+  const out: Feature[] = usesLeft(item)
   const category = tradeCategory(item.itemClass) ?? ''
   if (item.itemLevel) out.push({ id: 'ilvl', kind: 'type', label: 'Nível do item', value: Math.min(item.itemLevel, topItemLevel(category)) })
   // Até 20% de qualidade e o número normal de soquetes, qualquer um consegue com moedas baratas.

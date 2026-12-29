@@ -436,7 +436,7 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
   const unread = report.items.filter((i) => i.problem === 'count').length
   const unsure = report.items.filter((i) => i.problem === 'item').length
   const others = [
-    report.items.some((i) => i.average) ? `~ é a média do único: confira com Ctrl+${settings.get().priceKey}` : '',
+    report.items.some((i) => i.average) ? `~ é preço médio: confira com Ctrl+${settings.get().priceKey}` : '',
     report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
   ]
   return {

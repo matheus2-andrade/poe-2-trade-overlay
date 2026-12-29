@@ -26,6 +26,8 @@ function nameCandidates(item: ParsedItem, translate?: Translate): string[] {
 /** Cruza o item copiado com a tabela de preços do poe.ninja. */
 export function priceCheck(index: Map<string, PriceEntry[]>, item: ParsedItem, rates: Rates, translate?: Translate): PriceCheckResult {
   if (item.rarity === 'Rare' || item.rarity === 'Magic') return { kind: 'rare', item }
+  // Tábua branca: a tabela não separa quantos usos restam; quem dá o preço é o trade.
+  if (item.rarity === 'Normal' && item.uses) return { kind: 'unknown', item }
 
   let entry: PriceEntry | undefined
   const names = nameCandidates(item, translate)

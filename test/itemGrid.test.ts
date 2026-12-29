@@ -169,6 +169,12 @@ describe('preço por item', () => {
     expect(report.unknownCells).toBe(31 - 6)
   })
 
+  it('marca como média o preço de únicos e tábuas', () => {
+    const g = get(grids, 'inventory')
+    const report = value(g, [icon(g, entry('Tábua', 'PrecursorTablets', 5), 0, 0), icon(g, entry('Capuz', 'UniqueArmours', 50), 4, 0, 2, 2), icon(g, entry('Fragmento', 'Currency', 1), 2, 1)])
+    expect(report.items.map((i) => [i.name, !!i.average])).toEqual([['Tábua', true], ['Capuz', true], ['Fragmento', false]])
+  })
+
   // Todos os itens do print, com o canto de cima e o tamanho de cada um.
   const ITEMS: Record<'ritual' | 'inventory', [c: number, r: number, w: number, h: number][]> = {
     ritual: [[0, 0, 1, 1], [1, 0, 2, 3], [0, 1, 1, 4], [1, 3, 2, 3], [0, 5, 1, 1], [0, 6, 2, 4], [2, 6, 2, 1], [2, 7, 1, 1]],

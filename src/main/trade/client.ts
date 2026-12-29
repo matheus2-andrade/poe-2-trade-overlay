@@ -20,7 +20,7 @@ const SPARE_SHARE = 0.75
 
 /** Itens cujo preço depende do que cada um tem: atributos ou, nos equipamentos brancos, nível, qualidade e soquetes. */
 export const isCompared = (item: ParsedItem): boolean =>
-  item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic' || (item.rarity === 'Normal' && !!item.itemLevel && !!tradeCategory(item.itemClass))
+  item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic' || (item.rarity === 'Normal' && !!item.itemLevel && (!!tradeCategory(item.itemClass) || !!item.uses))
 
 type ToExalted = (amount: number, currency: string) => number | null
 type Listings = Extract<TradeResult, { kind: 'listings' }>
