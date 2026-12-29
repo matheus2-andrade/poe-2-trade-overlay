@@ -26,37 +26,24 @@ const samples: { name: string; text: string; options: string[][] }[] = [
   {
     name: 'Anel com vida e resistências',
     text: `${head('Anéis', 'Anel Prismático', 'Requer: Nível 60')}+110 de vida máxima\n+35% à resistência a dano de fogo\n+38% à resistência a dano elétrico\nSufixo Profanado`,
-    options: [['+37% À RESISTÊNCIA A DANO DE FRIO'], ['+25 DE DESTREZA'], ['+20% À RESISTÊNCIA A DANO DE CAOS']]
+    options: [['+37% À RESISTÊNCIA A DANO DE FRIO'], ['+25 À DESTREZA'], ['+20% À RESISTÊNCIA A DANO DE CAOS']]
   },
   {
     name: 'Botas com velocidade',
     text: `${head('Botas', 'Botas', 'Escudo de Energia: 150')}Velocidade de movimento aumentada em 30%\n+90 de vida máxima\n+40% à resistência a dano de fogo\nSufixo Profanado`,
-    options: [['+38% À RESISTÊNCIA A DANO DE FRIO'], ['+30 DE INTELIGÊNCIA'], ['+24% À RESISTÊNCIA A DANO DE CAOS']]
+    options: [['+38% À RESISTÊNCIA A DANO DE FRIO'], ['+30 À INTELIGÊNCIA'], ['+24% À RESISTÊNCIA A DANO DE CAOS']]
+  },
+  {
+    name: 'Luvas fortes, com o jogo em inglês',
+    text: 'Item Class: Gloves\nRarity: Rare\nTest\nGrand Manchettes\n--------\nArmour: 200\n--------\nItem Level: 81\n--------\nAdds 20 to 35 Physical Damage to Attacks\nAdds 25 to 40 Fire damage to Attacks\n+120 to maximum Life\n14% increased Attack Speed\n+35% to Cold Resistance\nDesecrated Suffix',
+    options: [['+40% TO FIRE RESISTANCE'], ['+30 TO DEXTERITY'], ['25% INCREASED CRITICAL DAMAGE BONUS']]
   }
 ]
-const own = trade.statMatchers('pt')
-const templates = optionTemplates(own)
-console.log('modelos de mod:', templates.length)
-for (const m of own) if (/espinho|resistência a dano de (frio|caos)|resistência a caos|de destreza$/i.test(m.text) && ['explicit', 'desecrated'].includes(m.group)) console.log(m.id, JSON.stringify(m.text))
-const all = await (await fetch('https://www.pathofexile.com/api/trade2/data/stats', { headers: { 'User-Agent': 'vaalet-cli/0.4 (uso pessoal)' } })).json() as any
-const explicit = new Set(all.result.find((g: any) => g.id === 'explicit').entries.map((e: any) => e.id.split('.')[1]))
-const desecrated = all.result.find((g: any) => g.id === 'desecrated').entries
-const only = desecrated.filter((e: any) => !explicit.has(e.id.split('.')[1]))
-console.log('profanados', desecrated.length, 'só profanados', only.length, only.slice(0, 5).map((e: any) => `${e.id} ${e.text}`))
-console.log('escondidos:', all.result.flatMap((g: any) => g.entries).filter((e: any) => /unrevealed|desecrated/i.test(e.text)).map((e: any) => `${e.id} ${e.text}`))
-const count = async (stat: string): Promise<void> => {
-  const r = await fetch(`https://www.pathofexile.com/api/trade2/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers: { 'User-Agent': 'vaalet-cli/0.4 (uso pessoal)', 'Content-Type': 'application/json' }, body: JSON.stringify({ query: { status: { option: 'securable' }, stats: [{ type: 'and', filters: [{ id: stat }] }] }, sort: { price: 'asc' } }) })
-  const b = await r.json() as any
-  console.log(stat, r.status, b.total ?? JSON.stringify(b.error))
-  await new Promise((ok) => setTimeout(ok, 3000))
-}
-if (only[0]) {
-  await count(only[0].id)
-  await count(only[0].id.replace('desecrated.', 'explicit.'))
-}
 for (const s of samples) {
   const item = parseItemText(s.text)!
   console.log(`\n== ${s.name}`)
+  const own = trade.statMatchers(item.lang)
+  const templates = optionTemplates(own)
   const options = s.options.map((o) => {
     const mods = readOption(o, templates, item, own)
     if (!mods) console.log('NÃO LIDA', o)

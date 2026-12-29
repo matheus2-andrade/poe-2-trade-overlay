@@ -12,7 +12,7 @@ const HINT = /Poço das Almas|Well of Souls/i
 /** O item tem um mod profanado ainda escondido. */
 export const hasHiddenMod = (item: ParsedItem): boolean => item.rarity === 'Rare' && item.lines.some((l) => HIDDEN.test(l) || HINT.test(l))
 
-const NUMBER = /\d+(?:[.,]\d+)?/g
+const NUMBER = /\+?\d+(?:[.,]\d+)?/g
 /** Compara o texto sem os números, que mudam de item para item. */
 const shape = (s: string): string => foldText(s.replace(NUMBER, ' 0 ').replace(/#/g, ' 0 '))
 const MIN_SCORE = 0.85
@@ -80,7 +80,8 @@ function inEnglish(mod: MatchedMod, english: StatMatcher[]): string {
   const text = english.find((m) => m.id === mod.id)?.text.replace(/\s*\(local\)$/i, '') ?? ''
   const numbers = text.split('#').length === 2 && mod.value !== null ? [String(mod.value)] : (mod.text.match(NUMBER) ?? [])
   let i = 0
-  return text.replace(/#/g, () => numbers[i++] ?? '0')
+  // O trade escreve "# to Armour"; na tabela de mods é "+# to Armour".
+  return text.replace(/#/g, () => (numbers[i++] ?? '0').replace('+', '')).replace(/^(?=\d+ to )/, '+')
 }
 
 export interface WellOption {
