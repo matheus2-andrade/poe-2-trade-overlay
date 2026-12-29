@@ -331,7 +331,7 @@ async function onWell(item: ParsedItem, id: number): Promise<boolean> {
       const at = toScreen(capture, area)
       return { x: at.x + at.width + 14, y: at.y, height: at.height, name: option?.label ?? 'confira esta opção no jogo', quantity: 1, ...price(i) }
     })
-    return screenOverlay.show({ labels, views: title ? [{ stacks: [], summary: { title, note, compact: true, area: panel, missing: [] } }] : [] }, title ? seconds : 40)
+    return screenOverlay.show({ labels, views: title ? [{ stacks: [], summary: { title, note, compact: true, area: panel, missing: [] } }] : [] }, title ? seconds : 60)
   }
   const unread = { price: 'não consegui ler', exalted: 0 }
   await show((i) => (rows[i].option ? { price: 'buscando…', exalted: 0 } : unread))

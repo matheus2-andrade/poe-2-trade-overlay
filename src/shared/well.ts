@@ -8,9 +8,11 @@ import { rareSteps, type Step } from './tradeQuery'
 
 /** Também a frase de ajuda do jogo: "Leve este item ao Poço das Almas para revelar…". */
 const HINT = /Poço das Almas|Well of Souls/i
+/** Nome do afixo enquanto ele está escondido, como o site de trade o chama nas duas línguas. */
+const VEILED = /["“”](Veiled|of the Veil|Oculta|do Ocultamento)["“”]/i
 
 /** O item tem um mod profanado ainda escondido. */
-export const hasHiddenMod = (item: ParsedItem): boolean => item.rarity === 'Rare' && item.lines.some((l) => HIDDEN.test(l) || HINT.test(l))
+export const hasHiddenMod = (item: ParsedItem): boolean => item.rarity === 'Rare' && item.lines.some((l) => HIDDEN.test(l) || HINT.test(l) || VEILED.test(l))
 
 const NUMBER = /\+?\d+(?:[.,]\d+)?/g
 /** Compara o texto sem os números, que mudam de item para item. */

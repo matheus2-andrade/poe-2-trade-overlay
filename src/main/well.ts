@@ -4,7 +4,7 @@ import { pickBest, wellSteps, type WellOption, type WellVerdict } from '../share
 import type { TradeClient } from './trade/client'
 
 /** Espera no máximo isto, somado, pelo limite do trade. */
-const MAX_WAIT_SECONDS = 24
+const MAX_WAIT_SECONDS = 30
 /** Com menos anúncios que isto, o preço é o que um ou dois vendedores sonharam. */
 const MIN_LISTINGS = 3
 

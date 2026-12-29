@@ -1,6 +1,6 @@
 /**
  * Passa as opções do Poço das Almas pelo app, com os dados e os preços reais do trade.
- * Uso: npx tsx scripts/well-check.mts
+ * Uso: npx tsx scripts/well-check.mts [número da amostra]
  */
 import { join } from 'node:path'
 import { TradeClient } from '../src/main/trade/client'
@@ -37,9 +37,15 @@ const samples: { name: string; text: string; options: string[][] }[] = [
     name: 'Luvas fortes, com o jogo em inglês',
     text: 'Item Class: Gloves\nRarity: Rare\nTest\nGrand Manchettes\n--------\nArmour: 200\n--------\nItem Level: 81\n--------\nAdds 20 to 35 Physical Damage to Attacks\nAdds 25 to 40 Fire damage to Attacks\n+120 to maximum Life\n14% increased Attack Speed\n+35% to Cold Resistance\nDesecrated Suffix',
     options: [['+40% TO FIRE RESISTANCE'], ['+30 TO DEXTERITY'], ['25% INCREASED CRITICAL DAMAGE BONUS']]
+  },
+  {
+    name: 'Amuleto forte',
+    text: `${head('Amuletos', 'Amuleto Solar', 'Requer: Nível 70')}+115 de vida máxima\n+40% à resistência a dano de fogo\n+38% à resistência a dano elétrico\n+48 ao Espírito\nPrefixo Profanado`,
+    options: [['ESCUDO DE ENERGIA MÁXIMO AUMENTADO EM 42%'], ['+150 DE MANA MÁXIMO'], ['+80 DE EVASÃO']]
   }
 ]
-for (const s of samples) {
+// Um item por vez, a pedido: o limite de buscas do trade é por minuto.
+for (const s of process.argv[2] ? [samples[Number(process.argv[2])]] : samples) {
   const item = parseItemText(s.text)!
   console.log(`\n== ${s.name}`)
   const own = trade.statMatchers(item.lang)
