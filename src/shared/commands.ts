@@ -32,7 +32,7 @@ function quickCommands(quick: QuickSettings): Command[] {
 }
 
 /** Todos os comandos do app, com as letras que estão configuradas agora. */
-export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'priceKey' | 'mapKey' | 'quick'>): CommandGroup[] {
+export function commandGroups({ priceKey, mapKey, hideKey, quick }: Pick<Settings, 'priceKey' | 'mapKey' | 'hideKey' | 'quick'>): CommandGroup[] {
   return [
     {
       title: 'Dentro do jogo',
@@ -78,8 +78,11 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
         {
           keys: ['Esc'],
           title: 'Esconder os preços',
-          description: 'Eles também somem sozinhos depois de alguns segundos.'
-        }
+          description: `Eles também somem sozinhos depois de alguns segundos.${hideKey ? '' : ' Para usar outra tecla, escolha uma nas Configurações.'}`
+        },
+        ...(hideKey
+          ? [{ keys: hideKey.split('+'), title: 'Esconder os preços com a sua tecla', description: 'Faz o mesmo que o Esc. Os anéis de alcance continuam na tela, porque têm atalho próprio.' }]
+          : [])
       ]
     },
     { title: 'Seus atalhos', commands: quickCommands(quick) },

@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.40.0
+
+- **Tecla para esconder os preços.** Em Configurações, no grupo Atalhos, escolha uma tecla que some com os preços na hora, como o Esc. Pode ser uma tecla só, como uma letra ou o espaço. Vem sem tecla.
+- **Esconder no meio da leitura.** Se você esconder os preços enquanto o app ainda lê a tela ou busca o item, eles não aparecem mais depois.
+
 ## 0.39.1
 
 - **Combinações da Expedição completas.** O Ctrl+Shift+D deixava algumas opções sem preço, como Chaos Orb, Regal Orb e Blazing Flux. Agora ele lê todas as opções da lista, onde quer que o mouse esteja.

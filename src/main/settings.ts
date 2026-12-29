@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { sanitizeSnooze } from '../shared/changelog'
-import { DEFAULT_QUICK, sanitizeQuick } from '../shared/quick'
+import { DEFAULT_QUICK, sanitizeHideKey, sanitizeQuick } from '../shared/quick'
 import { DEFAULT_RING, sanitizeRing } from '../shared/ring'
 import type { Settings } from '../shared/types'
 import { MIN_REFRESH_MINUTES } from './prices/service'
@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   openAtLogin: true,
   priceKey: 'D',
   mapKey: 'M',
+  hideKey: '',
   popupSeconds: 8,
   showCraft: false,
   quick: DEFAULT_QUICK,
@@ -53,6 +54,7 @@ function sanitize(s: Settings): Settings {
   const chosen = letter(s.mapKey, 'M')
   // Os dois usam Ctrl + Shift: a mesma letra não pode servir para ambos.
   const mapKey = chosen !== priceKey ? chosen : priceKey === 'M' ? 'N' : 'M'
+  const quick = sanitizeQuick(s.quick, { priceKey, mapKey })
   return {
     league: typeof s.league === 'string' && s.league ? s.league : 'auto',
     refreshMinutes: Math.max(MIN_REFRESH_MINUTES, Number(s.refreshMinutes) || MIN_REFRESH_MINUTES),
@@ -60,9 +62,10 @@ function sanitize(s: Settings): Settings {
     openAtLogin: s.openAtLogin !== false,
     priceKey,
     mapKey,
+    hideKey: sanitizeHideKey(s.hideKey, { priceKey, mapKey }, quick),
     popupSeconds: Math.min(60, Math.max(2, Number(s.popupSeconds) || 8)),
     showCraft: s.showCraft === true,
-    quick: sanitizeQuick(s.quick, { priceKey, mapKey }),
+    quick,
     ring: sanitizeRing(s.ring),
     updateSnooze: sanitizeSnooze(s.updateSnooze)
   }

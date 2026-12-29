@@ -20,7 +20,7 @@ import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, t
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
 import { isSnoozed } from '../shared/changelog'
-import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
+import { DEFAULT_QUICK, itemPage, normalizeHotkey, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
 import { hasHiddenMod, optionTemplates, readOption, withOption } from '../shared/well'
 import { findWellOptions, optionPixels } from '../shared/wellScreen'
@@ -113,6 +113,8 @@ async function loadNames(): Promise<void> {
 }
 
 let pressId = 0
+/** Quantas vezes o jogador escondeu os preços: a leitura de tela para se isso mudar no meio dela. */
+let dismissals = 0
 async function onItemText(text: string): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
@@ -633,7 +635,9 @@ async function onMapKey(): Promise<void> {
 
 async function onScreenKey(): Promise<void> {
   const seconds = Math.max(12, settings.get().popupSeconds * 2)
+  const before = dismissals
   const capture = await cleanCapture()
+  if (dismissals !== before) return
   if (!capture) {
     await screenOverlay.show({ labels: [], status: NO_CAPTURE }, 6)
     return
@@ -652,6 +656,7 @@ async function onScreenKey(): Promise<void> {
     await screenOverlay.show({ labels: [], status: 'Lendo os preços…' }, seconds)
     // Tempo para o aviso ser desenhado: a leitura ocupa o processo principal.
     await new Promise((r) => setTimeout(r, 60))
+    if (dismissals !== before) return
   }
   const views: StashView[] = []
   if (snap) {
@@ -668,6 +673,7 @@ async function onScreenKey(): Promise<void> {
   // Nas combinações da Expedição cada nome é lido sozinho, na tela inteira; nas outras telas, tudo em volta do mouse.
   const names = choiceNames(img, img.height / 1080)
   const lines = names.length ? await ocr.readNames(names) : await ocr.read(prepareForOcr(capture.crop))
+  if (dismissals !== before) return
   const from = names.length ? capture.origin : capture.region
   const idx = currentIndex()
   const labels: ScreenLabel[] = []
@@ -722,15 +728,20 @@ async function onScreenKey(): Promise<void> {
   }
 }
 
+/** Tira da tela tudo que saiu de um atalho de preço e larga a leitura em andamento, para ela não reaparecer depois. */
+function dismiss(): void {
+  pressId++
+  dismissals++
+  popup.hide()
+  screenOverlay.hide()
+  adjustWindow.hide()
+  ringOverlay.endAdjust()
+}
+
 const hotkey = new PriceHotkey(
   () => settings.get().priceKey,
   (text) => void onItemText(text),
-  () => {
-    popup.hide()
-    screenOverlay.hide()
-    adjustWindow.hide()
-    ringOverlay.endAdjust()
-  },
+  dismiss,
   onScreenKey,
   () => settings.get().mapKey,
   onMapKey,
@@ -754,7 +765,11 @@ async function onQuickItem(text: string, action: ItemAction): Promise<void> {
   await screenOverlay.show({ labels: [], status: 'Não reconheci o nome deste item.' }, 5)
 }
 
-const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuickItem, onRingKey)
+const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuickItem, onRingKey, () => settings.get().hideKey, (key) => {
+  // Digitando na janela do Ctrl+Alt+letra, uma letra solta é texto, não atalho.
+  if (adjustWindow.focused && !normalizeHotkey(key)) return
+  dismiss()
+})
 
 /**
  * Autoteste do OCR no app instalado (usado pelo CI no Windows):
@@ -790,7 +805,7 @@ async function quickSelfTest(output: string): Promise<void> {
   </script>`
   try {
     const actions = quickActions({ ...DEFAULT_QUICK, searches: [{ name: '', text: 'corrompido', hotkey: 'Ctrl+Alt+H' }] })
-    const keys = new QuickKeys(() => actions, onQuickItem, onRingKey)
+    const keys = new QuickKeys(() => actions, onQuickItem, onRingKey, () => 'Q', dismiss)
     // Baixados antes: o atalho "same" espera estes dados, e com a rede lenta a leitura abaixo chegava no meio da colagem.
     await trade.ensureData('en').catch(() => undefined)
     keys.listen()
@@ -812,8 +827,13 @@ async function quickSelfTest(output: string): Promise<void> {
     const ctrlAlt = [UiohookKey.Ctrl, UiohookKey.Alt]
     // O anel liga primeiro: com ele na tela, o jogo tem que continuar recebendo os atalhos seguintes.
     const ringOn = [...(await press('Path of Exile 2', UiohookKey.F6)), `anel: ${ringOverlay.visible}`]
+    await screenOverlay.show({ labels: [], status: 'Teste' }, 60)
+    const shown = screenOverlay.visible
+    // Uma tecla solta esconde os preços, chega ao jogo e deixa o anel.
+    const hide = [`preços: ${shown}`, ...(await press('Path of Exile 2', UiohookKey.Q)), `preços: ${screenOverlay.visible}`, `anel: ${ringOverlay.visible}`]
     const out = {
       ringOn,
+      hide,
       chat: await press('Path of Exile 2', UiohookKey.F5),
       search: await press('Path of Exile 2', UiohookKey.H, ctrlAlt),
       same: await press('Path of Exile 2', UiohookKey.F, ctrlAlt),

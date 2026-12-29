@@ -55,6 +55,8 @@ export interface Settings {
   priceKey: string
   /** Letra do atalho que começa e encerra um mapa (Ctrl + Shift + letra). */
   mapKey: string
+  /** Atalho que esconde os preços na hora, além do Esc; vazio, sem atalho. */
+  hideKey: string
   /** Segundos que a etiqueta de preço fica na tela. */
   popupSeconds: number
   /** Mostra a seção de crafting no Ctrl + letra; vem desligada, e assim não faz as buscas dela. */

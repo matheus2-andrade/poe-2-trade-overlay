@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { parseItemText } from '../src/shared/itemText'
-import { DEFAULT_QUICK, hotkeyFromPress, hotkeyOwner, itemPage, normalizeHotkey, quickActions, sameItemSearch, sanitizeQuick } from '../src/shared/quick'
+import { DEFAULT_QUICK, hotkeyFromPress, hotkeyOwner, itemPage, normalizeHotkey, quickActions, sameItemSearch, sanitizeHideKey, sanitizeQuick } from '../src/shared/quick'
 
 const letters = { priceKey: 'D', mapKey: 'M' }
 const item = (text: string): any => parseItemText(text)!
 
 describe('atalhos do jogador', () => {
   it('aceita só teclas que não digitam nada no jogo', () => {
-    expect(['f5', 'Alt + ctrl + h', 'Shift+F2', 'Alt+1'].map(normalizeHotkey)).toEqual(['F5', 'Ctrl+Alt+H', 'Shift+F2', 'Alt+1'])
-    expect(['H', 'Shift+H', 'Enter', 'Ctrl+Enter', 'F13', 'Meta+H', ''].map(normalizeHotkey)).toEqual(Array(7).fill(null))
+    expect(['f5', 'Alt + ctrl + h', 'Shift+F2', 'Alt+1'].map((k) => normalizeHotkey(k))).toEqual(['F5', 'Ctrl+Alt+H', 'Shift+F2', 'Alt+1'])
+    expect(['H', 'Shift+H', 'Enter', 'Ctrl+Enter', 'F13', 'Meta+H', ''].map((k) => normalizeHotkey(k))).toEqual(Array(7).fill(null))
     expect(hotkeyFromPress({ code: 'Digit3', ctrlKey: true, shiftKey: false, altKey: false })).toBe('Ctrl+3')
     expect(hotkeyFromPress({ code: 'Numpad3', ctrlKey: true, shiftKey: false, altKey: false })).toBeNull()
   })
@@ -19,6 +19,14 @@ describe('atalhos do jogador', () => {
     expect(hotkeyOwner('F5', letters, DEFAULT_QUICK)).toBe('/hideout')
     expect(hotkeyOwner('F6', letters, DEFAULT_QUICK)).toContain('alcance')
     expect(hotkeyOwner('F8', letters, DEFAULT_QUICK)).toBeNull()
+  })
+
+  it('esconder os preços aceita uma tecla só, mas não a de outro atalho', () => {
+    expect(['w', 'Shift+3', 'space', 'Ctrl+Espaço', 'f8'].map((k) => normalizeHotkey(k, true))).toEqual(['W', 'Shift+3', 'Espaço', 'Ctrl+Espaço', 'F8'])
+    expect(hotkeyFromPress({ code: 'Space', ctrlKey: false, shiftKey: false, altKey: false }, true)).toBe('Espaço')
+    expect(hotkeyFromPress({ code: 'Space', ctrlKey: false, shiftKey: false, altKey: false })).toBeNull()
+    expect(['q', 'Ctrl+D', 'Ctrl+C', 'F5', 'Enter', 7, undefined].map((k) => sanitizeHideKey(k, letters, DEFAULT_QUICK))).toEqual(['Q', '', '', '', '', '', ''])
+    expect(hotkeyOwner('F8', { ...letters, hideKey: 'F8' }, DEFAULT_QUICK)).toBe('esconder os preços')
   })
 
   it('arruma o que vem salvo: sem repetidos, reservados ou quebra de linha', () => {

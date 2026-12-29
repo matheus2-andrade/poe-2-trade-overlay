@@ -54,6 +54,11 @@ export class AdjustWindow {
     win.showInactive()
   }
 
+  /** O jogador clicou nela, e as teclas vão para os campos. */
+  get focused(): boolean {
+    return this.win?.isFocused() ?? false
+  }
+
   hide(): void {
     if (this.win?.isVisible()) this.win.hide()
   }

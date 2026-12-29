@@ -10,7 +10,7 @@ Overlay de preços para **Path of Exile 2**, com preços do [poe.ninja](https://
 | **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, do Abismo, da Expedição, do Delirium, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Começa um mapa ou, se já há um em andamento, encerra e mostra o lucro. Com o inventário aberto |
-| **Esc** | Esconde os preços |
+| **Esc** | Esconde os preços (dá para escolher mais uma tecla em Configurações) |
 | **F5** | Envia `/hideout` no chat |
 | **Ctrl+Alt+F** | Procura no baú itens iguais ao que está sob o mouse |
 | **Ctrl+Alt+B** | Abre o item sob o mouse no poe2db |

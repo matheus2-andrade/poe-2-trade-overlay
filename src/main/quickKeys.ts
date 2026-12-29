@@ -1,6 +1,6 @@
 import { clipboard } from 'electron'
 import { uIOhook, UiohookKey as Key, type UiohookKeyboardEvent } from 'uiohook-napi'
-import type { QuickAction, RingAction } from '../shared/quick'
+import { SPACE, type QuickAction, type RingAction } from '../shared/quick'
 import { gameInFront } from './foreground'
 import { copyItemUnderCursor } from './hotkey'
 
@@ -11,7 +11,7 @@ const PASTE_MS = 200
 /** Segurando a tecla, o Windows repete o aperto: conta como um só. */
 const REPEAT_MS = 1100
 
-const NAMES = new Map(Object.entries(Key).filter(([k]) => /^([A-Z]|\d|F\d+)$/.test(k)).map(([k, code]) => [code as number, k]))
+const NAMES = new Map<number, string>([[Key.Space, SPACE], ...Object.entries(Key).filter(([k]) => /^([A-Z]|\d|F\d+)$/.test(k)).map(([k, code]): [number, string] => [code as number, k])])
 
 export function pressedHotkey(e: Pick<UiohookKeyboardEvent, 'keycode' | 'ctrlKey' | 'shiftKey' | 'altKey'>): string | null {
   const key = NAMES.get(e.keycode)
@@ -27,7 +27,9 @@ export class QuickKeys {
   constructor(
     private readonly actions: () => Map<string, QuickAction>,
     private readonly onItem: (text: string, action: Extract<QuickAction, { kind: 'item' }>['action']) => Promise<void>,
-    private readonly onRing: (action: RingAction) => Promise<void>
+    private readonly onRing: (action: RingAction) => Promise<void>,
+    private readonly hideKey: () => string,
+    private readonly onHide: (hotkey: string) => void
   ) {}
 
   /** Quem liga o uIOhook é o PriceHotkey. */
@@ -38,6 +40,8 @@ export class QuickKeys {
       this.lastDown.set(e.keycode, Date.now())
       if (before !== undefined && Date.now() - before < REPEAT_MS) return
       const hotkey = pressedHotkey(e)
+      // Só tira da tela o que é do app: vale mesmo sem o jogo na frente ou com outro atalho em andamento.
+      if (hotkey && hotkey === this.hideKey()) return this.onHide(hotkey)
       const action = hotkey && this.actions().get(hotkey)
       if (action) void this.run(action, e)
     })

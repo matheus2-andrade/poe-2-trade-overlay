@@ -67,14 +67,21 @@ const MAX_ENTRIES = 40
 
 const MODIFIERS = ['Ctrl', 'Shift', 'Alt'] as const
 
-/** Escreve o atalho sempre do mesmo jeito. null: o app não aceita (letra solta digitaria no jogo; Shift+letra também). */
-export function normalizeHotkey(text: string): string | null {
+/** Nome da barra de espaço, como aparece na tela. */
+export const SPACE = 'Espaço'
+
+/**
+ * Escreve o atalho sempre do mesmo jeito. null: o app não aceita (letra solta digitaria no jogo; Shift+letra também).
+ * `single`: aceita também tecla solta e espaço, para o atalho que só esconde os preços e não faz nada no jogo.
+ */
+export function normalizeHotkey(text: string, single = false): string | null {
   const parts = text.split('+').map((p) => p.trim())
   const key = parts.pop()!.toUpperCase()
   const mods = MODIFIERS.filter((m) => parts.some((p) => p.toLowerCase() === m.toLowerCase()))
   if (mods.length !== parts.length) return null
+  if (single && (key === 'SPACE' || key === SPACE.toUpperCase())) return [...mods, SPACE].join('+')
   const fn = /^F([1-9]|1[0-2])$/.test(key)
-  if (!fn && !(/^[A-Z0-9]$/.test(key) && (mods.includes('Ctrl') || mods.includes('Alt')))) return null
+  if (!fn && !(/^[A-Z0-9]$/.test(key) && (single || mods.includes('Ctrl') || mods.includes('Alt')))) return null
   return [...mods, key].join('+')
 }
 
@@ -86,15 +93,15 @@ interface KeyPress {
 }
 
 /** O atalho apertado na tela de configuração (code do navegador: "KeyH", "Digit1", "F5"). */
-export function hotkeyFromPress(e: KeyPress): string | null {
+export function hotkeyFromPress(e: KeyPress, single = false): string | null {
   const key = e.code.replace(/^(Key|Digit)/, '')
-  return normalizeHotkey([...(e.ctrlKey ? ['Ctrl'] : []), ...(e.shiftKey ? ['Shift'] : []), ...(e.altKey ? ['Alt'] : []), key].join('+'))
+  return normalizeHotkey([...(e.ctrlKey ? ['Ctrl'] : []), ...(e.shiftKey ? ['Shift'] : []), ...(e.altKey ? ['Alt'] : []), key].join('+'), single)
 }
 
 /** Do jogo, do Windows ou usados pelo app para falar com o jogo. */
 const RESERVED = new Set(['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Ctrl+F', 'Ctrl+Alt+C', 'Alt+F4', 'Ctrl+F4'])
 
-type Letters = { priceKey: string; mapKey: string }
+type Letters = { priceKey: string; mapKey: string; hideKey?: string }
 
 /** Quem já usa o atalho, em palavras; null se está livre. */
 export function hotkeyOwner(hotkey: string, letters: Letters, quick?: QuickSettings): string | null {
@@ -102,6 +109,7 @@ export function hotkeyOwner(hotkey: string, letters: Letters, quick?: QuickSetti
   const { priceKey: p, mapKey: m } = letters
   if ([`Ctrl+${p}`, `Ctrl+Alt+${p}`, `Ctrl+Shift+${p}`].includes(hotkey)) return 'os preços'
   if (hotkey === `Ctrl+Shift+${m}`) return 'o começo e o fim de mapa'
+  if (hotkey === letters.hideKey) return 'esconder os preços'
   if (!quick) return null
   const chat = quick.chat.find((c) => c.hotkey === hotkey)
   if (chat) return chat.text || 'outro comando'
@@ -111,6 +119,12 @@ export function hotkeyOwner(hotkey: string, letters: Letters, quick?: QuickSetti
   if (item) return `"${ITEM_ACTIONS[item]}"`
   const ring = (Object.keys(RING_ACTIONS) as RingAction[]).find((a) => quick.ring[a] === hotkey)
   return ring ? `"${RING_ACTIONS[ring].title}"` : null
+}
+
+/** O atalho de esconder os preços, se for válido e ninguém mais usar. */
+export function sanitizeHideKey(value: unknown, letters: Letters, quick: QuickSettings): string {
+  const key = typeof value === 'string' && value ? normalizeHotkey(value, true) : null
+  return key && !hotkeyOwner(key, letters, quick) ? key : ''
 }
 
 /** O que cada atalho faz. */
