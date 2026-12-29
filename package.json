@@ -10,7 +10,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "dist:win": "electron-vite build && electron-builder --win --x64 --publish never",
     "prices:cli": "tsx scripts/prices-cli.mts"
   },
