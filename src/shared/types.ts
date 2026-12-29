@@ -1,3 +1,4 @@
+import type { UpgradeResult, UpgradeSearch } from './upgrade'
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { ReleaseNote, UpdateSnooze } from './changelog'
 import type { MapAction } from './mapBatch'
@@ -221,7 +222,9 @@ export interface OverlayApi {
   /** Busca feita ao abrir a janela: a mesma do Ctrl+letra. */
   startAdjusted(id: number): Promise<AdjustStart>
   searchAdjusted(search: AdjustSearch): Promise<AdjustResult>
-  openAdjustSite(): Promise<void>
+  searchUpgrade(search: UpgradeSearch): Promise<UpgradeResult>
+  /** Abre no navegador a última busca de cada modo da janela. */
+  openAdjustSite(mode: 'price' | 'upgrade'): Promise<void>
   closeAdjust(): Promise<void>
   onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>

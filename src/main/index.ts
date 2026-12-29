@@ -24,6 +24,7 @@ import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction,
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
 import { hasHiddenMod, optionTemplates, readOption, withOption } from '../shared/well'
 import { findWellOptions, optionPixels } from '../shared/wellScreen'
+import type { UpgradeResult, UpgradeSearch } from '../shared/upgrade'
 import { AdjustWindow } from './adjustWindow'
 import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
@@ -177,7 +178,7 @@ function gemInEnglish(item: ParsedItem): ParsedItem {
 
 // ---- Ctrl+Alt+letra: janela em que o jogador escolhe o que entra na busca ----
 
-let adjusting: { id: number; item: ParsedItem; url: string | null } | null = null
+let adjusting: { id: number; item: ParsedItem; url: string | null; upgradeUrl: string | null } | null = null
 
 async function onAdjustText(text: string): Promise<void> {
   const item = parseItemText(text)
@@ -194,7 +195,10 @@ async function onAdjustText(text: string): Promise<void> {
   if (id !== pressId) return
   const compared = isCompared(item) && !item.unidentified
   const { features, unread, category, baseType } = trade.describe(item)
-  adjusting = { id, item: gemInEnglish(item), url: null }
+  // Sem os dados em inglês, a janela abre só com o preço.
+  const upgrade = await trade.describeUpgrade(item).catch(() => undefined)
+  if (id !== pressId) return
+  adjusting = { id, item: gemInEnglish(item), url: null, upgradeUrl: null }
   await adjustWindow.show({
     id,
     name: item.name,
@@ -207,7 +211,8 @@ async function onAdjustText(text: string): Promise<void> {
       compared && (item.quality ?? 0) < 20 && features.some((f) => /^(p?dps|ar|ev|es)$/.test(f.id)) ? 'DPS e defesas contam com 20% de qualidade, como no site.' : '',
       compared && unread ? `${unread === 1 ? '1 mod não reconhecido ficou' : `${unread} mods não reconhecidos ficaram`} de fora.` : ''
     ].filter(Boolean),
-    rates: currentRates()
+    rates: currentRates(),
+    upgrade
   })
 }
 
@@ -229,6 +234,18 @@ async function onAdjustSearch(search: AdjustSearch): Promise<TradeResult> {
   try {
     const r = await trade.searchAdjusted(current.item, search, prices.state.snapshot?.league.id ?? 'Standard', toExalted)
     if (r.kind === 'listings') current.url = r.url
+    return r
+  } catch (err) {
+    return { kind: 'error', message: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+async function onUpgradeSearch(search: UpgradeSearch): Promise<UpgradeResult> {
+  const current = adjusting
+  if (!current || current.id !== search.id) return { kind: 'error', message: 'Este item já foi trocado por outro.' }
+  try {
+    const r = await trade.searchUpgrade(current.item, search, prices.state.snapshot?.league.id ?? 'Standard', toExalted)
+    if (r.kind === 'upgrades') current.upgradeUrl = r.url
     return r
   } catch (err) {
     return { kind: 'error', message: err instanceof Error ? err.message : String(err) }
@@ -987,7 +1004,8 @@ function registerIpc(): void {
   })
   ipcMain.handle('adjust:start', (_e, id: number) => onAdjustStart(id))
   ipcMain.handle('adjust:search', (_e, search: AdjustSearch) => onAdjustSearch(search))
-  ipcMain.handle('adjust:site', () => adjustWindow.openSite(adjusting?.url ?? null))
+  ipcMain.handle('adjust:upgrade', (_e, search: UpgradeSearch) => onUpgradeSearch(search))
+  ipcMain.handle('adjust:site', (_e, mode: unknown) => adjustWindow.openSite((mode === 'upgrade' ? adjusting?.upgradeUrl : adjusting?.url) ?? null))
   ipcMain.handle('adjust:close', () => adjustWindow.hide())
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('update:get', () => updater.state)

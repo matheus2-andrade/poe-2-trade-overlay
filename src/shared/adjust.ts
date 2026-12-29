@@ -4,6 +4,7 @@ import type { ParsedItem } from './itemText'
 import type { Rates } from './money'
 import { bound, buildFeatureQuery, MAX_FILTERS, stepsFor, type Step } from './tradeQuery'
 import type { TradeResult } from './types'
+import type { UpgradeData } from './upgrade'
 
 export { MAX_FILTERS }
 
@@ -31,6 +32,8 @@ export interface AdjustData {
   corrupted?: boolean
   notes: string[]
   rates: Rates
+  /** Presente quando dá para buscar uma melhoria para o item. */
+  upgrade?: UpgradeData
 }
 
 export type AdjustLimits = Pick<AdjustRow, 'on' | 'min' | 'max'>

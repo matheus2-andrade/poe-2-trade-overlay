@@ -47,11 +47,11 @@ export function commandGroups({ priceKey, mapKey, quick }: Pick<Settings, 'price
         },
         {
           keys: ['Ctrl', 'Alt', priceKey],
-          title: 'Ajustar a busca de um item',
+          title: 'Ajustar a busca ou achar uma melhoria',
           description:
-            'Com o mouse sobre o item. Abre uma janela para escolher o que conta no preço e ver os anúncios mais baratos.',
+            'Com o mouse sobre o item. Abre uma janela para escolher o que conta no preço e ver os anúncios mais baratos. No modo Melhoria, acha itens melhores que o seu dentro do que você quer gastar.',
           more:
-            'A janela abre na busca que deu resultado. Nela dá para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. Cada clique em Buscar é uma busca no site de trade. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
+            'A janela abre na busca que deu resultado. Nela dá para marcar quais atributos contam, mudar o mínimo e o máximo de cada um e ver os anúncios mais baratos, com o preço e há quanto tempo estão à venda. No modo Melhoria, para equipamentos raros e mágicos, você marca o que quer manter, acrescenta o que falta e diz quanto quer investir; cada anúncio mostra o que você ganha e o que perde na troca. Ele compara atributos e não calcula o dano nem a defesa da build. Cada clique em Buscar faz uma busca no site de trade, ou duas quando a primeira não basta. Fecha com Esc, no X ou, depois de usar a janela, clicando no jogo.'
         },
         {
           keys: ['Ctrl', 'Shift', priceKey],
