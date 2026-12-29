@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        s: [rara1, rara2, magica, branca, unica1, unica2, en, usos]
+        s: [unicabr, unicaen, lidos, lidosen]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

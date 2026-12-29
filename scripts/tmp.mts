@@ -7,7 +7,7 @@ const UA = 'vaalet-cli/0.4 (uso pessoal)', L = 'Conquerors of Wraeclast', H = { 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const RATES: Record<string, number> = { exalted: 1, divine: 303, chaos: 12, alch: 0.3, regal: 0.4, vaal: 1, annul: 60, mirror: 600000 }
 const toEx = (a: number, c: string) => (RATES[c] ? a * RATES[c] : null)
-const m = process.argv[2], host = m === 'en' ? 'www' : 'br', api = `https://${host}.pathofexile.com/api/trade2`
+const m = process.argv[2], host = m.endsWith('en') ? 'www' : 'br', api = `https://${host}.pathofexile.com/api/trade2`
 async function find(filters: any, stats: any[] = [], extra: any = {}) {
   await sleep(6000)
   const s: any = await (await fetch(`${api}/search/poe2/${encodeURIComponent(L)}`, { method: 'POST', headers: H, body: JSON.stringify({ query: { status: { option: 'securable' }, ...extra, stats: [{ type: 'and', filters: stats }], filters }, sort: { price: 'asc' } }) })).json().catch(() => ({}))
@@ -29,19 +29,34 @@ async function price(n: number, text: string) {
 }
 const USES = 'pseudo.pseudo_number_of_uses_remaining'
 const F = (rarity: string, min?: number, max?: number) => ({ type_filters: { filters: { category: { option: 'map.tablet' }, rarity: { option: rarity } } }, ...(min ? { trade_filters: { filters: { price: { min, max, option: 'divine' } } } } : {}) })
-if (m === 'usos') {
-  for (const type of ['Tábua do Abismo', 'Tábua de Ritual', 'Tábua Irradiada']) for (const [a, b] of [[1, 1], [2, 5], [10, 10]]) { const r = await find(F('normal'), [{ id: USES, value: { min: a, max: b } }], { type }); console.log(type, 'branca, usos', a, b, r.total, r.items.map((x: any) => x.listing.price.amount + ' ' + x.listing.price.currency).join(', ')) }
-} else {
-  const plan: any = { rara1: ['rare', 0.1, 0.5], rara2: ['rare', 2, 6], magica: ['magic', 0.3, 3], branca: ['normal', 0.1, 1], unica1: ['unique', 0.05, 0.5], unica2: ['unique', 2, 10], en: ['rare', 1, 5] }
-  const seen = new Set()
-  for (const [a, b] of [[1, 4], [10, 10], [5, 5]]) {
-    const [rar, lo, hi] = plan[m]
-    const r = await find(F(rar, lo, hi), [{ id: USES, value: { min: a, max: b } }])
-    const picks = r.items.filter((x: any) => !seen.has(x.item.name + x.item.baseType) && seen.add(x.item.name + x.item.baseType)).slice(0, 2)
-    for (const x of picks) {
-      const t = m === 'en' ? enText(x.item) : ptText(x.item)
-      console.log(`== ${x.item.name} ${x.item.typeLine} | pedem ${x.listing.price.amount} ${x.listing.price.currency} | ${clean(x.item.implicitMods[0].description).split('\n')[1]}`)
-      console.log('  ANTES', await price(0, t)); console.log('  AGORA', await price(1, t))
-    }
+
+const { readMods } = await import('../src/shared/tradeData')
+const en = m.endsWith('en')
+if (m.startsWith('unica')) {
+  // Uma busca por nome: a mesma peça do site e do app.
+  const names = en ? [['The Grand Project', 'Irradiated Tablet'], ['Anoint in Blood', 'Ritual Tablet'], ['Wraeclast Besieged', 'Breach Tablet']] : [['O Projeto Grandioso', 'Tábua Irradiada'], ['Ungir com Sangue', 'Tábua de Ritual'], ['Domínio Total', 'Tábua Irradiada'], ['Visões do Paraíso', 'Tábua Irradiada']]
+  for (const [name, type] of names) {
+    const r = await find({}, [], { name, type })
+    const x = r.items[0]
+    if (!x) { console.log('== sem anúncio', name); continue }
+    const t = en ? enText(x.item) : ptText(x.item)
+    console.log(`== ${name} | total ${r.total} | site: ${r.items.map((y: any) => y.listing.price.amount + ' ' + y.listing.price.currency).join(', ')} | ${clean(x.item.implicitMods[0].description).split('\n')[1]}`)
+    console.log('  AGORA', await price(1, t))
   }
+} else {
+  const c = clients[1] as any
+  await c.ensureData(en ? 'en' : 'pt')
+  const { readOptions } = await import('../src/shared/tradeData')
+  const seen = new Set<string>()
+  for (const rar of ['rare', 'magic', 'unique']) for (const min of [0, 1]) {
+    const r = await find(F(rar, min || undefined, 20))
+    for (const x of r.items) {
+      const i = parseItemText(en ? enText(x.item) : ptText(x.item))!
+      if (!i.uses) console.log('SEM USOS', x.item.typeLine)
+      for (const u of readMods(i.lines, c.matchers[en ? 'en' : 'pt'], readOptions(i)).unread) if (!seen.has(u)) { seen.add(u); console.log('NÃO LIDO', rar, '|', u, '|', JSON.stringify(x.item.explicitMods.find((e: any) => clean(e.description).includes(u))).slice(0, 300)) }
+    }
+    console.log(rar, min, r.items.length, 'lidos')
+  }
+  // Textos parecidos na lista do site.
+  for (const t of c.matchers[en ? 'en' : 'pt'].filter((q: any) => q.group === 'explicit' && /(Mapa contém|Map contains)/i.test(q.regex.source))) console.log('LISTA', t.id, t.regex.source)
 }
