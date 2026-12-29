@@ -2,7 +2,7 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
-## 0.37.0
+## 0.38.0
 
 - **Aba do Delirium.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Delirium do baú, com o jogo em português ou em inglês.
 - **Kulemak's Invitation no total.** O brilho do desenho do convite parecia um número, e ele podia ficar fora da soma do inventário.
