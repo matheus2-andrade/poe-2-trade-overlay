@@ -1,6 +1,7 @@
 import { BrowserWindow, desktopCapturer, nativeImage, screen, type NativeImage, type Rectangle } from 'electron'
 import { join } from 'node:path'
-import { binarize } from '../shared/screenMatch'
+import { cropName, findChoiceNames } from '../shared/choiceRows'
+import { binarize, type Box } from '../shared/screenMatch'
 import type { Img } from '../shared/stashTab'
 import type { ScreenOverlayData } from '../shared/types'
 
@@ -26,6 +27,14 @@ export function prepareForOcr(img: NativeImage): Buffer {
   const { width, height } = img.getSize()
   const bw = binarize(new Uint8Array(img.toBitmap()), 'bgra', width, height)
   return nativeImage.createFromBitmap(Buffer.from(bw), { width, height }).toPNG()
+}
+
+/** Os nomes da tela de combinações da Expedição, um recorte para cada; vazio nas outras telas. */
+export function choiceNames(img: Img, scale: number): { png: Buffer; bbox: Box }[] {
+  return findChoiceNames(img, scale).map((bbox) => {
+    const { data, width, height } = cropName(img, bbox, scale)
+    return { png: nativeImage.createFromBitmap(Buffer.from(data), { width, height }).toPNG(), bbox }
+  })
 }
 
 export function toImg(img: NativeImage): Img {
