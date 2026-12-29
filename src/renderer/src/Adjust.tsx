@@ -3,6 +3,7 @@ import { listedAgo, MAX_FILTERS, parseLimit, type AdjustData, type AdjustResult 
 import { gamePrice, salePrice, type Rates } from '../../shared/money'
 import type { ListingRow } from '../../shared/types'
 import { Price } from './Price'
+import { Upgrade } from './Upgrade'
 
 interface Draft {
   on: boolean
@@ -10,7 +11,7 @@ interface Draft {
   max: string
 }
 
-const number = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1, useGrouping: false })
+export const number = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1, useGrouping: false })
 const text = (v: number | null): string => (v === null ? '' : number(v))
 
 /** Janela aberta com Ctrl+Alt+letra: um item por vez. */
@@ -18,10 +19,31 @@ export function Adjust(): React.JSX.Element | null {
   const [data, setData] = useState<AdjustData | null>(null)
   useEffect(() => window.overlay.onAdjust(setData), [])
   // A chave recomeça marcações e resultado a cada item.
-  return data && <Panel key={data.id} data={data} />
+  return data && <Item key={data.id} data={data} />
 }
 
-function Panel({ data }: { data: AdjustData }): React.JSX.Element {
+function Item({ data }: { data: AdjustData }): React.JSX.Element {
+  const [upgrading, setUpgrading] = useState(false)
+  return (
+    <div className="adjust">
+      <div className="adjust-head">
+        <div>
+          <div className="popup-name">{data.name}</div>
+          {data.englishName && data.englishName !== data.name && <div className="popup-sub">{data.englishName}</div>}
+        </div>
+        {data.upgrade && <Choice options={['Preço', 'Melhoria']} value={upgrading} set={setUpgrading} />}
+        <button type="button" className="ghost small" aria-label="Fechar" onClick={() => void window.overlay.closeAdjust()}>
+          ✕
+        </button>
+      </div>
+      {/* Os dois ficam montados: trocar de modo não perde o que foi marcado nem o resultado. */}
+      <Panel data={data} hidden={upgrading} />
+      {data.upgrade && <Upgrade data={data} upgrade={data.upgrade} hidden={!upgrading} />}
+    </div>
+  )
+}
+
+function Panel({ data, hidden }: { data: AdjustData; hidden: boolean }): React.JSX.Element {
   const [rows, setRows] = useState<Draft[]>(() => data.rows.map((r) => ({ on: r.on, min: text(r.min), max: text(r.max) })))
   const [sameBase, setSameBase] = useState(false)
   const [anyCorruption, setAnyCorruption] = useState(false)
@@ -68,22 +90,13 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
 
   return (
     <form
-      className="adjust"
+      className="adjust-mode"
+      hidden={hidden}
       onSubmit={(e) => {
         e.preventDefault()
         void search()
       }}
     >
-      <div className="adjust-head">
-        <div>
-          <div className="popup-name">{data.name}</div>
-          {data.englishName && data.englishName !== data.name && <div className="popup-sub">{data.englishName}</div>}
-        </div>
-        <button type="button" className="ghost small" aria-label="Fechar" onClick={() => void window.overlay.closeAdjust()}>
-          ✕
-        </button>
-      </div>
-
       {(data.baseType || data.corrupted !== undefined) && (
         <div className="adjust-options">
           {data.baseType && (
@@ -178,7 +191,7 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
                 : ''}
         </span>
         {result?.kind === 'listings' && (
-          <button type="button" className="ghost small" onClick={() => void window.overlay.openAdjustSite()}>
+          <button type="button" className="ghost small" onClick={() => void window.overlay.openAdjustSite('price')}>
             Ver no site
           </button>
         )}
@@ -192,7 +205,7 @@ function Panel({ data }: { data: AdjustData }): React.JSX.Element {
 }
 
 /** Duas opções, a segunda quando `value` é true. */
-function Choice({ options, value, set }: { options: [string, string]; value: boolean; set: (v: boolean) => void }): React.JSX.Element {
+export function Choice({ options, value, set }: { options: [string, string]; value: boolean; set: (v: boolean) => void }): React.JSX.Element {
   return (
     <div className="choice" role="group">
       {options.map((o, i) => (

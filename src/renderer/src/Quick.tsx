@@ -71,7 +71,7 @@ export function Quick({ settings, save }: Props): React.JSX.Element {
 
 export function Remove({ label, onClick }: { label: string; onClick: () => void }): React.JSX.Element {
   return (
-    <button className="ghost small" aria-label={`Remover ${label || 'linha vazia'}`} onClick={onClick}>
+    <button type="button" className="ghost small" aria-label={`Remover ${label || 'linha vazia'}`} onClick={onClick}>
       ✕
     </button>
   )
