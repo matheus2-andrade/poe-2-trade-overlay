@@ -75,6 +75,13 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
 - **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
 
+## Instalador
+
+- As telas são as padrão do Windows (NSIS), pintadas por `build/installer.nsh` com as cores deste guia. Botões e letra continuam os do Windows.
+- As imagens saem de `build/installer/*.svg` por `node scripts/installer-images.mjs`. Mudou o ícone ou o nome, gere de novo.
+- Atualizar pelo app não mostra tela nenhuma: quem avisa que o app vai fechar e voltar é o `UpdateDialog.tsx`.
+- Só em português, como o app. O texto diz o que vai acontecer e o que fica guardado.
+
 ## Sobre o jogo
 
 - Toda etiqueta tem o mesmo fundo escuro quase opaco. Só a cor do texto muda.

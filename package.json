@@ -1,7 +1,7 @@
 {
   "name": "vaalet",
   "productName": "Vaalet",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Overlay para Path of Exile 2: preços e comandos rápidos.",
   "private": true,
   "main": "./out/main/index.js",
@@ -53,7 +53,11 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046"
     },
     "publish": [
       {
