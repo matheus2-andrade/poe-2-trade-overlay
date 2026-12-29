@@ -29,6 +29,8 @@ export interface IconArea {
   corner?: number
   /** Só ícones com esta proporção. */
   aspect?: number
+  /** O jogo desenhou o item em cinza e apagado: compara só claro e escuro. */
+  gray?: boolean
 }
 
 export interface IconHit<T> {
@@ -44,8 +46,10 @@ interface Variant {
 const EXACT: Variant = { dx: 0, dy: 0, k: 1 }
 const NEAR: Variant[] = [0.92, 0.96, 1, 1.04].flatMap((k) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy, k }))))
 
+const light = (c: ArrayLike<number>): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
 /** O ícone como apareceria no espaço (sobre o azul), só nos pontos que valem na comparação. */
-function vector(rgba: Uint8Array, v: Variant, step: number): Float32Array {
+function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean): Float32Array {
   const out: number[] = []
   const icon: Img = { data: rgba, width: ICON, height: ICON, order: 'rgba' }
   const c = (ICON - 1) / 2
@@ -57,7 +61,8 @@ function vector(rgba: Uint8Array, v: Variant, step: number): Float32Array {
       const inside = sx >= 0 && sy >= 0 && sx <= ICON - 1 && sy <= ICON - 1
       const a = inside ? icon.data[(Math.round(sy) * ICON + Math.round(sx)) * 4 + 3] / 255 : 0
       const rgb = inside && a > 0 ? sample(icon, sx, sy) : NAVY
-      for (let i = 0; i < 3; i++) out.push(rgb[i] * a + NAVY[i] * (1 - a))
+      if (gray) out.push(light(rgb) * a)
+      else for (let i = 0; i < 3; i++) out.push(rgb[i] * a + NAVY[i] * (1 - a))
     }
   }
   return normalized(out)
@@ -67,7 +72,7 @@ function vector(rgba: Uint8Array, v: Variant, step: number): Float32Array {
 const BG_NOISE = 14
 
 /** Recorte do espaço no print, no mesmo formato (média de 2×2 amostras). */
-function slotVector(img: Img, { area: slot, item, bg, corner = 0 }: IconArea, step: number): Float32Array {
+function slotVector(img: Img, { area: slot, item, bg, corner = 0, gray }: IconArea, step: number): Float32Array {
   const out: number[] = []
   const px = slot.width / ICON
   for (let y = 0; y < ICON; y += step) {
@@ -86,10 +91,13 @@ function slotVector(img: Img, { area: slot, item, bg, corner = 0 }: IconArea, st
             if ((first || last) && c[0] > 45 && c[0] > 1.35 * c[1] && c[1] >= c[2]) c = NAVY
           }
           if (!outside && bg && Math.max(...bg.map((v, i) => Math.abs(c[i] - v))) < BG_NOISE) c = NAVY
-          for (let i = 0; i < 3; i++) sum[i] += c[i] / 4
+          // Em cinza o fundo vira preto: assim o quanto o item está apagado não muda a comparação.
+          if (gray) sum[0] += c === NAVY ? 0 : light(c) / 4
+          else for (let i = 0; i < 3; i++) sum[i] += c[i] / 4
         }
       }
-      out.push(...sum)
+      if (gray) out.push(sum[0])
+      else out.push(...sum)
     }
   }
   return normalized(out)
@@ -112,9 +120,11 @@ const MIN_ROUGH = 0.65
 
 export class IconMatcher<T> {
   private readonly coarse: Float32Array[]
+  /** O mesmo em cinza, montado só quando aparece o primeiro item apagado. */
+  private coarseGray: Float32Array[] | null = null
 
   constructor(private readonly icons: IconTemplate<T>[]) {
-    this.coarse = icons.map((i) => vector(i.rgba, EXACT, STEP))
+    this.coarse = icons.map((i) => vector(i.rgba, EXACT, STEP, false))
   }
 
   get size(): number {
@@ -122,18 +132,21 @@ export class IconMatcher<T> {
   }
 
   /** Vetores finos já calculados: o mesmo item costuma aparecer várias vezes. */
-  private readonly fine = new Map<number, Float32Array[]>()
-  private fineOf(i: number): Float32Array[] {
-    let v = this.fine.get(i)
-    if (!v) this.fine.set(i, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1))))
+  private readonly fine = new Map<string, Float32Array[]>()
+  private fineOf(i: number, gray: boolean): Float32Array[] {
+    const key = `${i}${gray}`
+    let v = this.fine.get(key)
+    if (!v) this.fine.set(key, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1, gray))))
     return v
   }
 
   /** Ícones mais parecidos com o espaço, do melhor para o pior. */
   rank(img: Img, slot: Rect | IconArea, keep = 12): IconHit<T>[] {
     const where: IconArea = 'area' in slot ? slot : { area: slot }
+    const gray = where.gray ?? false
     const rough = slotVector(img, where, STEP)
-    const top = this.coarse
+    if (gray) this.coarseGray ??= this.icons.map((i) => vector(i.rgba, EXACT, STEP, true))
+    const top = (gray ? this.coarseGray! : this.coarse)
       .map((v, i) => ({ i, score: this.fits(i, where.aspect) ? dot(v, rough) : -1 }))
       .filter((c) => c.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -143,7 +156,7 @@ export class IconMatcher<T> {
     const fine = slotVector(img, where, 1)
     return top
       .filter((c) => c.score > top[0].score - 0.25)
-      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i).map((v) => dot(v, fine))) }))
+      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i, gray).map((v) => dot(v, fine))) }))
       .sort((a, b) => b.score - a.score)
   }
 

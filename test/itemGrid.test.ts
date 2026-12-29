@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { essenceByColor, markBest, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
+import { essenceByColor, markBest, omenByColor, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
+import { buildIndex } from '../src/shared/lookup'
 import { countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
-import type { PriceEntry } from '../src/shared/types'
+import type { PriceEntry, PriceSnapshot } from '../src/shared/types'
 
 function load(file: string): Img {
   const png = PNG.sync.read(readFileSync(join(__dirname, 'fixtures', file)))
@@ -274,5 +275,55 @@ describe('essências de mesmo desenho e cores diferentes', () => {
       known++
     }
     expect(known).toBe(40)
+  })
+})
+
+describe('recompensas do Ritual difíceis de distinguir', () => {
+  // Todos os presságios e os únicos de 2×3 e 2×4, com os ícones do poe.ninja.
+  const sheet = load('icones-ritual.png')
+  const list = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'icones-ritual.json'), 'utf8')) as [string, number, string][]
+  const items = list.map(([name, , category]) => ({ id: name, name, category, exalted: 1, divine: 0 }) as PriceEntry)
+  const icons = new IconMatcher<PriceEntry>(
+    list.map(([, aspect], n) => {
+      const rgba = new Uint8Array(ICON * ICON * 4)
+      for (let y = 0; y < ICON; y++) {
+        const o = ((Math.floor(n / 16) * ICON + y) * sheet.width + (n % 16) * ICON) * 4
+        rgba.set(sheet.data.subarray(o, o + ICON * 4), y * ICON * 4)
+      }
+      return { ref: items[n], aspect, rgba }
+    })
+  )
+  const names = (img: Img): string[] => {
+    const grid = findItemGrids(img, cellFor(1080)).find((g) => g.kind === 'ritual')!
+    return valueGrid(img, grid, { index: buildIndex({ items } as unknown as PriceSnapshot), divineInExalted: 300, icons }).items.map((i) => i.name + (i.problem ? '?' : ''))
+  }
+
+  it('separa os presságios de mesmo desenho pela cor', () => {
+    expect(names(load('ritual-pressagios-pt.png')).filter((n) => n === 'Omen of Resurgence')).toHaveLength(2)
+    expect(names(shot)).toContain('Omen of Amelioration')
+  })
+
+  it('na dúvida entre dois presságios não escolhe', () => {
+    const hit = (name: string, score: number): { ref: PriceEntry; score: number } => ({ ref: items.find((i) => i.name === name)!, score })
+    const hits = [hit('Omen of Resurgence', 0.93), hit('Omen of Sinistral Erasure', 0.89)]
+    const gaps = (a: number, b: number) => (ref: PriceEntry): number => (ref.name === 'Omen of Resurgence' ? a : b)
+    expect(omenByColor(hits, gaps(0.5, 3.2))?.ref.name).toBe('Omen of Resurgence')
+    expect(omenByColor(hits, gaps(1.8, 2.5))).toBeUndefined()
+    expect(omenByColor(hits, gaps(3, 0.5))).toBeUndefined()
+  })
+
+  it('reconhece recompensas em cinza e apagadas', () => {
+    const img: Img = { ...shot, data: Uint8Array.from(shot.data) }
+    const g = get(grids, 'ritual')
+    for (let y = Math.floor(g.y); y < g.y + g.rows * g.cell; y++) {
+      for (let x = Math.floor(g.x); x < g.x + g.cols * g.cell; x++) {
+        const o = (y * img.width + x) * 4
+        const [r, green, b] = img.data.subarray(o, o + 3)
+        if (Math.max(r, green) <= 14) continue
+        const light = (0.3 * r + 0.59 * green + 0.11 * b) * 0.45
+        img.data.set([light, light, Math.max(29, light)], o)
+      }
+    }
+    expect(names(img)).toEqual(expect.arrayContaining(['Bramblejack', 'Enfolding Dawn', "Fairgraves' Curse"]))
   })
 })

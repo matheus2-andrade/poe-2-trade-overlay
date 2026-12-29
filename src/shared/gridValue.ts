@@ -133,6 +133,38 @@ export function essenceByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntr
   return rest.some((h) => near(h) && best.gap > 0.7 * h.gap) ? undefined : { ref: best.ref, score: best.score }
 }
 
+/**
+ * Par de presságios com o mesmo desenho e outro brilho (Resurgence e Sinistral Erasure valem 6 e 2.500 ex).
+ * Só vale quando o desenho e a cor apontam o mesmo, com folga na cor.
+ */
+export function omenByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) => number): IconHit<PriceEntry> | undefined {
+  const isOmen = (h: IconHit<PriceEntry>): boolean => h.ref.name.startsWith('Omen of ')
+  const [best, ...others] = hits
+  if (!best || best.score < 0.86 || !isOmen(best)) return undefined
+  const rivals = others.filter((h) => h.ref.name !== best.ref.name && h.score > best.score - 0.2)
+  const own = gap(best.ref)
+  return own <= 2 && rivals.every((h) => isOmen(h) && best.score - h.score > 0.02 && own < 0.5 * gap(h.ref)) ? best : undefined
+}
+
+/** O jogo desenha algumas recompensas do Ritual em cinza e apagadas. */
+export function isGray(img: Img, item: Rect, bg: [number, number, number]): boolean {
+  const [ri, bi] = img.order === 'rgba' ? [0, 2] : [2, 0]
+  const m = 0.1 * Math.min(item.width, item.height)
+  let color = 0
+  let n = 0
+  for (let y = Math.ceil(item.y + m); y < item.y + item.height - m; y += 2) {
+    for (let x = Math.ceil(item.x + m); x < item.x + item.width - m; x += 2) {
+      const o = (y * img.width + x) * 4
+      const c = [img.data[o + ri], img.data[o + 1], img.data[o + bi]]
+      // O item é um pouco transparente, então o azul do fundo não conta como cor.
+      if (Math.max(c[0], c[1]) < Math.max(bg[0], bg[1]) + 20) continue
+      color += Math.abs(c[0] - c[1])
+      n++
+    }
+  }
+  return n > 30 && color / n < 3
+}
+
 /** Ícones mais parecidos com o que está em w × h espaços a partir deste. */
 export function rankAt(
   img: Img,
@@ -142,12 +174,13 @@ export function rankAt(
   w: number,
   h: number,
   icons: IconMatcher<PriceEntry>,
-  bg = cellLook(img, itemRect(grid, col, row)).bg
+  bg = cellLook(img, itemRect(grid, col, row)).bg,
+  gray = false
 ): IconHit<PriceEntry>[] {
   const item = itemRect(grid, col, row, w, h)
   const side = Math.max(item.width, item.height)
   const area = { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }
-  return icons.rank(img, { area, item, bg, aspect: w / h, corner: grid.kind === 'ritual' ? grid.cell * 0.28 : 0 })
+  return icons.rank(img, { area, item, bg, aspect: w / h, corner: grid.kind === 'ritual' ? grid.cell * 0.28 : 0, gray })
 }
 
 interface Found {
@@ -183,9 +216,19 @@ function identify(
     // Um item só tem uma cor de fundo.
     const tints = new Set(cells.flatMap((c) => c.tint ?? []))
     if (!free || tints.size > 1) continue
-    const ranked = rankAt(img, grid, col, row, w, h, icons, cells.find((c) => c.bg)?.bg)
+    const bg = cells.find((c) => c.bg)?.bg
+    const ranked = rankAt(img, grid, col, row, w, h, icons, bg)
     const hits = w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked
-    const hit = sureHit(hits) ?? clearHit(hits) ?? essenceByColor(hits, (ref) => icons.colorGap(img, itemRect(grid, col, row, w, h), ref))
+    const rect = itemRect(grid, col, row, w, h)
+    const gap = (ref: PriceEntry): number => icons.colorGap(img, rect, ref)
+    const hit =
+      sureHit(hits) ??
+      clearHit(hits) ??
+      essenceByColor(hits, gap) ??
+      omenByColor(hits, gap) ??
+      (grid.kind === 'ritual' && w * h > 1 && bg && isGray(img, rect, bg)
+        ? sureHit(rankAt(img, grid, col, row, w, h, icons, bg, true))
+        : undefined)
     if (!hit && ranked[0]?.score >= SAME_ART && ranked[0].score > (unsure?.score ?? 0)) {
       unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true }
     }
