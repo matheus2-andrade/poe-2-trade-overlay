@@ -1,28 +1,47 @@
-const L = 'Conquerors of Wraeclast', H = { 'User-Agent': 'vaalet-cli/0.4 (uso pessoal)', 'Content-Type': 'application/json' }
+import { TradeClient } from '../src/main/trade/client'
+import { parseItemText } from '../src/shared/itemText'
+import { clean, ptText } from './ptText.mjs'
+const Old = (await import('../old/src/main/trade/client' as string)).TradeClient as typeof TradeClient
+const oldParse = (await import('../old/src/shared/itemText' as string)).parseItemText as typeof parseItemText
+const UA = 'vaalet-cli/0.4 (uso pessoal)', L = 'Conquerors of Wraeclast', H = { 'User-Agent': UA, 'Content-Type': 'application/json' }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const clean = (s: string) => s.replace(/\[([^\]|]+\|)?([^\]]+)\]/g, '$2')
-const get = async (u: string) => (await fetch(u, { headers: H })).json().catch(() => null) as any
-async function s(host: string, name: string, query: any, full = 0, take = 10) {
-  await sleep(8000)
-  const api = `https://${host}.pathofexile.com/api/trade2`
-  const r: any = await (await fetch(`${api}/search/poe2/${encodeURIComponent(L)}`, { method: 'POST', headers: H, body: JSON.stringify({ query: { status: { option: 'securable' }, ...query }, sort: { price: 'asc' } }) })).json().catch(() => ({}))
-  console.log(`\n### ${host} ${name}: ${r.total} ${r.error?.message ?? ''}`)
-  if (!r.result?.length) return
-  const f = await get(`${api}/fetch/${r.result.slice(0, take).join(',')}?query=${r.id}`)
-  f.result.filter(Boolean).forEach((x: any, n: number) => {
-    const i = x.item
-    console.log(`${x.listing.price?.amount} ${x.listing.price?.currency} | ${i.rarity} ${i.name} ${i.typeLine} [${i.baseType}] ilvl ${i.ilvl} ${i.corrupted ? 'corr' : ''}`, ['enchantMods', 'implicitMods', 'explicitMods', 'desecratedMods'].flatMap((k) => (i[k] ?? []).map((m: any) => `${k.slice(0, 3)}:${m.hash?.replace('stat.', '')}:${clean(m.description)}`)).join(' / '))
-    if (n < full) console.log(JSON.stringify(i))
-  })
+const RATES: Record<string, number> = { exalted: 1, divine: 303, chaos: 12, alch: 0.3, regal: 0.4, vaal: 1, annul: 60, mirror: 600000 }
+const toEx = (a: number, c: string) => (RATES[c] ? a * RATES[c] : null)
+const m = process.argv[2], host = m === 'en' ? 'www' : 'br', api = `https://${host}.pathofexile.com/api/trade2`
+async function find(filters: any, stats: any[] = [], extra: any = {}) {
+  await sleep(6000)
+  const s: any = await (await fetch(`${api}/search/poe2/${encodeURIComponent(L)}`, { method: 'POST', headers: H, body: JSON.stringify({ query: { status: { option: 'securable' }, ...extra, stats: [{ type: 'and', filters: stats }], filters }, sort: { price: 'asc' } }) })).json().catch(() => ({}))
+  if (!s.result?.length) { console.log('vazio', s.total, s.error?.message); return { total: 0, items: [] } }
+  const g: any = await (await fetch(`${api}/fetch/${s.result.slice(0, 10).join(',')}?query=${s.id}`, { headers: H })).json()
+  return { total: s.total, items: (g.result ?? []).filter(Boolean) }
 }
-const cat = (option: string, rarity?: string, min?: number) => ({ filters: { type_filters: { filters: { category: { option }, ...(rarity ? { rarity: { option: rarity } } : {}) } }, ...(min ? { trade_filters: { filters: { price: { min, option: 'divine' } } } } : {}) } })
-const m = process.argv[2]
-if (m === 'dados') {
-  const fl = await get('https://www.pathofexile.com/api/trade2/data/filters')
-  const t = fl.result.find((g: any) => g.id === 'type_filters'); console.log(t.filters.find((x: any) => x.id === 'category').option.options.filter((o: any) => /map|tablet/i.test(o.id + o.text)))
-  for (const h of ['www', 'br']) { const d = await get(`https://${h}.pathofexile.com/api/trade2/data/items`); console.log(h, JSON.stringify(d.result.flatMap((g: any) => g.entries.filter((e: any) => /tablet|tabul|tábua/i.test(JSON.stringify(e))).map((e: any) => [g.id, e.type, e.name])))) 
-    const st = await get(`https://${h}.pathofexile.com/api/trade2/data/stats`); console.log(h, st.result.flatMap((g: any) => g.entries.filter((e: any) => /uses? remaining|usos? restante|\buses\b|\busos\b/i.test(e.text)).map((e: any) => e.id + ' ' + e.text))) }
-  for (const c of ['PrecursorTablets', 'UniqueTablets']) { const j = await get(`https://poe.ninja/poe2/api/economy/stash/current/item/overview?league=${encodeURIComponent(L)}&type=${c}`); console.log(c, j?.lines?.length, JSON.stringify(j?.lines?.slice(0, 3))); console.log(j?.lines?.map((l: any) => `${l.name}|${l.baseType}|${l.variant ?? ''}|${l.primaryValue ?? l.divineValue}|${l.listingCount ?? l.volume ?? ''}`).join('\n')) }
+const enText = (it: any) => [`Item Class: Tablet`, `Rarity: ${it.rarity}`, ...(it.name ? [it.name] : []), it.typeLine, '--------', `Item Level: ${it.ilvl}`, '--------', ...(it.implicitMods ?? []).flatMap((x: any) => ['{ Implicit Modifier }', clean(x.description)]), '--------', ...(it.explicitMods ?? []).flatMap((x: any) => ['{ Prefix Modifier }', clean(x.description)]), ...(it.corrupted ? ['--------', 'Corrupted'] : [])].join('\n')
+const clients = [new Old('.cache', ((u: string, i: any) => fetch(u, i)) as never, () => UA), new TradeClient('.cache', ((u: string, i: any) => fetch(u, i)) as never, () => UA)]
+async function price(n: number, text: string) {
+  await sleep(11000)
+  const item = [oldParse, parseItemText][n](text)!
+  if (n === 0 && item.rarity === 'Normal') return 'tabela do poe.ninja'
+  let r = await clients[n].search(item, L, toEx)
+  for (let i = 0; r.kind === 'wait' && i < 2; i++) { await sleep((r.seconds + 1) * 1000); r = await clients[n].search(item, L, toEx) }
+  if (r.kind !== 'listings') return JSON.stringify(r)
+  const k = r.compared, c = (v: any) => (v == null ? '-' : (v / 12).toFixed(1))
+  return `${c(r.suggested)} caos, min ${c(r.min)} med ${c(r.median)} | ${k?.basis} ${r.total} melhores ${k?.better?.total ?? '='} | não lidos ${k?.unread} | ${k?.features.map((x: any) => `${x.minor ? '~' : ''}${x.label}${/\d/.test(x.label) || x.value === null ? '' : ' ' + x.value}`).join(' / ')}`
 }
-if (m === 'raros') { await s('br', 'raras', cat('map.tablet', 'rare'), 2); await s('br', 'raras >=1 div', cat('map.tablet', 'rare', 1), 0); await s('br', 'mágicas', cat('map.tablet', 'magic'), 1); await s('br', 'mágicas >=1 div', cat('map.tablet', 'magic', 1)); await s('br', 'brancas', cat('map.tablet', 'normal'), 1); await s('www', 'raras >=5 div', cat('map.tablet', 'rare', 5), 1) }
-if (m === 'unicos') { await s('br', 'únicas', cat('map.tablet', 'unique'), 2); await s('br', 'únicas >=1 div', cat('map.tablet', 'unique', 1), 1); await s('www', 'únicas >=5 div', cat('map.tablet', 'unique', 5), 1) }
+const USES = 'pseudo.pseudo_number_of_uses_remaining'
+const F = (rarity: string, min?: number, max?: number) => ({ type_filters: { filters: { category: { option: 'map.tablet' }, rarity: { option: rarity } } }, ...(min ? { trade_filters: { filters: { price: { min, max, option: 'divine' } } } } : {}) })
+if (m === 'usos') {
+  for (const type of ['Tábua do Abismo', 'Tábua de Ritual', 'Tábua Irradiada']) for (const [a, b] of [[1, 1], [2, 5], [10, 10]]) { const r = await find(F('normal'), [{ id: USES, value: { min: a, max: b } }], { type }); console.log(type, 'branca, usos', a, b, r.total, r.items.map((x: any) => x.listing.price.amount + ' ' + x.listing.price.currency).join(', ')) }
+} else {
+  const plan: any = { rara1: ['rare', 0.1, 0.5], rara2: ['rare', 2, 6], magica: ['magic', 0.3, 3], branca: ['normal', 0.1, 1], unica1: ['unique', 0.05, 0.5], unica2: ['unique', 2, 10], en: ['rare', 1, 5] }
+  const seen = new Set()
+  for (const [a, b] of [[1, 4], [10, 10], [5, 5]]) {
+    const [rar, lo, hi] = plan[m]
+    const r = await find(F(rar, lo, hi), [{ id: USES, value: { min: a, max: b } }])
+    const picks = r.items.filter((x: any) => !seen.has(x.item.name + x.item.baseType) && seen.add(x.item.name + x.item.baseType)).slice(0, 2)
+    for (const x of picks) {
+      const t = m === 'en' ? enText(x.item) : ptText(x.item)
+      console.log(`== ${x.item.name} ${x.item.typeLine} | pedem ${x.listing.price.amount} ${x.listing.price.currency} | ${clean(x.item.implicitMods[0].description).split('\n')[1]}`)
+      console.log('  ANTES', await price(0, t)); console.log('  AGORA', await price(1, t))
+    }
+  }
+}
