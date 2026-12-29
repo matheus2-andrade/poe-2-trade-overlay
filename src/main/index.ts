@@ -35,7 +35,7 @@ import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
 import { QuickKeys, searchStash } from './quickKeys'
-import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
+import { captureAroundCursor, choiceNames, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
 import { RingOverlay } from './ring'
 import { priceWell, type WellPrices } from './well'
 import { copyOldData } from './oldData'
@@ -397,7 +397,7 @@ function currentMatcher(): ScreenMatcher {
     const list: NameCandidate[] = []
     for (const entry of snap?.items ?? []) list.push({ display: entry.name, en: entry.name })
     // Também os nomes sem preço: assim a etiqueta avisa "sem preço" em vez de sumir.
-    for (const [pt, en] of tr ?? []) list.push({ display: pt, en })
+    for (const [pt, en] of tr ?? []) list.push({ display: pt, en }, { display: en, en })
     matcher = new ScreenMatcher(list)
     matcherFor = { snap, tr }
   }
@@ -670,14 +670,17 @@ async function onScreenKey(): Promise<void> {
   if (fit || grids.some((g) => g.kind !== 'inventory') || (bag && mouseX > bag.x - bag.cell)) return
   if (!views.length) await screenOverlay.show({ labels: [], region: capture.region, status: 'Lendo a tela…' }, seconds)
   await trade.ensureData('pt').catch(() => undefined)
-  const lines = await ocr.read(prepareForOcr(capture.crop))
+  // Nas combinações da Expedição cada nome é lido sozinho, na tela inteira; nas outras telas, tudo em volta do mouse.
+  const names = choiceNames(img, img.height / 1080)
+  const lines = names.length ? await ocr.readNames(names) : await ocr.read(prepareForOcr(capture.crop))
   if (dismissals !== before) return
+  const from = names.length ? capture.origin : capture.region
   const idx = currentIndex()
   const labels: ScreenLabel[] = []
   // Logo depois do nome lido (não do fim da linha do OCR, que pode pegar a tela ao lado).
   const place = ({ x1, y0, y1 }: Box): Pick<ScreenLabel, 'x' | 'y' | 'height'> => ({
-    x: capture.region.x + x1 / capture.scale + 8,
-    y: capture.region.y + y0 / capture.scale,
+    x: from.x + x1 / capture.scale + 8,
+    y: from.y + y0 / capture.scale,
     height: (y1 - y0) / capture.scale
   })
   const gems = lines
@@ -775,8 +778,10 @@ const quickKeys = new QuickKeys(() => quickActions(settings.get().quick), onQuic
 async function ocrSelfTest(input: string, output: string): Promise<void> {
   const started = Date.now()
   try {
-    const png = prepareForOcr(nativeImage.createFromBuffer(await readFile(input)))
-    const lines = await ocr.read(png)
+    const shot = nativeImage.createFromBuffer(await readFile(input))
+    // O print do teste é só o painel, já no tamanho da tela de 1080 linhas.
+    const names = choiceNames(toImg(shot), 1)
+    const lines = names.length ? await ocr.readNames(names) : await ocr.read(prepareForOcr(shot))
     await writeFile(output, JSON.stringify({ ok: true, ms: Date.now() - started, lines }, null, 2))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
