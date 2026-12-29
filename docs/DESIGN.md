@@ -62,9 +62,10 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Item que abre a própria página:** o nome na tabela é um botão `link`, e a página dele começa com `← Todos os …`, num `ghost small`.
 - **Botões:** um principal por tela ou janela (vinho, sem classe). Os outros são `ghost`. Em linha ou cabeçalho, `small`. Remover um item de uma lista é o `×` do componente `Remove`.
 - **Liga e desliga:** a chave (`input type="checkbox"` dentro de `.row`). Escolha entre poucas opções: `.choice`. Muitas: `select`.
+- **Editar um item da tabela:** o nome, num botão `link`, abre um `<dialog>` com os campos, que valem na hora, e um botão Pronto. Para vários de uma vez, caixas na primeira coluna e a `.marked-bar` embaixo. O que foge do normal aparece em `--dim` sob o nome, sem coluna nova.
 - **Dois modos na mesma janela:** um `.choice` no cabeçalho, com o modo de sempre primeiro. Trocar de modo não apaga o que foi marcado nem gasta busca.
 - **Comparar com o item do jogador:** cada diferença inteira, sem quebrar no meio de outra, em `--good` ou `--bad`, sempre com "Ganha", "Perde" ou o sinal (+ ou −). Os atributos pedidos vêm primeiro.
-- **Salvar:** a mudança vale ao sair do campo ou com Enter, sem botão Salvar.
+- **Salvar:** a mudança vale ao sair do campo ou com Enter, sem botão Salvar. Criar algo novo é diferente: a página termina com Cancelar e o botão principal ("Criar lote"), e nada é gravado antes dele.
 - **Texto longo:** recolhido em `<details>`, com um resumo que já responda o principal.
 - **Aba nova:** nome em `TAB_NAMES` e ícone em `NavIcon.tsx` (20 × 20, traço de 1,6, sem preenchimento). Antes, veja se cabe numa aba que existe.
 - A janela pode ter só 720 × 480: confira nesse tamanho.
@@ -74,7 +75,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Vazio:** diga o que fazer para ter o primeiro dado, com o atalho em `<Keys>`. Nunca uma tabela vazia.
 - **Erro:** o que houve e o que ainda funciona, numa faixa `.banner`. Sem código de erro solto.
 - **Apagar:** pergunta no próprio lugar, com `danger` (contorno em `--bad`) para apagar e `ghost` para cancelar, que recebe o foco.
-- **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
+- **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo ou edita um item de uma tabela. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
 - **Aberto pelo Windows:** ao ligar o computador, o app vai direto para a bandeja, sem janela.
 - **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
 

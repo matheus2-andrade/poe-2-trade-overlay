@@ -1,7 +1,7 @@
 /* Lucro por mapa: compara o inventário lido no começo do mapa com as leituras seguintes.
  * Só usa prints que o jogador pediu com o atalho; nada é lido sozinho. */
 import type { GridReport } from './gridValue'
-import type { MapBatch } from './mapBatch'
+import type { MapBatch, MapExtra } from './mapBatch'
 
 export interface InventoryRead {
   at: string
@@ -21,6 +21,13 @@ export interface MapRecord {
   partial?: boolean
   /** Id do lote em que o mapa entrou. */
   batch?: number
+  /** Nome dado pelo jogador, no lugar de "Mapa 12". */
+  name?: string
+  /** O jogador morreu e perdeu o mapa: o custo conta mesmo sem lucro medido. */
+  lost?: boolean
+  /** Ids dos custos do lote que este mapa não gastou. */
+  skip?: number[]
+  extra?: MapExtra
 }
 
 export interface MapLog {

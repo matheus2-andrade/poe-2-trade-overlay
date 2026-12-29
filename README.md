@@ -109,7 +109,9 @@ Um lote junta os mapas feitos com o mesmo setup, para comparar setups. As contas
 - **Entrada:** o lote escolhido na aba recebe os próximos mapas, e o lote de cada mapa pode ser trocado no histórico.
 - **Custo:** cada compra tem valor, moeda e quantos mapas dura. O custo por mapa é a soma de valor ÷ duração, então a média está certa também no meio do lote. Passar da duração conta como comprar de novo.
 - **Cotação:** a do dia em que o custo foi digitado, guardada em Divine. O ganho de cada mapa também vale o que deu em Divine no dia, para o preço do Exalted não distorcer a comparação entre lotes de dias diferentes.
-- **Médias:** só entram mapas encerrados com lucro medido. A média sem o melhor mapa mostra se o resultado depende de um drop só, e com menos de 10 mapas o app avisa que ela ainda muda muito.
+- **Exceções por mapa:** cada mapa guarda os custos do lote que não gastou (um de Grand Expedition ou um mapa único pode não usar as tabuletas). O app não adivinha: quem joga desliga o custo em um mapa ou em vários marcados.
+- **Edição:** nome, lote, perdido, ganho ou gasto extra e apagar. Um mapa perdido sem leitura conta como ganho zero, com o custo.
+- **Médias:** entram mapas com lucro medido ou digitado e os perdidos. A média sem o melhor mapa mostra se o resultado depende de um drop só, e com menos de 10 mapas o app avisa que ela ainda muda muito.
 - Mapas sem lote ficam até os 200 mais novos; os de um lote ficam até ele ser apagado.
 
 ### Anéis de alcance

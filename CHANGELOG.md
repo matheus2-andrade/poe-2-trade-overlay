@@ -8,6 +8,14 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Kulemak's Invitation no total.** O brilho do desenho do convite parecia um número, e ele podia ficar fora da soma do inventário.
 - **Itens de desenho parecido.** Preserved Rib, Gnawed Rib e outros itens quase iguais agora são reconhecidos com mais folga, e a quantidade deles também.
 
+## 0.37.0
+
+- **Editar mapas do histórico.** Clique no nome de um mapa para dar um nome a ele, trocar de lote ou apagar. Marque vários para editar todos de uma vez.
+- **Custo só do que o mapa gastou.** Um mapa que não usa tabuletas, como um de Grand Expedition, não precisa mais pagar por elas: desligue esse custo no mapa. O custo e o lucro médios do lote acompanham.
+- **Criar lote com confirmação.** O lote novo só é criado quando você clica em "Criar lote"; antes disso, dá para cancelar.
+- **Mapa perdido.** Morreu e não deu para voltar? Marque o mapa como perdido, e o custo dele entra na média mesmo sem lucro medido.
+- **Ganho extra.** Some ao mapa o que o app não vê, como um raro que você vendeu, ou desconte um gasto só dele.
+
 ## 0.36.0
 
 - **Preço das gemas brutas na leitura de tela.** O Ctrl+Shift+D agora lê o nível no canto da gema e mostra o preço dela. A gema também entra no total do inventário e no lucro por mapa.
