@@ -6,7 +6,7 @@ Overlay de preços para **Path of Exile 2**, com preços do [poe.ninja](https://
 
 | Comando | O que faz |
 | --- | --- |
-| **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, a dica de crafting, se ela estiver ligada |
+| **Ctrl+D** | Preço do item sob o mouse e, nos raros e mágicos, a dica de crafting, se ela estiver ligada. No Poço das Almas, o preço dele com cada uma das três opções |
 | **Ctrl+Alt+D** | Janela para escolher os atributos que contam no preço do item sob o mouse e ver os anúncios |
 | **Ctrl+Shift+D** | Preços de tudo que está aberto: inventário, Espólios de Guerra, Ritual, baú (abas de moedas, de essências, do Abismo, da Expedição, de aprimoramentos ou comum) ou tela de escolha |
 | **Ctrl+Shift+M** | Começa um mapa ou, se já há um em andamento, encerra e mostra o lucro. Com o inventário aberto |
@@ -119,6 +119,12 @@ Um lote junta os mapas feitos com o mesmo setup, para comparar setups. As contas
 O tamanho de 1 metro na tela é uma estimativa até o ajuste ser feito. Com o inventário aberto, segure Alt e passe o mouse na palavra Presença, na descrição de um item: o jogo mostra um círculo de 4 m. Aperte **Alt+F6** e, sobre o print, faça o anel amarelo coincidir com ele. A inclinação da câmera e a perspectiva saíram das juntas do piso em prints 1920×1080 (`src/shared/ring.ts`).
 
 Os anéis somem quando o jogo não está na frente e durante os prints das leituras de preço, para não atrapalhar o reconhecimento.
+
+### Poço das Almas
+
+Com as três opções na tela e o mouse sobre o item, **Ctrl+D** copia o item, tira um print e lê as opções. O app monta o item com cada uma e busca no trade itens iguais ou melhores. As três passam sempre pela mesma comparação: se faltam 3 anúncios para alguma, todas são refeitas com itens até 40% e depois até 60% mais fracos, e os preços saem com **~**.
+
+A ★ só aparece quando as três têm preço e a melhor passa a segunda em pelo menos 30%. As regras ficam em `src/shared/well.ts`, a leitura da janela em `src/shared/wellScreen.ts`, e `npx tsx scripts/well-check.mts` testa com preços reais.
 
 ### Potencial de crafting
 

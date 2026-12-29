@@ -22,6 +22,8 @@ import { sanitizeRing } from '../shared/ring'
 import { isSnoozed } from '../shared/changelog'
 import { DEFAULT_QUICK, itemPage, quickActions, sameItemSearch, type ItemAction, type RingAction } from '../shared/quick'
 import type { PopupData, PriceEntry, PriceSnapshot, PriceState, ScreenLabel, Settings, StashView, TabId, TradeResult, UpdateState } from '../shared/types'
+import { hasHiddenMod, optionTemplates, readOption, withOption } from '../shared/well'
+import { findWellOptions, optionPixels } from '../shared/wellScreen'
 import { AdjustWindow } from './adjustWindow'
 import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
@@ -34,6 +36,7 @@ import { PriceService } from './prices/service'
 import { QuickKeys, searchStash } from './quickKeys'
 import { captureAroundCursor, prepareForOcr, ScreenOverlay, toImg, type Capture } from './screen'
 import { RingOverlay } from './ring'
+import { priceWell, type WellPrices } from './well'
 import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
 import { isCompared, TradeClient } from './trade/client'
@@ -118,6 +121,8 @@ async function onItemText(text: string): Promise<void> {
   } catch (err) {
     console.error('Falha ao baixar dados do trade', err)
   }
+  if (hasHiddenMod(item) && (await onWell(item, id))) return
+  if (id !== pressId) return
   const translate = (n: string): string | undefined => trade.translate(n)
   const result = priceCheck(currentIndex(), item, currentRates(), translate)
   const snap = prices.state.snapshot
@@ -278,6 +283,88 @@ async function onRingKey(action: RingAction): Promise<void> {
   if (!capture) return screenOverlay.show({ labels: [], status: NO_CAPTURE }, 6)
   const shot = `data:image/jpeg;base64,${capture.full.toJPEG(92).toString('base64')}`
   await ringOverlay.adjust(screen.getDisplayNearestPoint(capture.cursor).bounds, shot)
+}
+
+// ---- Poço das Almas: qual das três opções deixa o item mais caro ----
+
+/** Ctrl+letra num item com mod profanado escondido. false: a janela do Poço não está aberta, e o item segue para o preço comum. */
+async function onWell(item: ParsedItem, id: number): Promise<boolean> {
+  const capture = await cleanCapture()
+  if (!capture || id !== pressId) return id !== pressId
+  await screenOverlay.show({ labels: [], status: 'Lendo a tela…' }, 20)
+  const img = toImg(capture.full)
+  const scale = img.height / 1080
+  // O mouse está no item, e as opções ficam logo abaixo dele.
+  const x = Math.max(0, Math.round((capture.cursor.x - capture.origin.x) * capture.scale - 350 * scale))
+  const y = Math.max(0, Math.round((capture.cursor.y - capture.origin.y) * capture.scale))
+  const band = { x, y, width: Math.min(img.width - x, Math.round(700 * scale)), height: Math.min(img.height - y, Math.round(620 * scale)) }
+  const lines = await ocr.read(prepareForOcr(capture.full.crop(band)))
+  const found = findWellOptions(lines, scale)
+  if (id !== pressId) return true
+  if (!found) {
+    screenOverlay.hide()
+    return false
+  }
+  await trade.ensureData('en').catch(() => undefined)
+  const own = trade.statMatchers(item.lang)
+  const english = trade.statMatchers('en')
+  const templates = optionTemplates(own)
+  const rows: { area: Rect; option: ReturnType<typeof withOption> | null }[] = []
+  for (const r of found) {
+    const area = { ...r, x: r.x + band.x, y: r.y + band.y }
+    const { data, width, height } = optionPixels(img, area)
+    const png = nativeImage.createFromBitmap(Buffer.from(data), { width, height }).toPNG()
+    const mods = readOption((await ocr.read(png)).map((l) => l.text), templates, item, own)
+    rows.push({ area, option: mods && withOption(item, mods, own, english) })
+  }
+  if (id !== pressId) return true
+  // Outra janela com um botão Confirmar.
+  if (rows.every((r) => !r.option)) {
+    screenOverlay.hide()
+    return false
+  }
+
+  const seconds = Math.max(20, settings.get().popupSeconds * 2)
+  const panel = toScreen(capture, { x: rows[0].area.x, y: rows[2].area.y + rows[2].area.height + 60 * scale, width: rows[0].area.width, height: 46 * scale })
+  const show = (price: (i: number) => Pick<ScreenLabel, 'price' | 'exalted' | 'best'>, title?: string, note?: string): Promise<void> => {
+    const labels = rows.map(({ area, option }, i): ScreenLabel => {
+      const at = toScreen(capture, area)
+      return { x: at.x + at.width + 14, y: at.y, height: at.height, name: option?.label ?? 'confira esta opção no jogo', quantity: 1, ...price(i) }
+    })
+    return screenOverlay.show({ labels, views: title ? [{ stacks: [], summary: { title, note, compact: true, area: panel, missing: [] } }] : [] }, title ? seconds : 60)
+  }
+  const unread = { price: 'não consegui ler', exalted: 0 }
+  await show((i) => (rows[i].option ? { price: 'buscando…', exalted: 0 } : unread))
+  const options = rows.flatMap((r) => r.option ?? [])
+  const result = await priceWell(item, options, {
+    trade,
+    league: prices.state.snapshot?.league.id ?? 'Standard',
+    toExalted,
+    alive: () => id === pressId && screenOverlay.visible
+  }).catch((err): WellPrices => ({ prices: options.map(() => null), verdict: { kind: 'unknown' }, approx: false, error: err instanceof Error ? err.message : String(err) }))
+  if (!result) return true
+  const complete = options.length === rows.length
+  await show((i) => {
+    const option = rows[i].option
+    if (!option) return unread
+    const n = options.indexOf(option)
+    const price = result.prices[n]
+    if (price === null) return { price: result.error || result.wait ? 'sem preço' : 'poucos anúncios', exalted: 0 }
+    return { price: `${result.approx ? '~' : ''}${gamePrice(price, currentRates())}`, exalted: price, best: complete && result.verdict.kind === 'best' && result.verdict.index === n }
+  }, ...wellSummary(result, complete))
+  return true
+}
+
+/** A faixa embaixo das opções: o que concluir delas. */
+function wellSummary(r: WellPrices, complete: boolean): [title: string, note?: string] {
+  const key = settings.get().priceKey
+  if (r.wait) return [`O trade pediu uma pausa: aperte Ctrl+${key} de novo em ${r.wait} s`]
+  if (r.error) return ['O trade não respondeu', r.error]
+  if (!complete) return ['Não li todas as opções, então não dá para apontar a melhor']
+  const note = r.approx ? '~ comparado com itens mais fracos que o seu' : undefined
+  if (r.verdict.kind === 'close') return ['Preços parecidos: fique com a que serve para você', note]
+  if (r.verdict.kind === 'unknown') return ['Faltam anúncios parecidos para apontar a melhor', note]
+  return ['Preço do seu item com cada opção', note]
 }
 
 // Nomes conhecidos (português e inglês) que têm preço, refeitos quando a tabela ou a tradução mudam.
@@ -589,6 +676,11 @@ async function onScreenKey(): Promise<void> {
   const next = gems.filter((g) => g.label.pending).sort((a, b) => mouse(a.label) - mouse(b.label)).slice(0, GEMS_PER_PRESS)
   for (const g of next) g.label.price = 'buscando…'
   markBestLabel(labels)
+  // Sem o texto do item, que só o Ctrl+letra copia, não dá para avaliar as opções do Poço.
+  if (!labels.length && findWellOptions(lines, img.height / 1080)) {
+    const status = `No Poço das Almas, ponha o mouse sobre o item e aperte Ctrl+${settings.get().priceKey}.`
+    return screenOverlay.show({ labels, views, status }, seconds)
+  }
   if (!labels.length && views.length) return
   await screenOverlay.show(
     labels.length

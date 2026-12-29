@@ -291,7 +291,7 @@ body.popup-body { background: transparent; overflow: hidden; }
 .stash-total b { color: var(--text); font-size: 2.4em; font-weight: 750; line-height: 1.1; }
 .stash-total b .coin { font-size: 0.65em; }
 .stash-total em { color: var(--warn); font-style: normal; }
-.stash-total-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.7em; padding: 0.15em 0.6em; }
+.stash-total-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; align-content: center; column-gap: 0.7em; padding: 0.15em 0.6em; }
 .stash-total-compact b { font-size: 1.7em; }
 .stash-total-compact em, .stash-total-compact .stash-note { flex-basis: 100%; font-size: 0.95em; }
 .stash-total-partial { border-color: var(--warn); }
