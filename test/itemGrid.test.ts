@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { essenceByColor, markBest, omenByColor, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
+import { pickByColor, markBest, omenByColor, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
 import { buildIndex } from '../src/shared/lookup'
-import { countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
+import { ABYSS_TAB, countPatch, CURRENCY_TAB, ESSENCE_TAB, findStashTab, readCount, readTier, sample, slotRect, slotState, type Img } from '../src/shared/stashTab'
 import type { PriceEntry, PriceSnapshot } from '../src/shared/types'
 
 function load(file: string): Img {
@@ -255,7 +255,7 @@ describe('essências de mesmo desenho e cores diferentes', () => {
     const bag = load('inventario-essencias-pt.png')
     const grid = findItemGrids(bag, cellFor(1080))[0]
     const at = (col: number, row: number): string | undefined =>
-      essenceByColor(rankAt(bag, grid, col, row, 1, 1, icons), (ref) => icons.colorGap(bag, itemRect(grid, col, row), ref))?.ref.name
+      pickByColor(rankAt(bag, grid, col, row, 1, 1, icons), (ref) => icons.colorGap(bag, itemRect(grid, col, row), ref))?.ref.name
     expect(at(2, 0)).toBe('Greater Essence of Enhancement')
     expect(at(1, 3)).toBe('Perfect Essence of Flames')
   })
@@ -270,7 +270,7 @@ describe('essências de mesmo desenho e cores diferentes', () => {
       const hits = icons.rank(tab, rect)
       // Etiquetas de preço por cima do ícone derrubam a nota: essas nem chegam à comparação de cores.
       if (hits[0].score < 0.9) continue
-      const found = essenceByColor(hits, (ref) => icons.colorGap(tab, rect, ref))
+      const found = pickByColor(hits, (ref) => icons.colorGap(tab, rect, ref))
       expect(found?.ref.name).toBe(s.item)
       known++
     }
@@ -325,5 +325,60 @@ describe('recompensas do Ritual difíceis de distinguir', () => {
       }
     }
     expect(names(img)).toEqual(expect.arrayContaining(['Bramblejack', 'Enfolding Dawn', "Fairgraves' Curse"]))
+  })
+})
+
+describe('ossos do Abismo e convite do Kulemak no inventário', () => {
+  const sheet = load('icones-abismo-delirium.png')
+  const list = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'icones-abismo-delirium.json'), 'utf8')) as [string, string][]
+  const icons = new IconMatcher(
+    list.map(([name, category], i) => {
+      const rgba = new Uint8Array(ICON * ICON * 4)
+      for (let y = 0; y < ICON; y++) {
+        const from = ((Math.floor(i / 16) * ICON + y) * sheet.width + (i % 16) * ICON) * 4
+        rgba.set(sheet.data.subarray(from, from + ICON * 4), y * ICON * 4)
+      }
+      return { ref: { id: name, name, category, exalted: 1, divine: 0 } as PriceEntry, rgba }
+    })
+  )
+  const prices = { index: new Map(), divineInExalted: 200, icons }
+  const one = (img: Img, x: number, y: number, cell: number): ReturnType<typeof valueGrid>['items'][number] | undefined =>
+    valueGrid(img, { kind: 'inventory', x, y, cell, cols: 1, rows: 1 }, prices).items[0]
+
+  /** O espaço da aba do Abismo colado no canto do inventário. */
+  const abyss = load('aba-abismo-pt.png')
+  const fit = findStashTab(abyss)!
+  const bag = get(grids, 'inventory')
+  const withBone = (name: string): Img => {
+    const from = slotRect(fit, ABYSS_TAB.find((s) => s.item === name)!)
+    const to = itemRect(bag, 0, 0)
+    const data = new Uint8Array(shot.data)
+    for (let y = 0; y < to.height; y++)
+      for (let x = 0; x < to.width; x++) {
+        const c = sample(abyss, from.x + (x * from.width) / to.width, from.y + (y * from.width) / to.width)
+        data.set([...c.map(Math.round), 255], ((Math.round(to.y) + y) * shot.width + Math.round(to.x) + x) * 4)
+      }
+    return { ...shot, data }
+  }
+
+  it.each([['Preserved Rib', 8], ['Gnawed Rib', 3], ['Preserved Jawbone', 6]] as const)('lê %s até com a grade um pixel fora do lugar', (name, count) => {
+    const img = withBone(name)
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) expect(one(img, bag.x + dx, bag.y + dy, bag.cell)).toMatchObject({ name, count })
+    }
+  })
+
+  it('número ilegível fica como não lido, nunca como 1', () => {
+    const img = withBone('Preserved Rib')
+    for (const dx of [-2, 2]) for (const dy of [-2, 2]) expect(one(img, bag.x + dx, bag.y + dy, bag.cell)?.count ?? 8).toBe(8)
+  })
+
+  it('conta 1 no convite, que não mostra número', () => {
+    const img = load('convite-kulemak-en.png')
+    // O brilho do desenho passa por algarismo ou não conforme o encaixe.
+    for (const dy of [-1, 0, 1]) {
+      const item = one(img, 0.5, 0.5 + dy, 62)
+      expect(item).toMatchObject({ name: "Kulemak's Invitation", count: 1 })
+    }
   })
 })
