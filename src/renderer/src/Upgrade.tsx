@@ -62,6 +62,8 @@ export function Upgrade({ data, upgrade, hidden }: { data: AdjustData; upgrade: 
     setBusy(false)
   }
 
+  const hint = tooMany ? `O site aceita até ${MAX_FILTERS} atributos por busca.` : badBudget ? 'Digite quanto quer investir, em número.' : invalid ? 'Há um limite que não é número.' : !count ? 'Marque pelo menos um atributo.' : result && stale && !busy ? 'Você mudou a busca: clique em Buscar.' : ''
+
   const left = upgrade.missing.filter((m) => !added.some((a) => a.id === m.id))
   return (
     <form
@@ -192,7 +194,10 @@ export function Upgrade({ data, upgrade, hidden }: { data: AdjustData; upgrade: 
           </select>
         </label>
       </div>
-      <div className="adjust-options">
+      <div className="adjust-actions">
+        <button type="submit" disabled={busy || invalid || tooMany || !count}>
+          {busy ? 'Buscando…' : 'Buscar'}
+        </button>
         <Choice
           options={['Só não corrompidos', 'Tanto faz']}
           value={anyCorruption}
@@ -201,32 +206,14 @@ export function Upgrade({ data, upgrade, hidden }: { data: AdjustData; upgrade: 
             edited()
           }}
         />
-      </div>
-
-      <div className="adjust-actions">
-        <button type="submit" disabled={busy || invalid || tooMany || !count}>
-          {busy ? 'Buscando…' : 'Buscar melhoria'}
-        </button>
-        <span className="popup-sub">
-          {tooMany
-            ? `O site aceita até ${MAX_FILTERS} atributos por busca.`
-            : badBudget
-              ? 'Digite quanto quer investir, em número.'
-              : invalid
-                ? 'Há um limite que não é número.'
-                : !count
-                  ? 'Marque pelo menos um atributo.'
-                  : result && stale && !busy
-                    ? 'Você mudou a busca: clique em Buscar.'
-                    : ''}
-        </span>
         {result?.kind === 'upgrades' && (
-          <button type="button" className="ghost small" onClick={() => void window.overlay.openAdjustSite('upgrade')}>
+          <button type="button" className="ghost small upgrade-site" onClick={() => void window.overlay.openAdjustSite('upgrade')}>
             Ver no site
           </button>
         )}
       </div>
 
+      {hint && <div className="popup-sub">{hint}</div>}
       <div className={`adjust-result${(busy || stale) && result ? ' old' : ''}`} aria-live="polite">
         {result ? <Result r={result} rates={data.rates} /> : !busy && <div className="popup-sub">Marque o que não quer perder, acrescente o que falta e diga até quanto quer investir.</div>}
       </div>
@@ -260,7 +247,9 @@ function Listing({ l, rates }: { l: UpgradeListing; rates: Rates }): React.JSX.E
   return (
     <li>
       <div className="upgrade-title">
-        <Price text={asked} />
+        <span className="price">
+          <Price text={asked} />
+        </span>
         <span className="popup-sub">
           {worth && worth !== asked && `≈ ${worth} · `}
           {l.name}

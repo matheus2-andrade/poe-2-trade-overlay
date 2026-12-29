@@ -309,7 +309,7 @@ body.popup-body { background: transparent; overflow: hidden; }
 .choice { display: flex; min-width: 0; padding: 2px; background: var(--sunken); border-radius: 7px; }
 .choice button { max-width: 190px; padding: 3px 9px; background: transparent; color: var(--dim); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .choice button:hover:not(:disabled) { background: transparent; color: var(--text); }
-.choice button[aria-pressed='true'] { background: #3a3e46; color: var(--text); font-weight: 600; }
+.choice button[aria-pressed='true'], .choice button[aria-pressed='true']:hover:not(:disabled) { background: #3a3e46; color: var(--text); font-weight: 600; }
 .choice button:focus-visible { outline-offset: -2px; }
 .adjust-rows { flex: 0 1 auto; min-height: 96px; overflow-y: auto; border-bottom: 1px solid var(--line); }
 .adjust-row { display: grid; grid-template-columns: minmax(0, 1fr) 58px 58px; align-items: center; gap: 6px; padding: 4px 2px; border-top: 1px solid var(--raised); font-size: 14px; }
@@ -342,15 +342,17 @@ body.popup-body { background: transparent; overflow: hidden; }
 .upgrade-fields :is(input, select) { height: 30px; font-size: 14px; }
 .upgrade-fields select { width: 100%; text-overflow: ellipsis; }
 .upgrade-budget { display: flex; gap: 6px; }
-.upgrade-budget input { width: 76px; }
+.upgrade-budget input { width: 96px; }
 .upgrade-budget select { width: 78px; }
 .upgrade-budget input[aria-invalid='true'] { border-color: var(--bad); }
+.upgrade-site { margin-left: auto; }
 .upgrade-list { margin: 4px 0 0; padding: 0; list-style: none; }
 .upgrade-list > li { padding: 8px 2px; border-top: 1px solid var(--line); font-size: 14px; }
 .upgrade-title { display: flex; align-items: baseline; gap: 10px; }
 .upgrade-title .popup-sub { flex: 1; }
-.upgrade-title .money { font-size: 17px; font-weight: 700; }
-.upgrade-changes { margin: 3px 0 0; padding: 0; list-style: none; line-height: 1.35; }
+.upgrade-title .price { font-size: 17px; white-space: nowrap; }
+.upgrade-title .coin { min-width: 0; }
+.upgrade-changes { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 3px 0 0; padding: 0; list-style: none; line-height: 1.35; }
 .upgrade-changes .good { color: var(--good); }
 .upgrade-changes .bad { color: var(--bad); }
 

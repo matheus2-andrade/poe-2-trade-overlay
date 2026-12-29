@@ -72,6 +72,16 @@ const LIFE = 'stat_3299347043'
 const STR = 'stat_4080418644'
 const ALL_ATTR = 'stat_1379411836'
 const ALL_RES = 'stat_2901986750'
+/** Mods que dão duas resistências de uma vez: o total do trade conta as duas. */
+export const RES_PAIRS = {
+  fireCold: 'stat_2915988346',
+  coldLightning: 'stat_4277795662',
+  fireLightning: 'stat_3441501978',
+  fireChaos: 'stat_378817135',
+  coldChaos: 'stat_3393628375',
+  lightningChaos: 'stat_3465022881'
+} as const
+const R = RES_PAIRS
 /** Mods que o trade soma num total ("pseudo"): vida de vários mods, resistências de qualquer elemento… */
 const PSEUDO: { id: string; label: string; from: Record<string, number>; minor?: boolean; exact?: boolean }[] = [
   // Cada ponto de Força dá 2 de vida, e o total do trade conta isso.
@@ -79,9 +89,9 @@ const PSEUDO: { id: string; label: string; from: Record<string, number>; minor?:
   {
     id: 'pseudo.pseudo_total_elemental_resistance',
     label: 'Resistência elemental total',
-    from: { stat_3372524247: 1, stat_4220027924: 1, stat_1671376347: 1, [ALL_RES]: 3 }
+    from: { stat_3372524247: 1, stat_4220027924: 1, stat_1671376347: 1, [ALL_RES]: 3, [R.fireCold]: 2, [R.coldLightning]: 2, [R.fireLightning]: 2, [R.fireChaos]: 1, [R.coldChaos]: 1, [R.lightningChaos]: 1 }
   },
-  { id: 'pseudo.pseudo_total_chaos_resistance', label: 'Resistência a caos', from: { stat_2923486259: 1 } },
+  { id: 'pseudo.pseudo_total_chaos_resistance', label: 'Resistência a caos', from: { stat_2923486259: 1, [R.fireChaos]: 1, [R.coldChaos]: 1, [R.lightningChaos]: 1 } },
   { id: 'pseudo.pseudo_increased_movement_speed', label: 'Velocidade de movimento', from: { stat_2250533757: 1 }, exact: true },
   { id: 'pseudo.pseudo_total_mana', label: 'Mana', from: { stat_1050105434: 1 }, minor: true },
   { id: 'pseudo.pseudo_total_attributes', label: 'Atributos', from: { [STR]: 1, stat_3261801346: 1, stat_328541901: 1, [ALL_ATTR]: 3 }, minor: true }

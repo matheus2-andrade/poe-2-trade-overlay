@@ -1,7 +1,7 @@
 /* Busca de melhoria (janela do Ctrl+Alt+letra): o que manter do item, o que falta nele e quanto gastar.
  * Compara atributos, sem calcular o dano ou a defesa da build. */
 import { modClass, type ModTable } from './craft'
-import { rareFeatures, type Feature } from './itemFeatures'
+import { rareFeatures, RES_PAIRS as R, type Feature } from './itemFeatures'
 import type { ParsedItem } from './itemText'
 import { readMods, readOptions, type MatchedMod, type StatMatcher } from './tradeData'
 import { bound, buildFeatureQuery } from './tradeQuery'
@@ -67,14 +67,18 @@ const ALL_RES = 'stat_2901986750'
 const ALL_ATTR = 'stat_1379411836'
 /** Nos totais do preço estes vêm somados; para a build, falta uma resistência ou um atributo específico. */
 const SINGLES: { id: string; label: string; from: string[]; minor: boolean }[] = [
-  { id: 'pseudo.pseudo_total_fire_resistance', label: 'Resistência a fogo', from: ['stat_3372524247', ALL_RES], minor: false },
-  { id: 'pseudo.pseudo_total_cold_resistance', label: 'Resistência a gelo', from: ['stat_4220027924', ALL_RES], minor: false },
-  { id: 'pseudo.pseudo_total_lightning_resistance', label: 'Resistência a raio', from: ['stat_1671376347', ALL_RES], minor: false },
+  { id: 'pseudo.pseudo_total_fire_resistance', label: 'Resistência a fogo', from: ['stat_3372524247', ALL_RES, R.fireCold, R.fireLightning, R.fireChaos], minor: false },
+  { id: 'pseudo.pseudo_total_cold_resistance', label: 'Resistência a frio', from: ['stat_4220027924', ALL_RES, R.fireCold, R.coldLightning, R.coldChaos], minor: false },
+  { id: 'pseudo.pseudo_total_lightning_resistance', label: 'Resistência a dano elétrico', from: ['stat_1671376347', ALL_RES, R.coldLightning, R.fireLightning, R.lightningChaos], minor: false },
   { id: 'pseudo.pseudo_total_strength', label: 'Força', from: ['stat_4080418644', ALL_ATTR], minor: true },
   { id: 'pseudo.pseudo_total_dexterity', label: 'Destreza', from: ['stat_3261801346', ALL_ATTR], minor: true },
   { id: 'pseudo.pseudo_total_intelligence', label: 'Inteligência', from: ['stat_328541901', ALL_ATTR], minor: true }
 ]
 const statNumber = (id: string): string => id.slice(id.indexOf('.') + 1)
+
+/** "45% reduced Shock Duration on you" tem um stat próprio no site, com o número positivo: aí mais é melhor. */
+export const orient = (features: Feature[]): Feature[] =>
+  features.map((f) => (f.lowerBetter && (f.value ?? 0) > 0 && /\breduced\b|\bless\b|\breduzid|\bmenos\b/i.test(f.label) ? { ...f, lowerBetter: false } : f))
 
 export function singles(mods: MatchedMod[]): Feature[] {
   return SINGLES.flatMap(({ id, label, from, minor }): Feature[] => {
@@ -104,7 +108,7 @@ export function missingFeatures(item: ParsedItem, own: StatMatcher[], english: S
   for (const text of rows) {
     const extra = readMods(rolled(text).split('\n'), english, opts).mods
     // Com os mods do item junto, para o que pesa pouco continuar marcado assim.
-    for (const f of [...rareFeatures(item, [...mods, ...extra]), ...singles(extra)]) {
+    for (const f of [...orient(rareFeatures(item, [...mods, ...extra])), ...singles(extra)]) {
       if (f.kind !== 'stat' || f.lowerBetter || has.has(f.id) || (f.value !== null && f.value <= 0)) continue
       const known = found.get(f.id)
       if (known && !(known.minor && !f.minor) && (known.value ?? 0) >= (f.value ?? 0)) continue
@@ -208,7 +212,7 @@ export function listedFeatures(mine: ParsedItem, listed: ListedItem, matchers: S
     const value = x[id]
     return value && !((id === 'dps' || id === 'pdps') && !attacks) ? [{ id, kind: 'equipment', label, value }] : []
   })
-  return [...equipment, ...rareFeatures(item, mods).filter((f) => f.kind === 'stat'), ...singles(mods)]
+  return [...equipment, ...orient(rareFeatures(item, mods)).filter((f) => f.kind === 'stat'), ...singles(mods)]
 }
 
 const show = (f: Feature): string => (/\d/.test(f.label) || f.value === null ? f.label : `${f.label} ${f.value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}`)

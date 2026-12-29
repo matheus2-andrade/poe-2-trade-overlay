@@ -5,7 +5,7 @@ import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, readOptions, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
-import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
+import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, orient, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
 import craftTable from '../../shared/craftMods.json'
 import type { ModTable } from '../../shared/craft'
 import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
@@ -254,7 +254,7 @@ export class TradeClient {
     if (!isUpgradable(item)) return undefined
     // A tabela do que cada tipo de item pode ter está em inglês.
     await Promise.all([this.ensureData(item.lang), this.ensureData('en')])
-    const { features } = this.describe(item)
+    const features = orient(this.describe(item).features)
     return features.length ? upgradeData(features, this.missing(item)) : undefined
   }
 
@@ -265,7 +265,8 @@ export class TradeClient {
   /** Itens com o que o jogador quer manter e o que falta no dele, dentro do orçamento. */
   async searchUpgrade(item: ParsedItem, search: UpgradeSearch, league: string, toExalted: ToExalted): Promise<UpgradeResult> {
     await Promise.all([this.ensureData(item.lang), this.ensureData('en')])
-    const { features, category } = this.describe(item)
+    const { category, ...described } = this.describe(item)
+    const features = orient(described.features)
     const wanted = wantedFeatures(features, this.missing(item), search)
     if (!wanted.length) return { kind: 'error', message: 'Marque pelo menos um atributo.' }
     const query = (missing: number, recent = false): Record<string, unknown> => buildUpgradeQuery(item, wanted, search, { category, missing, recent })
