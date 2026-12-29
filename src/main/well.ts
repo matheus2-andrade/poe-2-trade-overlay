@@ -7,6 +7,8 @@ import type { TradeClient } from './trade/client'
 const MAX_WAIT_SECONDS = 30
 /** Com menos anúncios que isto, o preço é o que um ou dois vendedores sonharam. */
 const MIN_LISTINGS = 3
+/** Itens mais fracos que o do jogador variam muito de preço: com 3 deles (2 caos, 5 e 19 divines), o do meio não diz nada. */
+const MIN_WEAKER = 10
 
 interface Deps {
   trade: Pick<TradeClient, 'priceStep'>
@@ -30,7 +32,7 @@ export interface WellPrices {
 
 /** Os mais baratos entre itens iguais ou melhores mandam no preço; entre itens mais fracos, o do meio representa melhor. */
 const priceOf = (r: Extract<TradeResult, { kind: 'listings' }>, strict: boolean): number | null =>
-  r.total >= MIN_LISTINGS && (r.rows?.length ?? 0) >= MIN_LISTINGS ? (strict ? r.suggested : r.median) : null
+  r.total >= (strict ? MIN_LISTINGS : MIN_WEAKER) && (r.rows?.length ?? 0) >= MIN_LISTINGS ? (strict ? r.suggested : r.median) : null
 
 /** Preço do item com cada opção. Todas passam pela mesma comparação, que só afrouxa quando falta anúncio para alguma. null: o jogador foi embora. */
 export async function priceWell(item: ParsedItem, options: WellOption[], d: Deps): Promise<WellPrices | null> {

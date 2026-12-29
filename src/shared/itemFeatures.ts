@@ -98,7 +98,7 @@ const PSEUDO: { id: string; label: string; from: Record<string, number>; minor?:
 ]
 
 /** Já contados no DPS da arma: dano físico %, dano adicionado (físico, fogo, frio, raio, caos) e velocidade de ataque. */
-const IN_DPS = new Set(['stat_1509134228', 'stat_1940865751', 'stat_709508406', 'stat_1037193709', 'stat_3336890334', 'stat_2223678961', 'stat_210067635'])
+export const IN_DPS = new Set(['stat_1509134228', 'stat_1940865751', 'stat_709508406', 'stat_1037193709', 'stat_3336890334', 'stat_2223678961', 'stat_210067635'])
 
 /** Raramente mudam o preço de um raro. */
 const MINOR =

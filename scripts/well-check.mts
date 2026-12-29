@@ -42,6 +42,11 @@ const samples: { name: string; text: string; options: string[][] }[] = [
     name: 'Amuleto forte',
     text: `${head('Amuletos', 'Amuleto Solar', 'Requer: Nível 70')}+115 de vida máxima\n+40% à resistência a dano de fogo\n+38% à resistência a dano elétrico\n+48 ao Espírito\nPrefixo Profanado`,
     options: [['ESCUDO DE ENERGIA MÁXIMO AUMENTADO EM 42%'], ['+150 DE MANA MÁXIMO'], ['+30 À DESTREZA']]
+  },
+  {
+    name: 'Espada do Matheus (só 3 anúncios com a postura preparada)',
+    text: `${head('Espadas de Uma Mão', 'Sabre', 'Dano Físico: 55-95\nAtaques por Segundo: 1.99')}Adiciona de 13 a 25 de dano físico\n+21% ao bônus de dano crítico\nVelocidade de ataque aumentada em 28%\n+3 ao nível de todas as habilidades corpo a corpo\nSufixo Profanado`,
+    options: [['ADICIONA DE 3 A 70 DE DANO ELÉTRICO'], ['HABILIDADES USADAS COM POSTURA PREPARADA TÊM A ÁREA', 'DE EFEITO AUMENTADA EM 8%'], ['ACERTOS COM ESTA ARMA IGNORAM 25% DA RESISTÊNCIA A', 'DANO ELÉTRICO']]
   }
 ]
 // Um item por vez, a pedido: o limite de buscas do trade é por minuto.
