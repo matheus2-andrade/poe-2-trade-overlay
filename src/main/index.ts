@@ -325,7 +325,7 @@ async function onWell(item: ParsedItem, id: number): Promise<boolean> {
   }
 
   const seconds = Math.max(20, settings.get().popupSeconds * 2)
-  const panel = toScreen(capture, { x: rows[0].area.x, y: rows[2].area.y + rows[2].area.height + 60 * scale, width: rows[0].area.width, height: 34 * scale })
+  const panel = toScreen(capture, { x: rows[0].area.x, y: rows[2].area.y + rows[2].area.height + 60 * scale, width: rows[0].area.width, height: 46 * scale })
   const show = (price: (i: number) => Pick<ScreenLabel, 'price' | 'exalted' | 'best'>, title?: string, note?: string): Promise<void> => {
     const labels = rows.map(({ area, option }, i): ScreenLabel => {
       const at = toScreen(capture, area)

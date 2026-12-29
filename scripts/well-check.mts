@@ -41,7 +41,7 @@ const samples: { name: string; text: string; options: string[][] }[] = [
   {
     name: 'Amuleto forte',
     text: `${head('Amuletos', 'Amuleto Solar', 'Requer: Nível 70')}+115 de vida máxima\n+40% à resistência a dano de fogo\n+38% à resistência a dano elétrico\n+48 ao Espírito\nPrefixo Profanado`,
-    options: [['ESCUDO DE ENERGIA MÁXIMO AUMENTADO EM 42%'], ['+150 DE MANA MÁXIMO'], ['+80 DE EVASÃO']]
+    options: [['ESCUDO DE ENERGIA MÁXIMO AUMENTADO EM 42%'], ['+150 DE MANA MÁXIMO'], ['+30 À DESTREZA']]
   }
 ]
 // Um item por vez, a pedido: o limite de buscas do trade é por minuto.

@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.32.0
+
+- **Melhor escolha no Poço das Almas.** Com as três opções na tela, ponha o mouse sobre o item e aperte Ctrl+D. O app mostra quanto o item valeria com cada uma e marca a melhor com ★.
+- **Sem palpite.** Quando os preços são parecidos, ou faltam anúncios de itens como o seu, o app avisa em vez de apontar uma opção.
+
 ## 0.31.0
 
 - **Preço das tábuas.** O Ctrl+D agora conta quantos usos ainda restam e compara a sua tábua com outras que têm os mesmos usos ou mais.
