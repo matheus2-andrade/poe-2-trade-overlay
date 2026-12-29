@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.39.0
+
+- **Link nos custos do lote.** Clique no ícone de corrente ao lado de um custo e cole o endereço de uma página, como a busca no trade em que você comprou as tabuletas. Depois é só clicar em "Abrir" para voltar a ela no navegador. Duplicar o lote leva os links junto.
+- **Remover pede confirmação.** O ✕ de um custo, de um comando de chat, de uma busca no baú ou de uma habilidade do anel agora pergunta antes de remover.
+
 ## 0.37.0
 
 - **Editar mapas do histórico.** Clique no nome de um mapa para dar um nome a ele, trocar de lote ou apagar. Marque vários para editar todos de uma vez.

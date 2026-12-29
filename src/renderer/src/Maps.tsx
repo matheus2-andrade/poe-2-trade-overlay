@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { batchOf, changeMaps, costMissing, costPerMap, currencyValue, draftBatch, ENOUGH_MAPS, gainOf, mapMissing, MAX_COSTS, mapsOf, netOf, summarize, type BatchCost, type MapAction, type MapBatch, type MapPatch, type MapSummary } from '../../shared/mapBatch'
+import { batchOf, changeMaps, costMissing, costPerMap, currencyValue, draftBatch, ENOUGH_MAPS, gainOf, mapMissing, MAX_COSTS, mapsOf, netOf, summarize, webLink, type BatchCost, type MapAction, type MapBatch, type MapPatch, type MapSummary } from '../../shared/mapBatch'
 import { openMap, type MapLog, type MapRecord } from '../../shared/mapSession'
 import { formatPrice, ratesOf, signedPrice, type Rates } from '../../shared/money'
 import { normKey } from '../../shared/tradeData'
@@ -231,12 +231,6 @@ function BatchPage({ log, snap, names, settings, rates, batch, view, create }: P
 }
 
 function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'> & { batch: MapBatch; rates: Rates; act: Act }): React.JSX.Element {
-  const setCost = (index: number, patch: Partial<Omit<BatchCost, 'id' | 'divine'>>): unknown => act({ type: 'editCost', id: batch.id, index, patch })
-  /** Campo vazio ou texto que não é número mantém o que estava. */
-  const setNumber = (index: number, key: 'amount' | 'maps', text: string): void => {
-    const value = Number(text.replace(',', '.'))
-    if (text.trim() && Number.isFinite(value)) setCost(index, { [key]: value })
-  }
   return (
     <section>
       <h2>Custo</h2>
@@ -254,22 +248,11 @@ function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'>
             <span>Dura (mapas)</span>
             <span className="num">Por mapa</span>
             <span />
+            <span />
           </div>
-          {batch.costs.map((c, i) => {
-            const name = c.label || `custo ${i + 1}`
-            return (
-              <div className="cost" key={i}>
-                <Text label={`O que é o custo ${i + 1}`} placeholder="Tabuletas" value={c.label} max={60} commit={(v) => setCost(i, { label: v })} />
-                <Text label={`Valor de ${name}`} placeholder="0" value={comma(c.amount)} max={9} commit={(v) => setNumber(i, 'amount', v)} />
-                <CurrencySelect label={`Moeda de ${name}`} value={c.currency} snap={snap} names={names} commit={(currency) => setCost(i, { currency })} />
-                <Text label={`Quantos mapas dura ${name}`} placeholder="10" value={String(c.maps)} max={4} commit={(v) => setNumber(i, 'maps', v)} />
-                <span className="num">
-                  {c.amount > 0 && c.divine === undefined ? 'sem cotação' : <Price text={formatPrice(costPerMap({ ...batch, costs: [c] }, rates), rates)} />}
-                </span>
-                <Remove label={name} onClick={() => act({ type: 'removeCost', id: batch.id, index: i })} />
-              </div>
-            )
-          })}
+          {batch.costs.map((c, i) => (
+            <Cost key={c.id} cost={c} index={i} snap={snap} names={names} rates={rates} edit={(patch) => act({ type: 'editCost', id: batch.id, index: i, patch })} remove={() => act({ type: 'removeCost', id: batch.id, index: i })} />
+          ))}
         </div>
       )}
       {batch.costs.length < MAX_COSTS && (
@@ -278,6 +261,88 @@ function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'>
         </button>
       )}
     </section>
+  )
+}
+
+type CostEdit = Partial<Omit<BatchCost, 'id' | 'divine'>>
+
+function Cost({ cost: c, index, snap, names, rates, edit, remove }: Pick<Props, 'snap' | 'names'> & { cost: BatchCost; index: number; rates: Rates; edit: (patch: CostEdit) => unknown; remove: () => unknown }): React.JSX.Element {
+  const [linking, setLinking] = useState(false)
+  const name = c.label || `custo ${index + 1}`
+  /** Campo vazio ou texto que não é número mantém o que estava. */
+  const setNumber = (key: 'amount' | 'maps', text: string): void => {
+    const value = Number(text.replace(',', '.'))
+    if (text.trim() && Number.isFinite(value)) edit({ [key]: value })
+  }
+  return (
+    <div className="cost">
+      <Text label={`O que é o custo ${index + 1}`} placeholder="Tabuletas" value={c.label} max={60} commit={(label) => edit({ label })} />
+      <Text label={`Valor de ${name}`} placeholder="0" value={comma(c.amount)} max={9} commit={(v) => setNumber('amount', v)} />
+      <CurrencySelect label={`Moeda de ${name}`} value={c.currency} snap={snap} names={names} commit={(currency) => edit({ currency })} />
+      <Text label={`Quantos mapas dura ${name}`} placeholder="10" value={String(c.maps)} max={4} commit={(v) => setNumber('maps', v)} />
+      <span className="num">
+        {c.amount > 0 && c.divine === undefined ? 'sem cotação' : <Price text={formatPrice(costPerMap({ id: 0, name: '', costs: [c] }, rates), rates)} />}
+      </span>
+      <button type="button" className="ghost small" aria-label={`${c.link ? 'Editar' : 'Adicionar'} link de ${name}`} title={c.link ? 'Editar link' : 'Adicionar link'} aria-expanded={linking}
+        // Sem isto, o clique tira o foco do campo, que salva e fecha, e depois o abre de novo.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (linking && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          setLinking(!linking)
+        }}
+      >
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l3-3A3.2 3.2 0 0 0 11.5 4l-1 1M11.5 8.5a3.2 3.2 0 0 0-4.5 0l-3 3A3.2 3.2 0 0 0 8.5 16l1-1" />
+        </svg>
+      </button>
+      <Remove label={name} ask={!!(c.label || c.amount || c.link)} onClick={remove} />
+      {linking ? (
+        <LinkField label={`Link de ${name}`} value={c.link ?? ''} commit={(link) => edit({ link })} close={() => setLinking(false)} />
+      ) : (
+        c.link && (
+          <a className="cost-link" href={c.link} target="_blank" rel="noreferrer" title={c.link}>
+            Abrir {new URL(c.link).hostname.replace(/^www\./, '')}
+          </a>
+        )
+      )}
+    </div>
+  )
+}
+
+/** Salva ao sair do campo ou com Enter; vazio tira o link, e um endereço errado continua no campo com o aviso. */
+function LinkField({ label, value, commit, close }: { label: string; value: string; commit: (link: string) => unknown; close: () => void }): React.JSX.Element {
+  const [text, setText] = useState(value)
+  const [wrong, setWrong] = useState(false)
+  const save = (): void => {
+    if (text.trim() && !webLink(text)) return setWrong(true)
+    if (text.trim() !== value) commit(text)
+    close()
+  }
+  return (
+    <div className="cost-link">
+      <input
+        aria-label={label}
+        aria-invalid={wrong}
+        placeholder="Cole o endereço da página, como uma busca no trade"
+        spellCheck={false}
+        autoFocus
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setWrong(false)
+        }}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save()
+          if (e.key === 'Escape') close()
+        }}
+      />
+      {wrong && (
+        <small className="loss" role="status">
+          Isso não é o endereço de uma página. Copie o endereço inteiro do navegador, ou aperte Esc para desistir.
+        </small>
+      )}
+    </div>
   )
 }
 

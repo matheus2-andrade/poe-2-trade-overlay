@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MapStore } from '../src/main/maps'
-import { changeMaps, costMissing, costPerMap, currencyValue, draftBatch, fillCosts, mapMissing, mapsOf, netOf, summarize, type BatchCost, type MapAction, type MapPatch } from '../src/shared/mapBatch'
+import { changeMaps, costMissing, costPerMap, currencyValue, draftBatch, fillCosts, mapMissing, mapsOf, netOf, summarize, webLink, type BatchCost, type MapAction, type MapPatch } from '../src/shared/mapBatch'
 import { EMPTY_LOG, endMap, startMap, type InventoryRead, type MapLog } from '../src/shared/mapSession'
 import type { PriceSnapshot } from '../src/shared/types'
 
@@ -187,6 +187,23 @@ describe('edição dos mapas', () => {
     const log = startMap(play(EMPTY_LOG, 0, 100), read(10))
     expect(run(log, { type: 'removeMaps', maps: [2] })).toMatchObject({ start: null, maps: [{ number: 1 }] })
     expect(run(log, { type: 'removeMaps', maps: [1] })).toMatchObject({ start: { at: read(10).at }, maps: [{ number: 2 }] })
+  })
+})
+
+describe('link do custo', () => {
+  it('aceita só endereço de página', () => {
+    const trade = 'https://br.pathofexile.com/trade2/search/poe2/Standard/abc123'
+    expect(webLink(` ${trade} `)).toBe(trade)
+    expect(webLink('poe.ninja/poe2')).toBe('https://poe.ninja/poe2')
+    for (const bad of ['', 'tabuletas', 'comprei no trade.com', 'file:///C:/x.exe', 'javascript:alert(1)', 'ms-settings:a.b', 'C:\\jogo.exe']) expect(webLink(bad)).toBeUndefined()
+  })
+
+  it('fica no custo até ser apagado e vai junto na cópia', () => {
+    let log = run(EMPTY_LOG, { type: 'create' }, { type: 'addCost', id: 1 }, cost(0, { link: 'poe.ninja/poe2' }), cost(0, { amount: 3 }))
+    expect(log.batches[0].costs[0]).toMatchObject({ amount: 3, link: 'https://poe.ninja/poe2' })
+    expect(draftBatch(log, value, log.batches[0]).batches[0].costs[0].link).toBe('https://poe.ninja/poe2')
+    log = run(log, cost(0, { link: '' }))
+    expect(log.batches[0].costs[0].link).toBeUndefined()
   })
 })
 

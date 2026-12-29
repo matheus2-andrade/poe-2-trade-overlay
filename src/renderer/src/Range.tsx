@@ -62,7 +62,7 @@ export function Range({ settings, save }: Props): React.JSX.Element {
                   <Text label={`Aumento de área de ${name}, em %`} placeholder="0" value={comma(k.increased)} max={6} commit={(v) => setNumber(i, 'increased', v)} />
                   <output>{decimal(ringMetres(k))} m</output>
                   <Color label={`Cor de ${name}`} value={k.color} commit={(color) => void change(i, { color })} />
-                  <Remove label={name} onClick={() => void set({ skills: ring.skills.filter((_, n) => n !== i) })} />
+                  <Remove label={name} ask onClick={() => void set({ skills: ring.skills.filter((_, n) => n !== i) })} />
                 </div>
               )
             })}

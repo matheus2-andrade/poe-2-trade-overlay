@@ -187,7 +187,16 @@ kbd { display: inline-block; min-width: 25px; margin: 0 3px; padding: 1px 7px; b
 .batch-create { display: flex; justify-content: flex-end; gap: 10px; }
 .batch-note { margin-top: 10px; }
 .cost-list { margin-top: 8px; padding: 6px 16px 10px; }
-.cost { display: grid; grid-template-columns: minmax(0, 1fr) 84px 160px 90px 92px 26px; align-items: center; gap: 9px; padding: 5px 0; }
+.cost { display: grid; grid-template-columns: minmax(0, 1fr) 84px 160px 90px 92px 26px 26px; align-items: center; gap: 9px; padding: 5px 0; }
+.cost, .quick-row, .skill { position: relative; }
+.cost-link { grid-column: 1 / -1; }
+a.cost-link { justify-self: start; font-size: 14px; }
+.cost-link small { display: block; margin-top: 4px; }
+/* Cobre o fim da linha que vai sair, sem mudar a altura dela. */
+.remove-ask { position: absolute; z-index: 1; inset: 0 0 auto auto; display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding-left: 16px; background: var(--raised); }
+.remove-ask span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-row .remove-ask { background: var(--bg); }
+.remove-ask button { flex-shrink: 0; }
 .cost-head { color: var(--dim); font-size: 14px; }
 .cost input, .cost select { width: 100%; min-width: 0; }
 .cost > button.small { height: 30px; padding: 0; background: transparent; border-color: transparent; color: var(--dim); }
@@ -195,7 +204,7 @@ kbd { display: inline-block; min-width: 25px; margin: 0 3px; padding: 1px 7px; b
 .cost-add { margin-top: 10px; }
 /* Na janela estreita, o nome da compra fica sozinho numa linha. */
 @media (max-width: 860px) {
-  .cost { grid-template-columns: 78px minmax(0, 1fr) 88px 82px 26px; }
+  .cost { grid-template-columns: 78px minmax(0, 1fr) 88px 82px 26px 26px; }
   .cost > :first-child { grid-column: 1 / -1; }
   .cost + .cost:not(:nth-child(2)) { margin-top: 6px; }
 }
