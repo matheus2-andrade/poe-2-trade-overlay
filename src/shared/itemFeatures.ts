@@ -18,6 +18,8 @@ export interface Feature {
   exact?: boolean
   /** Quanto menor, melhor (requisitos, custo, dano recebido). */
   lowerBetter?: boolean
+  /** Nunca pode ser o que falta na busca mais folgada. */
+  required?: boolean
   /** Limites escolhidos pelo jogador, no lugar dos calculados. */
   limits?: { min?: number; max?: number }
   /** Pesa pouco no preço: fica fora da busca, mas é mostrado. */
@@ -102,6 +104,8 @@ const RECOVER = /recuper|recoup|antes|before/
 
 const lowerBetter = (text: string): boolean => {
   const t = fold(text)
+  // A névoa do Delírio que demora mais a sumir é a boa.
+  if (/dissip/.test(t) && /faster|slower|mais (rapid|lent|devagar)/.test(t)) return true
   return COSTLY.test(t) && RELATIVE.test(t) && !RECOVER.test(t)
 }
 
@@ -142,7 +146,7 @@ function extraSockets(item: ParsedItem): Feature[] {
 
 /** Uma tábua com 1 uso vale bem menos que a mesma com 10. */
 const usesLeft = (item: ParsedItem): Feature[] =>
-  item.uses ? [{ id: 'pseudo.pseudo_number_of_uses_remaining', kind: 'stat', label: 'Usos restantes', value: item.uses, exact: true }] : []
+  item.uses ? [{ id: 'pseudo.pseudo_number_of_uses_remaining', kind: 'stat', label: 'Usos restantes', value: item.uses, exact: true, required: true }] : []
 
 /** Único: cada rolagem do item, o nível da habilidade que ele concede e o que a corrupção trouxe. */
 export function uniqueFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
@@ -153,7 +157,9 @@ export function uniqueFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] 
   const varies = own.filter((m) => !m.range || m.range[0] !== m.range[1] || m.value !== m.range[0])
   // Runa comum qualquer um troca; as que dão nível ou liberam mods custam caro.
   const addons = mods.filter((m) => isAddon(m) && !BONDED.test(m.text) && (m.value === null || isStep(m)))
-  return [...usesLeft(item), ...varies.map(fromMod), ...extraSockets(item), ...addons.map((m) => ({ ...fromMod(m), minor: true, addon: true }))]
+  // Bioma ou chefe da tábua: nunca sai da busca.
+  const read = (m: MatchedMod): Feature => (tablet && m.value === null ? { ...fromMod(m), exact: true } : fromMod(m))
+  return [...usesLeft(item), ...varies.map(read), ...extraSockets(item), ...addons.map((m) => ({ ...fromMod(m), minor: true, addon: true }))]
 }
 
 const to20 = (value: number, quality: number): number => (quality >= 20 ? value : (value / (1 + quality / 100)) * 1.2)

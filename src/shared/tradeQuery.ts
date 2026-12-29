@@ -115,7 +115,9 @@ export function buildFeatureQuery(
     ...(opts.recent ? { trade_filters: { filters: { indexed: { option: '1day' } } } } : {})
   }
   const filter = (f: Feature, id = f.id): Record<string, unknown> => ({ id, ...(f.value === null ? {} : { value: bound(f, opts.slack) }) })
-  const stats = used.filter((f) => f.kind === 'stat' && !f.alternatives?.length).map((f) => filter(f))
+  const plain = used.filter((f) => f.kind === 'stat' && !f.alternatives?.length)
+  const canMiss = (f: Feature): boolean => !opts.missing || !f.required
+  const stats = plain.filter(canMiss).map((f) => filter(f))
   const groups: unknown[] = used
     .filter((f) => f.alternatives?.length)
     .map((f) => ({ type: 'count', value: { min: 1 }, filters: [f.id, ...f.alternatives!].slice(0, 3).map((id) => filter(f, id)) }))
@@ -123,6 +125,8 @@ export function buildFeatureQuery(
     const need = stats.length - (opts.missing ?? 0)
     groups.unshift(need < stats.length && need > 0 ? { type: 'count', value: { min: need }, filters: stats } : { type: 'and', filters: stats })
   }
+  const must = plain.filter((f) => !canMiss(f)).map((f) => filter(f))
+  if (must.length) groups.push({ type: 'and', filters: must })
   if (groups.length) query.stats = groups
   return { query, sort: { price: 'asc' } }
 }
@@ -170,10 +174,10 @@ export function rareSteps(all: Feature[]): Step[] {
     { basis: 'equal', features: [...counted, ...all.filter((f) => f.addon)], slack: { value: 0.08, weak: 0.4 } },
     { basis: 'near', features: counted, slack: { value: 0.25, weak: 0.4 } }
   ]
-  const stats = features.filter((f) => f.kind === 'stat').length
+  const stats = features.filter((f) => f.kind === 'stat' && !f.required).length
   // Num item bom em tudo, ter cada mod mesmo mais fraco diz mais do que faltar um deles. A habilidade da base já não importa.
   const mods = features.filter((f) => !f.id.startsWith('skill.'))
-  if (mods.length > 2) steps.push({ basis: 'wide', features: mods, slack: { value: 0.4 } })
+  if (mods.filter((f) => !f.required).length > 2) steps.push({ basis: 'wide', features: mods, slack: { value: 0.4 } })
   if (stats > 2 || counted.length > features.length) steps.push({ basis: 'loose', features, slack: { value: 0.25 }, missing: stats > 2 ? 1 : 0 })
   return steps
 }

@@ -100,8 +100,33 @@ const NEGATIONS: [RegExp, string][] = [
   [/\breduzid([oa]s?)\b/i, 'aumentad$1'],
   [/\bmenos\b/i, 'mais'],
   [/\breduced\b/i, 'increased'],
-  [/\bless\b/i, 'more']
+  [/\bless\b/i, 'more'],
+  [/\bslower\b/i, 'faster'],
+  [/\bmais (?:lent[oa]s?|lentamente|devagar)\b/i, 'mais rápido']
 ]
+
+/** Mods de tábua que o trade só escreve no singular ("an additional Rare Chest"), e como o jogo escreve com 2 ou mais. */
+const PLURALS: Record<string, string[]> = {
+  stat_231864447: ['Map contains # additional Rare Chests', 'Mapa contém # baús raros adicionais'],
+  stat_3963944561: [
+    'The first # unearthed Runic Monsters will be Rare Monsters in Map',
+    'Os primeiros # monstros rúnicos desenterrados serão monstros raros no mapa'
+  ],
+  stat_2734787892: [
+    'Breach Hives in Map have # additional waves of Hiveborn Monsters',
+    'Colmeias da Fenda no mapa têm # levas de monstros Nascidos da Colmeia adicionais'
+  ],
+  stat_3762913035: [
+    'Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised',
+    'Fendas Instáveis no mapa geram # monstros raros adicionais quando estabilizadas'
+  ],
+  stat_4104094246: [
+    'Unstable Breaches in Map take # additional seconds to collapse after timer is filled',
+    'Fendas Instáveis no mapa levam # segundos a mais para colapsar após o cronômetro ser completado'
+  ]
+}
+/** Explicação que só existe no texto do trade. */
+const TRADE_NOTE = /\s*\((Gold Piles|Pilhas de ouro)\)$/i
 
 export interface StatMatcher {
   id: string
@@ -124,15 +149,22 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
   const out: StatMatcher[] = []
   for (const g of stats.result) {
     if (!groups.includes(g.id)) continue
+    // O trade repete alguns stats na lista: o plural entra uma vez só.
+    const plurals = new Map(Object.entries(PLURALS).map(([id, texts]) => [`${g.id}.${id}`, texts]))
     for (const e of g.entries) {
       if (e.option) continue
       const local = LOCAL_SUFFIX.test(e.text)
-      const pattern = normLine(e.text.replace(LOCAL_SUFFIX, ''))
-        .split('#')
-        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        .join(NUM)
-        .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
-      out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), text: e.text, local })
+      const add = (text: string): void => {
+        const pattern = normLine(text.replace(LOCAL_SUFFIX, '').replace(TRADE_NOTE, ''))
+          .split('#')
+          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join(NUM)
+          .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
+        out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), text, local })
+      }
+      add(e.text)
+      for (const text of plurals.get(e.id) ?? []) add(text)
+      plurals.delete(e.id)
     }
   }
   return out

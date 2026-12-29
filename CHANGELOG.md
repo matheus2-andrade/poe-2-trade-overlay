@@ -2,6 +2,13 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.31.0
+
+- **Preço das tábuas.** O Ctrl+D agora conta quantos usos ainda restam e compara a sua tábua com outras que têm os mesmos usos ou mais.
+- **Tábuas brancas.** O preço vem do site de trade, com o tipo da tábua e os usos que restam. Antes podia sair o preço médio de uma tábua rara ou mágica.
+- **Atributos que o app ignorava nas tábuas.** Ouro no mapa, baús raros, monstros rúnicos raros, névoa do Delírio mais lenta e os atributos da Wraeclast Sitiada agora entram na conta, em português e em inglês.
+- **Tábuas nas leituras de tela.** O preço aparece com **~**, porque o desenho não mostra os atributos nem os usos. Confira com Ctrl+D antes de vender.
+
 ## 0.30.0
 
 - **Atualização sem instalador na tela.** Ao clicar em "Atualizar agora", o Vaalet fecha, se atualiza e abre de novo sozinho.
