@@ -231,7 +231,8 @@ function identify(
     if (!free || tints.size > 1) continue
     const bg = cells.find((c) => c.bg)?.bg
     const ranked = rankAt(img, grid, col, row, w, h, icons, bg)
-    if (w === 1 && h === 1 && ranked.some((r) => r.ref.category === UNCUT && r.score > 0.5)) {
+    // O numeral derruba a nota da gema bruta, às vezes até para fora da lista: sem outro item claro, compara sem ele.
+    if (w === 1 && h === 1 && (ranked[0]?.ref.category === UNCUT || !sureHit(ranked))) {
       const area = itemRect(grid, col, row)
       // Todos os níveis e tipos entram na lista: o corte normal deixa só os primeiros iguais.
       const gems = icons.rank(img, { area, item: area, bg, aspect: 1, numeral: true }, 60)
