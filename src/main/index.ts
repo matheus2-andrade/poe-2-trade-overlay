@@ -14,7 +14,7 @@ import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
-import { markBest, rankAt, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
+import { markBest, rankAt, rankUncut, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { batchOf, changeMaps, costPerMap, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
 import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
@@ -881,7 +881,15 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
           return `${g.kind} ${c},${r} ${size}: ${hits.map((h) => `${h.ref.name} (${h.ref.category}) ${h.score.toFixed(3)}`).join(' | ')}`
         })
     )
-    await writeFile(output, JSON.stringify({ ok: grids.length > 0, foundMs, ms, icons: icons.matcher?.size, items, cells, views: JSON.stringify(views) }, null, 1))
+    // Gemas brutas: nota sem o numeral, da melhor e do primeiro item de outro tipo.
+    const gems = grids.flatMap((g) =>
+      Array.from({ length: g.rows * g.cols }, (_, n) => [n % g.cols, Math.floor(n / g.cols)] as const)
+        .filter(([c, r]) => cellLook(img, itemRect(g, c, r)).filled)
+        .map(([c, r]) => ({ c, r, hits: rankUncut(img, g, c, r, icons.matcher!) }))
+        .filter(({ hits }) => hits.length)
+        .map(({ c, r, hits }) => `${g.kind} ${c},${r}: ${[hits[0], hits.find((h) => h.ref.category !== hits[0].ref.category)].map((h) => (h ? `${h.ref.name} ${h.score.toFixed(3)}` : '-')).join(' | ')}`)
+    )
+    await writeFile(output, JSON.stringify({ ok: grids.length > 0, foundMs, ms, icons: icons.matcher?.size, items, gems, cells, views: JSON.stringify(views) }, null, 1))
   } catch (err) {
     await writeFile(output, JSON.stringify({ ok: false, error: String(err instanceof Error ? err.stack : err) }, null, 2))
   }

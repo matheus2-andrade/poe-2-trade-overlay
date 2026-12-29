@@ -122,6 +122,29 @@ function clearHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined 
 
 const gemKind = (name: string): string => name.replace(/ \(Level \d+\)$/, '')
 
+/**
+ * As gemas brutas parecidas com o espaço, da melhor para a pior, sem contar a faixa do numeral. Vazio = não é uma.
+ * Os rivais dela são ela mesma em outros níveis; qualquer outro item tem que ficar bem longe.
+ */
+export function rankUncut(
+  img: Img,
+  grid: ItemGrid,
+  col: number,
+  row: number,
+  icons: IconMatcher<PriceEntry>,
+  bg = cellLook(img, itemRect(grid, col, row)).bg
+): IconHit<PriceEntry>[] {
+  const area = itemRect(grid, col, row)
+  const where = { area, item: area, bg, aspect: 1, numeral: true }
+  // Poucos primeiro: a comparação com a lista toda é demorada e quase nenhum espaço precisa dela.
+  if (!icons.rank(img, where, 3).some((h) => h.ref.category === UNCUT)) return []
+  const hits = icons.rank(img, where, 60)
+  const [best] = hits
+  if (best.ref.category !== UNCUT || best.score < 0.8) return []
+  if (best.score < SAME_ART && hits.some((h) => h.ref.category !== UNCUT && h.score > best.score - 0.15)) return []
+  return hits
+}
+
 /** O desenho diz só o tipo da gema bruta; o nível está no numeral do canto. */
 function uncutOf(hits: IconHit<PriceEntry>[], level: number | null): PriceEntry | undefined {
   const kind = gemKind(hits[0].ref.name)
@@ -232,18 +255,14 @@ function identify(
     const bg = cells.find((c) => c.bg)?.bg
     const ranked = rankAt(img, grid, col, row, w, h, icons, bg)
     // O numeral derruba a nota da gema bruta, às vezes até para fora da lista: sem outro item claro, compara sem ele.
-    if (w === 1 && h === 1 && (ranked[0]?.ref.category === UNCUT || !sureHit(ranked))) {
-      const area = itemRect(grid, col, row)
-      // Todos os níveis e tipos entram na lista: o corte normal deixa só os primeiros iguais.
-      const gems = icons.rank(img, { area, item: area, bg, aspect: 1, numeral: true }, 60)
-      if (gems[0]?.ref.category === UNCUT && gems[0].score >= SAME_ART) {
-        const level = readGemLevel(img, grid.x + (col + 1) * grid.cell, grid.y + (row + 1) * grid.cell, grid.cell / cellFor(1080))
-        const ref = uncutOf(gems, level)
-        const found = { ref: ref ?? gems[0].ref, w, h, score: gems[0].score }
-        if (!ref) unsure = { ...found, unsure: true }
-        else if (!best || found.score > best.score) best = found
-        continue
-      }
+    const gems = w === 1 && h === 1 && (ranked[0]?.ref.category === UNCUT || !sureHit(ranked)) ? rankUncut(img, grid, col, row, icons, bg) : []
+    if (gems.length) {
+      const level = readGemLevel(img, grid.x + (col + 1) * grid.cell, grid.y + (row + 1) * grid.cell, grid.cell / cellFor(1080))
+      const ref = uncutOf(gems, level)
+      const found = { ref: ref ?? gems[0].ref, w, h, score: gems[0].score }
+      if (!ref) unsure = { ...found, unsure: true }
+      else if (!best || found.score > best.score) best = found
+      continue
     }
     const hits = w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked
     const rect = itemRect(grid, col, row, w, h)
