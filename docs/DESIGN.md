@@ -62,6 +62,8 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Item que abre a própria página:** o nome na tabela é um botão `link`, e a página dele começa com `← Todos os …`, num `ghost small`.
 - **Botões:** um principal por tela ou janela (vinho, sem classe). Os outros são `ghost`. Em linha ou cabeçalho, `small`. Remover um item de uma lista é o `×` do componente `Remove`.
 - **Liga e desliga:** a chave (`input type="checkbox"` dentro de `.row`). Escolha entre poucas opções: `.choice`. Muitas: `select`.
+- **Dois modos na mesma janela:** um `.choice` no cabeçalho, com o modo de sempre primeiro. Trocar de modo não apaga o que foi marcado nem gasta busca.
+- **Comparar com o item do jogador:** cada diferença inteira, sem quebrar no meio de outra, em `--good` ou `--bad`, sempre com "Ganha", "Perde" ou o sinal (+ ou −). Os atributos pedidos vêm primeiro.
 - **Salvar:** a mudança vale ao sair do campo ou com Enter, sem botão Salvar.
 - **Texto longo:** recolhido em `<details>`, com um resumo que já responda o principal.
 - **Aba nova:** nome em `TAB_NAMES` e ícone em `NavIcon.tsx` (20 × 20, traço de 1,6, sem preenchimento). Antes, veja se cabe numa aba que existe.

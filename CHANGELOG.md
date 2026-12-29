@@ -7,6 +7,12 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Preço das gemas brutas na leitura de tela.** O Ctrl+Shift+D agora lê o nível no canto da gema e mostra o preço dela. A gema também entra no total do inventário e no lucro por mapa.
 - **Sem palpite no nível.** Se o app não tiver certeza do nível, a gema mostra "Ctrl+D" no lugar do "?": ponha o mouse sobre ela e use esse atalho.
 
+## 0.35.0
+
+- **Buscar melhoria.** Com o mouse sobre um equipamento raro ou mágico, aperte Ctrl+Alt+D e escolha Melhoria. Marque o que quer manter, acrescente o que falta e diga até quanto quer investir. O app busca no trade e mostra, em cada anúncio, o que você ganha e o que perde na troca.
+- **Quando nada tem tudo.** O app mostra os itens a que falta só um dos atributos pedidos, para você ver o que está travando a busca.
+- **Resistência dupla no preço.** Um atributo que dá duas resistências de uma vez, como elétrica e caos, agora entra nos totais, como no site de trade.
+
 ## 0.34.0
 
 - **Ídolos em Aprimoramentos.** A aba voltou a mostrar os preços: o jogo abriu um espaço para o Bat Idol e mudou os outros de lugar. Fox Idol e Idol of Eramir também entram na soma.

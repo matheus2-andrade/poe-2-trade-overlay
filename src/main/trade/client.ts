@@ -5,6 +5,9 @@ import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, readOptions, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
+import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, orient, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
+import craftTable from '../../shared/craftMods.json'
+import type { ModTable } from '../../shared/craft'
 import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
@@ -22,9 +25,26 @@ const SPARE_SHARE = 0.75
 export const isCompared = (item: ParsedItem): boolean =>
   item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic' || (item.rarity === 'Normal' && !!item.itemLevel && (!!tradeCategory(item.itemClass) || !!item.uses))
 
+/** Raros e mágicos de equipamento: os únicos têm os mesmos atributos em todos os anúncios. */
+const isUpgradable = (item: ParsedItem): boolean => (item.rarity === 'Rare' || item.rarity === 'Magic') && !item.unidentified && !!tradeCategory(item.itemClass)
+/** Tipo da exigência de nível de personagem nos anúncios. */
+const LEVEL_REQUIREMENT = 62
+
 type ToExalted = (amount: number, currency: string) => number | null
 type Listings = Extract<TradeResult, { kind: 'listings' }>
 const host = (lang: 'en' | 'pt'): string => (lang === 'pt' ? 'https://br.pathofexile.com' : 'https://www.pathofexile.com')
+
+interface Listed {
+  listing?: { indexed?: string; price?: { amount?: number; currency?: string }; account?: { name?: string } }
+  item?: ListedItem
+}
+interface Found {
+  kind: 'found'
+  total: number
+  url: string
+  /** Os primeiros anúncios, na ordem do site. */
+  listed: Listed[]
+}
 
 type PostFn = (
   url: string,
@@ -48,6 +68,7 @@ export class TradeClient {
   private history: number[] = []
   private policy: { hits: number; period: number }[] = [{ hits: 5, period: 10 }]
   private readonly recent = new Map<string, { result: Listings; at: number }>()
+  private readonly upgrades = new Map<string, { result: UpgradeResult; at: number }>()
   lastSearchUrl: string | null = null
   /** Preços crus dos anúncios da última busca (para diagnóstico). */
   lastPrices: string[] = []
@@ -228,6 +249,74 @@ export class TradeClient {
     return r
   }
 
+  /** O que dá para manter e acrescentar numa busca de melhoria; undefined quando o item não tem com o que comparar. */
+  async describeUpgrade(item: ParsedItem): Promise<UpgradeData | undefined> {
+    if (!isUpgradable(item)) return undefined
+    // A tabela do que cada tipo de item pode ter está em inglês.
+    await Promise.all([this.ensureData(item.lang), this.ensureData('en')])
+    const features = orient(this.describe(item).features)
+    return features.length ? upgradeData(features, this.missing(item)) : undefined
+  }
+
+  private missing(item: ParsedItem): Feature[] {
+    return missingFeatures(item, this.statMatchers(item.lang), this.statMatchers('en'), craftTable as unknown as ModTable)
+  }
+
+  /** Itens com o que o jogador quer manter e o que falta no dele, dentro do orçamento. */
+  async searchUpgrade(item: ParsedItem, search: UpgradeSearch, league: string, toExalted: ToExalted): Promise<UpgradeResult> {
+    await Promise.all([this.ensureData(item.lang), this.ensureData('en')])
+    const { category, ...described } = this.describe(item)
+    const features = orient(described.features)
+    const wanted = wantedFeatures(features, this.missing(item), search)
+    if (!wanted.length) return { kind: 'error', message: 'Marque pelo menos um atributo.' }
+    const query = (missing: number, recent = false): Record<string, unknown> => buildUpgradeQuery(item, wanted, search, { category, missing, recent })
+
+    const key = JSON.stringify([league, item.lang, item.lines, query(0)])
+    const known = this.upgrades.get(key)
+    if (known && Date.now() - known.at < RESULT_TTL) return known.result
+    const wait = this.waitSeconds()
+    if (wait > 0) return { kind: 'wait', seconds: wait }
+
+    let found = await this.find(item.lang, league, query(0))
+    if (found.kind === 'found' && !search.first && found.total >= CROWDED && this.waitSeconds() === 0) {
+      const fresh = await this.find(item.lang, league, query(0, true))
+      if (fresh.kind === 'found' && fresh.total >= ENOUGH) found = { ...fresh, total: found.total }
+    }
+    // Ninguém tem tudo: mostrar a quem falta uma coisa só diz o que está travando a busca.
+    let oneMissing = false
+    if (found.kind === 'found' && !found.total && wanted.filter((f) => f.kind === 'stat' && !f.alternatives?.length).length > 1 && this.waitSeconds() === 0) {
+      const near = await this.find(item.lang, league, query(1))
+      if (near.kind === 'found' && near.total) {
+        found = near
+        oneMissing = true
+      }
+    }
+    if (found.kind === 'error' && /too complex|complex[ao]/i.test(found.message)) return { kind: 'error', message: 'são atributos demais para o site. Desmarque alguns.' }
+    if (found.kind !== 'found') return found
+
+    const { mods } = readMods(item.lines, this.statMatchers(item.lang), readOptions(item))
+    const mine = [...features, ...singles(mods)]
+    const ids = wanted.map((f) => f.id)
+    const rows = found.listed.flatMap((x): UpgradeListing[] => {
+      const row = this.listingRow(x, item.lang, toExalted)
+      if (!row || !x.item) return []
+      const level = x.item.requirements?.find((r) => r.type === LEVEL_REQUIREMENT)?.values?.[0]?.[0]
+      return [
+        {
+          ...row,
+          name: x.item.baseType ?? x.item.typeLine ?? '',
+          ...(x.item.corrupted ? { corrupted: true } : {}),
+          ...(level ? { level: Number(level) } : {}),
+          changes: compareItems(mine, listedFeatures(item, x.item, this.statMatchers(item.lang)), ids)
+        }
+      ]
+    })
+    const result: UpgradeResult = { kind: 'upgrades', total: found.total, rows, url: found.url, oneMissing }
+    for (const [k, v] of this.upgrades) if (Date.now() - v.at >= RESULT_TTL) this.upgrades.delete(k)
+    this.upgrades.set(key, { result, at: Date.now() })
+    return result
+  }
+
   /** Com milhares de anúncios o trade não devolve os mais baratos de verdade; só com os do último dia, devolve. */
   private async cheapest(item: ParsedItem, league: string, query: (recent: boolean) => Record<string, unknown>, toExalted: ToExalted): Promise<TradeResult> {
     const first = await this.runSearch(item, league, query(false), toExalted)
@@ -294,13 +383,9 @@ export class TradeClient {
     return { ...r, suggested: settle(basis === 'part' ? r.suggested : r.median, better.suggested), compared }
   }
 
-  private async runSearch(
-    item: ParsedItem,
-    league: string,
-    query: Record<string, unknown>,
-    toExalted: ToExalted
-  ): Promise<TradeResult> {
-    const base = `${host(item.lang)}/api/trade2`
+  /** Uma busca e a leitura dos primeiros anúncios. */
+  private async find(lang: 'en' | 'pt', league: string, query: Record<string, unknown>): Promise<Found | Extract<TradeResult, { kind: 'wait' | 'error' }>> {
+    const base = `${host(lang)}/api/trade2`
     const leaguePath = encodeURIComponent(league)
     const headers = { 'User-Agent': this.userAgent(), 'Content-Type': 'application/json', Accept: 'application/json' }
     this.history = [...this.history.filter((t) => Date.now() - t < 3600_000), Date.now()]
@@ -311,9 +396,10 @@ export class TradeClient {
     const body = (await res.json().catch(() => ({}))) as { id?: string; total?: number; result?: string[]; error?: { message?: string } }
     if (!res.ok || !body.id) return { kind: 'error', message: body.error?.message ?? `o site não respondeu direito (HTTP ${res.status}). Tente de novo.` }
 
-    this.lastSearchUrl = `${host(item.lang)}/trade2/search/poe2/${leaguePath}/${body.id}`
+    const url = `${host(lang)}/trade2/search/poe2/${leaguePath}/${body.id}`
+    this.lastSearchUrl = url
     const ids = (body.result ?? []).slice(0, 10)
-    if (!ids.length) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url: this.lastSearchUrl }
+    if (!ids.length) return { kind: 'found', total: 0, url, listed: [] }
 
     const f = await this.fetchFn(`${base}/fetch/${ids.join(',')}?query=${body.id}`, { headers })
     // Sem isto, o limite na leitura dos anúncios pareceria "há anúncios, mas sem preço".
@@ -322,32 +408,40 @@ export class TradeClient {
       this.blockedUntil = Date.now() + seconds * 1000
       return { kind: 'wait', seconds }
     }
-    const fetched = (await f.json().catch(() => ({}))) as { result?: ({ listing?: { indexed?: string; price?: { amount?: number; currency?: string }; account?: { name?: string } } } | null)[] }
+    const fetched = (await f.json().catch(() => ({}))) as { result?: (Listed | null)[] }
+    return { kind: 'found', total: body.total ?? ids.length, url, listed: (fetched.result ?? []).filter((x): x is Listed => !!x) }
+  }
+
+  private listingRow({ listing: l }: Listed, lang: 'en' | 'pt', toExalted: ToExalted): ListingRow | null {
+    const { amount, currency } = l?.price ?? {}
+    return amount && currency ? { amount, currency: this.shortName(currency, lang), exalted: toExalted(amount, currency), indexed: l?.indexed } : null
+  }
+
+  private async runSearch(item: ParsedItem, league: string, query: Record<string, unknown>, toExalted: ToExalted): Promise<TradeResult> {
+    const found = await this.find(item.lang, league, query)
+    if (found.kind !== 'found') return found
+    const { total, url, listed } = found
+    if (!total) return { kind: 'listings', total: 0, min: null, median: null, suggested: null, url }
     // Um preço por vendedor (o mais barato), para ninguém ditar o preço sozinho. O filtro do próprio trade
     // para isso não garante que fique o mais barato de cada um.
     const sellers = new Set<string>()
-    const raw = (fetched.result ?? [])
-      .filter((x) => {
-        const name = x?.listing?.account?.name
-        if (!name) return true
-        if (sellers.has(name)) return false
-        sellers.add(name)
-        return true
-      })
-      .map((x) => x?.listing)
-    this.lastPrices = raw.map((l) => (l?.price ? `${l.price.amount} ${l.price.currency}` : '?'))
-    const rows = raw.flatMap((l): ListingRow[] => {
-      const { amount, currency } = l?.price ?? {}
-      return amount && currency ? [{ amount, currency: this.shortName(currency, item.lang), exalted: toExalted(amount, currency), indexed: l?.indexed }] : []
+    const raw = listed.filter((x) => {
+      const name = x.listing?.account?.name
+      if (!name) return true
+      if (sellers.has(name)) return false
+      sellers.add(name)
+      return true
     })
+    this.lastPrices = raw.map(({ listing: l }) => (l?.price ? `${l.price.amount} ${l.price.currency}` : '?'))
+    const rows = raw.flatMap((x) => this.listingRow(x, item.lang, toExalted) ?? [])
     const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null))
     return {
       kind: 'listings',
-      total: body.total ?? ids.length,
+      total,
       min: s?.min ?? null,
       median: s?.median ?? null,
       suggested: s?.suggested ?? null,
-      url: this.lastSearchUrl,
+      url,
       rows
     }
   }
