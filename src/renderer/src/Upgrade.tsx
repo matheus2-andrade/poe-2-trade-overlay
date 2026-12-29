@@ -4,7 +4,7 @@ import { gamePrice, type Rates, type Unit } from '../../shared/money'
 import type { UpgradeChange, UpgradeData, UpgradeListing, UpgradeOption, UpgradeResult } from '../../shared/upgrade'
 import { Choice, number } from './Adjust'
 import { Price } from './Price'
-import { Remove } from './Quick'
+import { Remove } from './Confirm'
 
 const text = (v: number | null): string => (v === null ? '' : number(v))
 

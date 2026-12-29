@@ -15,6 +15,8 @@ export interface BatchCost {
   maps: number
   /** Quanto valia 1 unidade da moeda, em Divine, quando o custo foi digitado; vazio enquanto não há cotação. */
   divine?: number
+  /** Página da compra, como uma busca no trade. */
+  link?: string
 }
 
 /** Ganho que a leitura do inventário não vê, como um raro vendido; negativo é um gasto a mais. */
@@ -85,6 +87,18 @@ const within = (v: unknown, min: number, max: number, or: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : or
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
+/** O endereço completo de uma página da web; undefined se o texto não for um. */
+export function webLink(v: string): string | undefined {
+  const typed = v.trim()
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(typed) ? typed : `https://${typed}`)
+    // O navegador só abre páginas: nada de file: ou de programas do Windows.
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !/\s/.test(typed) && url.href.length <= 4000 ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Guarda a cotação do dia; mudar só o nome ou a duração mantém a que já estava. */
 function editCost(cost: BatchCost, patch: Partial<BatchCost>, value: CurrencyValue): BatchCost {
   const next: BatchCost = {
@@ -93,7 +107,8 @@ function editCost(cost: BatchCost, patch: Partial<BatchCost>, value: CurrencyVal
     amount: within(patch.amount, 0, 1e6, cost.amount),
     currency: text(patch.currency, 80) || cost.currency,
     maps: Math.round(within(patch.maps, 1, 1000, cost.maps)),
-    divine: cost.divine
+    divine: cost.divine,
+    link: patch.link === undefined ? cost.link : webLink(patch.link)
   }
   return next.amount === cost.amount && next.currency === cost.currency ? next : { ...next, divine: value(next.currency) }
 }
@@ -152,7 +167,7 @@ export function changeMaps(log: MapLog, action: MapAction, value: CurrencyValue)
         id,
         name: text(action.name, 40) || `Lote ${id}`,
         // Linha em branco não é custo.
-        costs: (action.costs ?? []).filter((c) => c.amount || c.label).slice(0, MAX_COSTS).map((c, i) => ({ ...c, id: i + 1 }))
+        costs: (action.costs ?? []).filter((c) => c.amount || c.label || c.link).slice(0, MAX_COSTS).map((c, i) => ({ ...c, id: i + 1 }))
       }
       return { ...log, batches: [batch, ...log.batches], activeBatch: action.use === false ? log.activeBatch : id }
     }

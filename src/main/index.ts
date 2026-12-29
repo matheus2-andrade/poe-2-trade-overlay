@@ -15,7 +15,7 @@ import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMat
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
 import { markBest, rankAt, rankUncut, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
-import { batchOf, changeMaps, costOf, currencyValue, fillCosts, mapsOf, netOf, summarize, type MapAction } from '../shared/mapBatch'
+import { batchOf, changeMaps, costOf, currencyValue, fillCosts, mapsOf, netOf, summarize, webLink, type MapAction } from '../shared/mapBatch'
 import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
 import { sanitizeRing } from '../shared/ring'
@@ -934,7 +934,7 @@ function createWindow(show: boolean): void {
     }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (webLink(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
   if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL'])

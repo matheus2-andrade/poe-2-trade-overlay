@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { batchOf, changeMaps, costMissing, costPerMap, currencyValue, draftBatch, ENOUGH_MAPS, gainOf, mapMissing, MAX_COSTS, mapsOf, netOf, summarize, type BatchCost, type MapAction, type MapBatch, type MapPatch, type MapSummary } from '../../shared/mapBatch'
+import { batchOf, changeMaps, costMissing, costPerMap, currencyValue, draftBatch, ENOUGH_MAPS, gainOf, mapMissing, MAX_COSTS, mapsOf, netOf, summarize, webLink, type BatchCost, type MapAction, type MapBatch, type MapPatch, type MapSummary } from '../../shared/mapBatch'
 import { openMap, type MapLog, type MapRecord } from '../../shared/mapSession'
 import { formatPrice, ratesOf, signedPrice, type Rates } from '../../shared/money'
 import { normKey } from '../../shared/tradeData'
 import type { PriceSnapshot, Settings } from '../../shared/types'
 import { Keys } from './Commands'
+import { Confirm, Remove } from './Confirm'
 import { comma, decimal, fmtDate } from './format'
 import { Price } from './Price'
-import { Remove, Text } from './Quick'
+import { Text } from './Quick'
 import { Row } from './SettingsPage'
 
 interface Props {
@@ -134,7 +135,13 @@ function AllMaps({ log, snap, names, rates, settings, view, create }: PageProps)
         <div className="section-head">
           <h2>{log.maps.length ? 'Histórico' : 'Nenhum mapa medido ainda'}</h2>
           {loose > 0 && (
-            <Confirm label="Apagar histórico" question={log.batches.length ? 'Apagar os mapas sem lote?' : 'Apagar todos os mapas?'} onConfirm={() => void change({ type: 'clear' })} />
+            <Confirm
+              trigger={{ className: 'ghost small', children: 'Apagar histórico' }}
+              question={log.batches.length ? 'Apagar os mapas sem lote?' : 'Apagar todos os mapas?'}
+              effect={`${plural(loose, 'mapa sai', 'mapas saem')} do histórico e das médias.${log.batches.length ? ' Os lotes ficam como estão.' : ''} Não dá para desfazer.`}
+              action="Apagar histórico"
+              onConfirm={() => void change({ type: 'clear' })}
+            />
           )}
         </div>
         {log.maps.length ? <History log={log} maps={log.maps} rates={rates} snap={snap} names={names} /> : <Steps settings={settings} />}
@@ -194,8 +201,10 @@ function BatchPage({ log, snap, names, settings, rates, batch, view, create }: P
             Duplicar
           </button>
           <Confirm
-            label="Apagar lote"
-            question="Apagar o lote? Os mapas ficam no histórico."
+            trigger={{ className: 'ghost small', children: 'Apagar lote' }}
+            question={`Apagar ${batch.name}?`}
+            effect="Os custos dele se perdem. Os mapas continuam no histórico, sem lote. Não dá para desfazer."
+            action="Apagar lote"
             onConfirm={() => {
               view(null)
               void change({ type: 'remove', id: batch.id })
@@ -231,12 +240,6 @@ function BatchPage({ log, snap, names, settings, rates, batch, view, create }: P
 }
 
 function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'> & { batch: MapBatch; rates: Rates; act: Act }): React.JSX.Element {
-  const setCost = (index: number, patch: Partial<Omit<BatchCost, 'id' | 'divine'>>): unknown => act({ type: 'editCost', id: batch.id, index, patch })
-  /** Campo vazio ou texto que não é número mantém o que estava. */
-  const setNumber = (index: number, key: 'amount' | 'maps', text: string): void => {
-    const value = Number(text.replace(',', '.'))
-    if (text.trim() && Number.isFinite(value)) setCost(index, { [key]: value })
-  }
   return (
     <section>
       <h2>Custo</h2>
@@ -254,22 +257,11 @@ function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'>
             <span>Dura (mapas)</span>
             <span className="num">Por mapa</span>
             <span />
+            <span />
           </div>
-          {batch.costs.map((c, i) => {
-            const name = c.label || `custo ${i + 1}`
-            return (
-              <div className="cost" key={i}>
-                <Text label={`O que é o custo ${i + 1}`} placeholder="Tabuletas" value={c.label} max={60} commit={(v) => setCost(i, { label: v })} />
-                <Text label={`Valor de ${name}`} placeholder="0" value={comma(c.amount)} max={9} commit={(v) => setNumber(i, 'amount', v)} />
-                <CurrencySelect label={`Moeda de ${name}`} value={c.currency} snap={snap} names={names} commit={(currency) => setCost(i, { currency })} />
-                <Text label={`Quantos mapas dura ${name}`} placeholder="10" value={String(c.maps)} max={4} commit={(v) => setNumber(i, 'maps', v)} />
-                <span className="num">
-                  {c.amount > 0 && c.divine === undefined ? 'sem cotação' : <Price text={formatPrice(costPerMap({ ...batch, costs: [c] }, rates), rates)} />}
-                </span>
-                <Remove label={name} onClick={() => act({ type: 'removeCost', id: batch.id, index: i })} />
-              </div>
-            )
-          })}
+          {batch.costs.map((c, i) => (
+            <Cost key={c.id} cost={c} index={i} snap={snap} names={names} rates={rates} edit={(patch) => act({ type: 'editCost', id: batch.id, index: i, patch })} remove={() => act({ type: 'removeCost', id: batch.id, index: i })} />
+          ))}
         </div>
       )}
       {batch.costs.length < MAX_COSTS && (
@@ -278,6 +270,88 @@ function Costs({ batch, snap, names, rates, act }: Pick<Props, 'snap' | 'names'>
         </button>
       )}
     </section>
+  )
+}
+
+type CostEdit = Partial<Omit<BatchCost, 'id' | 'divine'>>
+
+function Cost({ cost: c, index, snap, names, rates, edit, remove }: Pick<Props, 'snap' | 'names'> & { cost: BatchCost; index: number; rates: Rates; edit: (patch: CostEdit) => unknown; remove: () => unknown }): React.JSX.Element {
+  const [linking, setLinking] = useState(false)
+  const name = c.label || `custo ${index + 1}`
+  /** Campo vazio ou texto que não é número mantém o que estava. */
+  const setNumber = (key: 'amount' | 'maps', text: string): void => {
+    const value = Number(text.replace(',', '.'))
+    if (text.trim() && Number.isFinite(value)) edit({ [key]: value })
+  }
+  return (
+    <div className="cost">
+      <Text label={`O que é o custo ${index + 1}`} placeholder="Tabuletas" value={c.label} max={60} commit={(label) => edit({ label })} />
+      <Text label={`Valor de ${name}`} placeholder="0" value={comma(c.amount)} max={9} commit={(v) => setNumber('amount', v)} />
+      <CurrencySelect label={`Moeda de ${name}`} value={c.currency} snap={snap} names={names} commit={(currency) => edit({ currency })} />
+      <Text label={`Quantos mapas dura ${name}`} placeholder="10" value={String(c.maps)} max={4} commit={(v) => setNumber('maps', v)} />
+      <span className="num">
+        {c.amount > 0 && c.divine === undefined ? 'sem cotação' : <Price text={formatPrice(costPerMap({ id: 0, name: '', costs: [c] }, rates), rates)} />}
+      </span>
+      <button type="button" className="icon" aria-label={`${c.link ? 'Editar' : 'Adicionar'} link de ${name}`} title={c.link ? 'Editar link' : 'Adicionar link'} aria-expanded={linking}
+        // Sem isto, o clique tira o foco do campo, que salva e fecha, e depois o abre de novo.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (linking && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          setLinking(!linking)
+        }}
+      >
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l3-3A3.2 3.2 0 0 0 11.5 4l-1 1M11.5 8.5a3.2 3.2 0 0 0-4.5 0l-3 3A3.2 3.2 0 0 0 8.5 16l1-1" />
+        </svg>
+      </button>
+      <Remove label={name} ask={!!(c.label || c.amount || c.link)} effect="O custo sai da conta de todos os mapas deste lote." onClick={remove} />
+      {linking ? (
+        <LinkField label={`Link de ${name}`} value={c.link ?? ''} commit={(link) => edit({ link })} close={() => setLinking(false)} />
+      ) : (
+        c.link && (
+          <a className="cost-link" href={c.link} target="_blank" rel="noreferrer" title={c.link}>
+            Abrir {new URL(c.link).hostname.replace(/^www\./, '')}
+          </a>
+        )
+      )}
+    </div>
+  )
+}
+
+/** Salva ao sair do campo ou com Enter; vazio tira o link, e um endereço errado continua no campo com o aviso. */
+function LinkField({ label, value, commit, close }: { label: string; value: string; commit: (link: string) => unknown; close: () => void }): React.JSX.Element {
+  const [text, setText] = useState(value)
+  const [wrong, setWrong] = useState(false)
+  const save = (): void => {
+    if (text.trim() && !webLink(text)) return setWrong(true)
+    if (text.trim() !== value) commit(text)
+    close()
+  }
+  return (
+    <div className="cost-link">
+      <input
+        aria-label={label}
+        aria-invalid={wrong}
+        placeholder="Cole o endereço da página, como uma busca no trade"
+        spellCheck={false}
+        autoFocus
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setWrong(false)
+        }}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save()
+          if (e.key === 'Escape') close()
+        }}
+      />
+      {wrong && (
+        <small className="loss" role="status">
+          Isso não é o endereço de uma página. Copie o endereço inteiro do navegador, ou aperte Esc para desistir.
+        </small>
+      )}
+    </div>
   )
 }
 
@@ -456,6 +530,7 @@ function MapDialog({ log, maps, snap, names, onClose }: Pick<Props, 'log' | 'sna
   const [first] = maps
   if (!first) return null
   const one = maps.length === 1
+  const erase = one ? 'Apagar mapa' : `Apagar ${maps.length} mapas`
   const numbers = maps.map((m) => m.number)
   const edit = (patch: MapPatch): void => void change({ type: 'editMaps', maps: numbers, patch })
   const batchId = shared(maps, (m) => m.batch ?? null)
@@ -520,8 +595,10 @@ function MapDialog({ log, maps, snap, names, onClose }: Pick<Props, 'log' | 'sna
       </div>
       <footer>
         <Confirm
-          label={one ? 'Apagar mapa' : `Apagar ${maps.length} mapas`}
-          question={one ? 'Apagar este mapa?' : 'Apagar todos eles?'}
+          trigger={{ className: 'ghost small', children: erase }}
+          question={one ? `Apagar ${first.name ?? `Mapa ${first.number}`}?` : `Apagar os ${maps.length} mapas?`}
+          effect={`${one ? 'Ele sai' : 'Eles saem'} do histórico e das médias. Não dá para desfazer.`}
+          action={erase}
           onConfirm={() => {
             onClose()
             void change({ type: 'removeMaps', maps: numbers })
@@ -598,35 +675,6 @@ function Stat({ label, value, loss }: { label: string; value: string; loss?: boo
       <b className={loss ? 'loss' : undefined}>
         <Price text={value} />
       </b>
-    </div>
-  )
-}
-
-/** Botão de apagar que pergunta no próprio lugar. */
-function Confirm({ label, question, onConfirm }: { label: string; question: string; onConfirm: () => void }): React.JSX.Element {
-  const [asking, setAsking] = useState(false)
-  if (!asking) {
-    return (
-      <button className="ghost small" onClick={() => setAsking(true)}>
-        {label}
-      </button>
-    )
-  }
-  return (
-    <div className="maps-actions">
-      <span>{question}</span>
-      <button
-        className="danger small"
-        onClick={() => {
-          setAsking(false)
-          onConfirm()
-        }}
-      >
-        Apagar
-      </button>
-      <button className="ghost small" autoFocus onClick={() => setAsking(false)}>
-        Cancelar
-      </button>
     </div>
   )
 }

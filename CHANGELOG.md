@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.39.0
+
+- **Link nos custos do lote.** Clique no ícone de corrente ao lado de um custo e cole o endereço de uma página, como a busca no trade em que você comprou as tabuletas. Depois é só clicar em "Abrir" para voltar a ela no navegador. Duplicar o lote leva os links junto.
+- **Remover pede confirmação.** O ✕ de um custo, de um comando de chat, de uma busca no baú ou de uma habilidade do anel agora pergunta antes de remover. A pergunta também diz o que muda, aqui e ao apagar um mapa, um lote ou o histórico.
+
 ## 0.38.0
 
 - **Aba do Delirium.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Delirium do baú, com o jogo em português ou em inglês.
