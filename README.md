@@ -76,7 +76,7 @@ A etiqueta some depois de alguns segundos, ao afastar o mouse ou com Esc. A letr
 
 Abra a aba de moedas, a de essências, a do Abismo, a da Expedição ou uma das cinco sub-abas de Aprimoramentos do baú e aperte **Ctrl+Shift+D** (o mesmo atalho das telas de escolha; o app reconhece a aba sozinho). Um print por aperto mostra o valor de cada pilha e o total da aba.
 
-- Os espaços fixos são identificados pela posição; os livres (14 na de moedas, 4 na de essências, 7 nas de aprimoramentos), comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
+- Os espaços fixos são identificados pela posição; os livres (14 na de moedas e 4 na de essências), comparando o desenho com os ícones do poe.ninja (baixados uma vez, na primeira vez que o app abre).
 - Pilha com quantidade ilegível, item não reconhecido ou sem preço fica **fora** da soma, e o total aparece como "parcial" com o motivo.
 - Dois pares de runas antigas têm desenho idêntico e posição ainda não confirmada (Blades e Dueling, Mechanism e the Titan): elas aparecem com "?" e ficam fora da soma.
 - Pilhas que o jogo mostra em milhares ("36K") entram na soma com o valor arredondado, marcado com "~".

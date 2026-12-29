@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.34.0
+
+- **Ídolos em Aprimoramentos.** A aba voltou a mostrar os preços: o jogo abriu um espaço para o Bat Idol e mudou os outros de lugar. Fox Idol e Idol of Eramir também entram na soma.
+- **Itens que apareciam com "?".** Ancient Rune of the Titan, Ancient Rune of Mechanism e Soul Core of Vizoma agora têm preço.
+- **Quantidades que o app não lia.** Um detalhe do desenho do item, como um graveto do Omen of the Sovereign, podia atrapalhar a leitura do número.
+
 ## 0.33.0
 
 - **Abrir na inicialização.** O Vaalet agora abre junto com o Windows e fica ao lado do relógio, sem mostrar a janela. Já vem ligado. Para desligar, vá em Configurações, no grupo Geral.
