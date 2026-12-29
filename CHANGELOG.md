@@ -2,7 +2,7 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
-## 0.35.0
+## 0.36.0
 
 - **Preço das gemas brutas na leitura de tela.** O Ctrl+Shift+D agora lê o nível no canto da gema e mostra o preço dela. A gema também entra no total do inventário e no lucro por mapa.
 - **Sem palpite no nível.** Se o app não tiver certeza do nível, a gema mostra "Ctrl+D" no lugar do "?": ponha o mouse sobre ela e use esse atalho.
