@@ -19,6 +19,7 @@ const STATS: [string, string, string][] = [
   ['stat_809229260', '# de armadura', '# to Armour'],
   ['stat_2881298780', '# a # de dano de espinhos físico', '# to # Physical Thorns damage'],
   ['stat_3639275092', 'Requisitos de atributo aumentados em #%', '#% increased Attribute Requirements'],
+  ['stat_3336890334', 'Adiciona de # a # de dano elétrico', 'Adds # to # Lightning Damage'],
   ['stat_1', '# à resistência-limite a atordoamento', '# to Stun Threshold']
 ]
 const matchers = (col: 1 | 2) =>
@@ -90,6 +91,14 @@ describe('o item com cada opção', () => {
     expect(ar(option('+204 DE ARMADURA'))).toBeCloseTo(805.2)
   })
 
+  it('soma o dano elétrico no DPS da arma', () => {
+    const sword = parseItemText('Classe do Item: Espadas de Uma Mão\nRaridade: Raro\nPresa do Golem\nSabre\n--------\nDano Físico: 55-95\nAtaques por Segundo: 1.99\n--------\nNível do Item: 80\n--------\nSufixo Profanado')!
+    const o = withOption(sword, readOption(['ADICIONA DE 3 A 70 DE DANO ELÉTRICO'], templates, sword, pt)!, pt, en)
+    // 179,1 do dano físico com 20% de qualidade, mais 36,5 × 1,99.
+    expect(o.features.find((f) => f.id === 'dps')!.value).toBeCloseTo(251.7)
+    expect(o.gained).toContain('dps')
+  })
+
   it('nunca deixa a opção de fora da comparação', () => {
     for (const o of [option('64 A 142 DE DANO DE ESPINHOS FÍSICO'), option('+204 DE ARMADURA')]) {
       expect(o.gained).toHaveLength(1)
@@ -122,9 +131,15 @@ describe('melhor opção', () => {
   })
 
   it('afrouxa para todas quando falta anúncio para uma', async () => {
-    const { r, steps } = await run([listings(50, 10), listings(1, 900), listings(9, 5), listings(9, 5), listings(9, 5)])
+    const { r, steps } = await run([listings(50, 10), listings(1, 900), listings(20, 5), listings(20, 5), listings(20, 5)])
     expect(steps).toEqual(['equal', 'equal', 'wide', 'wide', 'wide'])
     expect(r).toEqual({ prices: [10, 10, 10], approx: true, verdict: { kind: 'close' } })
+  })
+
+  it('não dá preço nem ★ com meia dúzia de itens mais fracos', async () => {
+    const few = (): TradeResult => ({ ...listings(3, 24), median: 1500 }) as TradeResult
+    const { r } = await run([listings(0, 0), listings(40, 1), few(), listings(40, 1), few(), few()])
+    expect(r).toMatchObject({ prices: [2, null, null], verdict: { kind: 'unknown' } })
   })
 
   it('espera o limite do trade, mas não para sempre', async () => {

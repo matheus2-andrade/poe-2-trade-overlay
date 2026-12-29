@@ -125,7 +125,7 @@ Os anéis somem quando o jogo não está na frente e durante os prints das leitu
 
 ### Poço das Almas
 
-Com as três opções na tela e o mouse sobre o item, **Ctrl+D** copia o item, tira um print e lê as opções. O app monta o item com cada uma e busca no trade itens iguais ou melhores. As três passam sempre pela mesma comparação: se faltam 3 anúncios para alguma, todas são refeitas com itens até 40% e depois até 60% mais fracos, e os preços saem com **~**.
+Com as três opções na tela e o mouse sobre o item, **Ctrl+D** copia o item, tira um print e lê as opções. O app monta o item com cada uma e busca no trade itens iguais ou melhores. As três passam sempre pela mesma comparação: se faltam 3 anúncios para alguma, todas são refeitas com itens até 25% e depois até 40% mais fracos, e os preços saem com **~**. Aí são precisos 10 anúncios: com poucos, um preço pedido sozinho decide tudo.
 
 A ★ só aparece quando as três têm preço e a melhor passa a segunda em pelo menos 30%. As regras ficam em `src/shared/well.ts`, a leitura da janela em `src/shared/wellScreen.ts`, e `npx tsx scripts/well-check.mts` testa com preços reais.
 
