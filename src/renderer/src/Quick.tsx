@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { hotkeyFromPress, hotkeyOwner, ITEM_ACTIONS, MAX_SEARCH, type ItemAction, type QuickSettings } from '../../shared/quick'
 import type { Settings } from '../../shared/types'
 import { Keys } from './Commands'
+import { Remove } from './Confirm'
 
 interface Props {
   settings: Settings
@@ -10,6 +11,8 @@ interface Props {
 
 const without = <T,>(list: T[], i: number): T[] => list.filter((_, n) => n !== i)
 const replace = <T,>(list: T[], i: number, patch: Partial<T>): T[] => list.map((e, n) => (n === i ? { ...e, ...patch } : e))
+
+const stops = (hotkey: string): string | undefined => (hotkey ? `O atalho ${hotkey} deixa de funcionar.` : undefined)
 
 /** Atalhos que o próprio jogador monta. */
 export function Quick({ settings, save }: Props): React.JSX.Element {
@@ -29,7 +32,7 @@ export function Quick({ settings, save }: Props): React.JSX.Element {
           <div className="quick-row" key={i}>
             <Text label="Comando" placeholder="/hideout" value={c.text} max={200} commit={(text) => set({ chat: replace(quick.chat, i, { text }) })} />
             {hotkey(c.text || 'comando novo', c.hotkey, (h) => set({ chat: replace(quick.chat, i, { hotkey: h }) }))}
-            <Remove label={c.text} ask={!!(c.text || c.hotkey)} onClick={() => set({ chat: without(quick.chat, i) })} />
+            <Remove label={c.text} ask={!!(c.text || c.hotkey)} effect={stops(c.hotkey)} onClick={() => set({ chat: without(quick.chat, i) })} />
           </div>
         ))}
         <button className="ghost small" onClick={() => set({ chat: [...quick.chat, { text: '', hotkey: '' }] })}>
@@ -48,7 +51,7 @@ export function Quick({ settings, save }: Props): React.JSX.Element {
             <Text label="Nome da busca" placeholder="Nome" value={s.name} max={60} commit={(name) => set({ searches: replace(quick.searches, i, { name }) })} />
             <Text label="Texto da busca" placeholder="Texto que vai para o jogo" value={s.text} max={MAX_SEARCH} commit={(text) => set({ searches: replace(quick.searches, i, { text }) })} />
             {hotkey(s.name || s.text || 'busca nova', s.hotkey, (h) => set({ searches: replace(quick.searches, i, { hotkey: h }) }))}
-            <Remove label={s.name || s.text} ask={!!(s.name || s.text || s.hotkey)} onClick={() => set({ searches: without(quick.searches, i) })} />
+            <Remove label={s.name || s.text} ask={!!(s.name || s.text || s.hotkey)} effect={stops(s.hotkey)} onClick={() => set({ searches: without(quick.searches, i) })} />
           </div>
         ))}
         <button className="ghost small" onClick={() => set({ searches: [...quick.searches, { name: '', text: '', hotkey: '' }] })}>
@@ -66,41 +69,6 @@ export function Quick({ settings, save }: Props): React.JSX.Element {
         ))}
       </section>
     </div>
-  )
-}
-
-/** Tira uma linha da lista. Com `ask`, a pergunta cobre o fim da própria linha. */
-export function Remove({ label, ask, onClick }: { label: string; ask?: boolean; onClick: () => void }): React.JSX.Element {
-  const [asking, setAsking] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const cancel = (): void => {
-    setAsking(false)
-    button.current?.focus()
-  }
-  return (
-    <>
-      <button ref={button} type="button" className="ghost small" aria-label={`Remover ${label || 'linha vazia'}`} onClick={() => (ask ? setAsking(true) : onClick())}>
-        ✕
-      </button>
-      {asking && (
-        <div className="remove-ask" role="group" aria-label={`Remover ${label}?`} onKeyDown={(e) => e.key === 'Escape' && cancel()}>
-          <span>Remover{label && ` ${label}`}?</span>
-          <button
-            type="button"
-            className="danger small"
-            onClick={() => {
-              setAsking(false)
-              onClick()
-            }}
-          >
-            Remover
-          </button>
-          <button type="button" className="ghost small" autoFocus onClick={cancel}>
-            Cancelar
-          </button>
-        </div>
-      )}
-    </>
   )
 }
 

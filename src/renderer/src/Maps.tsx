@@ -5,9 +5,10 @@ import { formatPrice, ratesOf, signedPrice, type Rates } from '../../shared/mone
 import { normKey } from '../../shared/tradeData'
 import type { PriceSnapshot, Settings } from '../../shared/types'
 import { Keys } from './Commands'
+import { Confirm, Remove } from './Confirm'
 import { comma, decimal, fmtDate } from './format'
 import { Price } from './Price'
-import { Remove, Text } from './Quick'
+import { Text } from './Quick'
 import { Row } from './SettingsPage'
 
 interface Props {
@@ -134,7 +135,13 @@ function AllMaps({ log, snap, names, rates, settings, view, create }: PageProps)
         <div className="section-head">
           <h2>{log.maps.length ? 'Histórico' : 'Nenhum mapa medido ainda'}</h2>
           {loose > 0 && (
-            <Confirm label="Apagar histórico" question={log.batches.length ? 'Apagar os mapas sem lote?' : 'Apagar todos os mapas?'} onConfirm={() => void change({ type: 'clear' })} />
+            <Confirm
+              trigger={{ className: 'ghost small', children: 'Apagar histórico' }}
+              question={log.batches.length ? 'Apagar os mapas sem lote?' : 'Apagar todos os mapas?'}
+              effect={`${plural(loose, 'mapa sai', 'mapas saem')} do histórico e das médias.${log.batches.length ? ' Os lotes ficam como estão.' : ''} Não dá para desfazer.`}
+              action="Apagar histórico"
+              onConfirm={() => void change({ type: 'clear' })}
+            />
           )}
         </div>
         {log.maps.length ? <History log={log} maps={log.maps} rates={rates} snap={snap} names={names} /> : <Steps settings={settings} />}
@@ -194,8 +201,10 @@ function BatchPage({ log, snap, names, settings, rates, batch, view, create }: P
             Duplicar
           </button>
           <Confirm
-            label="Apagar lote"
-            question="Apagar o lote? Os mapas ficam no histórico."
+            trigger={{ className: 'ghost small', children: 'Apagar lote' }}
+            question={`Apagar ${batch.name}?`}
+            effect="Os custos dele se perdem. Os mapas continuam no histórico, sem lote. Não dá para desfazer."
+            action="Apagar lote"
             onConfirm={() => {
               view(null)
               void change({ type: 'remove', id: batch.id })
@@ -283,7 +292,7 @@ function Cost({ cost: c, index, snap, names, rates, edit, remove }: Pick<Props, 
       <span className="num">
         {c.amount > 0 && c.divine === undefined ? 'sem cotação' : <Price text={formatPrice(costPerMap({ id: 0, name: '', costs: [c] }, rates), rates)} />}
       </span>
-      <button type="button" className="ghost small" aria-label={`${c.link ? 'Editar' : 'Adicionar'} link de ${name}`} title={c.link ? 'Editar link' : 'Adicionar link'} aria-expanded={linking}
+      <button type="button" className="icon" aria-label={`${c.link ? 'Editar' : 'Adicionar'} link de ${name}`} title={c.link ? 'Editar link' : 'Adicionar link'} aria-expanded={linking}
         // Sem isto, o clique tira o foco do campo, que salva e fecha, e depois o abre de novo.
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
@@ -295,7 +304,7 @@ function Cost({ cost: c, index, snap, names, rates, edit, remove }: Pick<Props, 
           <path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l3-3A3.2 3.2 0 0 0 11.5 4l-1 1M11.5 8.5a3.2 3.2 0 0 0-4.5 0l-3 3A3.2 3.2 0 0 0 8.5 16l1-1" />
         </svg>
       </button>
-      <Remove label={name} ask={!!(c.label || c.amount || c.link)} onClick={remove} />
+      <Remove label={name} ask={!!(c.label || c.amount || c.link)} effect="O custo sai da conta de todos os mapas deste lote." onClick={remove} />
       {linking ? (
         <LinkField label={`Link de ${name}`} value={c.link ?? ''} commit={(link) => edit({ link })} close={() => setLinking(false)} />
       ) : (
@@ -521,6 +530,7 @@ function MapDialog({ log, maps, snap, names, onClose }: Pick<Props, 'log' | 'sna
   const [first] = maps
   if (!first) return null
   const one = maps.length === 1
+  const erase = one ? 'Apagar mapa' : `Apagar ${maps.length} mapas`
   const numbers = maps.map((m) => m.number)
   const edit = (patch: MapPatch): void => void change({ type: 'editMaps', maps: numbers, patch })
   const batchId = shared(maps, (m) => m.batch ?? null)
@@ -585,8 +595,10 @@ function MapDialog({ log, maps, snap, names, onClose }: Pick<Props, 'log' | 'sna
       </div>
       <footer>
         <Confirm
-          label={one ? 'Apagar mapa' : `Apagar ${maps.length} mapas`}
-          question={one ? 'Apagar este mapa?' : 'Apagar todos eles?'}
+          trigger={{ className: 'ghost small', children: erase }}
+          question={one ? `Apagar ${first.name ?? `Mapa ${first.number}`}?` : `Apagar os ${maps.length} mapas?`}
+          effect={`${one ? 'Ele sai' : 'Eles saem'} do histórico e das médias. Não dá para desfazer.`}
+          action={erase}
           onConfirm={() => {
             onClose()
             void change({ type: 'removeMaps', maps: numbers })
@@ -663,35 +675,6 @@ function Stat({ label, value, loss }: { label: string; value: string; loss?: boo
       <b className={loss ? 'loss' : undefined}>
         <Price text={value} />
       </b>
-    </div>
-  )
-}
-
-/** Botão de apagar que pergunta no próprio lugar. */
-function Confirm({ label, question, onConfirm }: { label: string; question: string; onConfirm: () => void }): React.JSX.Element {
-  const [asking, setAsking] = useState(false)
-  if (!asking) {
-    return (
-      <button className="ghost small" onClick={() => setAsking(true)}>
-        {label}
-      </button>
-    )
-  }
-  return (
-    <div className="maps-actions">
-      <span>{question}</span>
-      <button
-        className="danger small"
-        onClick={() => {
-          setAsking(false)
-          onConfirm()
-        }}
-      >
-        Apagar
-      </button>
-      <button className="ghost small" autoFocus onClick={() => setAsking(false)}>
-        Cancelar
-      </button>
     </div>
   )
 }

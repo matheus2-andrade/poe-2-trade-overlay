@@ -61,6 +61,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - **Tabelas:** só linhas horizontais leves, cabeçalho em `--dim`, sem zebra. Coluna que repete outra sai.
 - **Item que abre a própria página:** o nome na tabela é um botão `link`, e a página dele começa com `← Todos os …`, num `ghost small`.
 - **Botões:** um principal por tela ou janela (vinho, sem classe). Os outros são `ghost`. Em linha ou cabeçalho, `small`. Remover um item de uma lista é o `×` do componente `Remove`, com `ask` quando a linha tem algo escrito e fica salva.
+- **Botão só com ícone:** classe `icon`, 30 × 30, com um SVG de 18 px como os de `NavIcon.tsx`. Nada de caractere de texto como desenho: ele não fica centralizado.
 - **Liga e desliga:** a chave (`input type="checkbox"` dentro de `.row`). Escolha entre poucas opções: `.choice`. Muitas: `select`.
 - **Editar um item da tabela:** o nome, num botão `link`, abre um `<dialog>` com os campos, que valem na hora, e um botão Pronto. Para vários de uma vez, caixas na primeira coluna e a `.marked-bar` embaixo. O que foge do normal aparece em `--dim` sob o nome, sem coluna nova.
 - **Dois modos na mesma janela:** um `.choice` no cabeçalho, com o modo de sempre primeiro. Trocar de modo não apaga o que foi marcado nem gasta busca.
@@ -75,7 +76,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 
 - **Vazio:** diga o que fazer para ter o primeiro dado, com o atalho em `<Keys>`. Nunca uma tabela vazia.
 - **Erro:** o que houve e o que ainda funciona, numa faixa `.banner`. Sem código de erro solto.
-- **Apagar:** pergunta no próprio lugar, com `danger` (contorno em `--bad`) para apagar e `ghost` para cancelar, que recebe o foco. Nada salvo sai com um clique só; linha em branco e filtro de busca podem sair direto.
+- **Apagar:** o componente `Confirm` abre um quadro preso ao botão, sem cobrir a linha nem encostar nos campos. A pergunta leva o nome do que sai, a frase de baixo diz o que se perde, e os botões ficam à direita: `ghost` para cancelar, que recebe o foco, e por último `danger` (contorno em `--bad`) com a ação por extenso, nunca "Sim". Esc ou um clique fora cancela. Nada salvo sai com um clique só; linha em branco e filtro de busca podem sair direto.
 - **Janela por cima (`<dialog>`):** só quando a pessoa precisa decidir algo ou edita um item de uma tabela. Use o elemento nativo, com Esc para sair, e o modelo de `UpdateDialog.tsx`: título, conteúdo que rola e botões embaixo à direita, com o principal por último.
 - **Aberto pelo Windows:** ao ligar o computador, o app vai direto para a bandeja, sem janela.
 - **Fora da janela:** aviso do Windows, uma vez, e só sem o jogo na frente.
@@ -129,4 +130,5 @@ Tudo é desenho próprio: o app é público e não pode usar arte do jogo nem da
 - Fundos: [tema escuro do Material](https://codelabs.developers.google.com/codelabs/design-material-darktheme/).
 - Cor de destaque: [Blender HIG](https://developer.blender.org/docs/features/interface/human_interface_guidelines/color/).
 - Tabelas: [Matthew Ström](https://mattstromawn.com/writing/tables/).
+- Apagar: [Nielsen Norman Group](https://www.nngroup.com/articles/confirmation-dialog/) e [Primer](https://primer.style/product/scenario-patterns/delete), do GitHub.
 - Configurações: [Microsoft](https://learn.microsoft.com/en-us/windows/uwp/app-settings/guidelines-for-app-settings).

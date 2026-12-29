@@ -3,7 +3,8 @@ import { hotkeyOwner, type RingAction } from '../../shared/quick'
 import { MAX_SKILLS, newSkill, ringMetres, type RingSettings, type RingSkill } from '../../shared/ring'
 import type { Settings } from '../../shared/types'
 import { comma, decimal } from './format'
-import { Hotkey, Remove, Text } from './Quick'
+import { Remove } from './Confirm'
+import { Hotkey, Text } from './Quick'
 import { Row } from './SettingsPage'
 
 interface Props {
@@ -62,7 +63,7 @@ export function Range({ settings, save }: Props): React.JSX.Element {
                   <Text label={`Aumento de área de ${name}, em %`} placeholder="0" value={comma(k.increased)} max={6} commit={(v) => setNumber(i, 'increased', v)} />
                   <output>{decimal(ringMetres(k))} m</output>
                   <Color label={`Cor de ${name}`} value={k.color} commit={(color) => void change(i, { color })} />
-                  <Remove label={name} ask onClick={() => void set({ skills: ring.skills.filter((_, n) => n !== i) })} />
+                  <Remove label={name} ask effect="O anel dela some do jogo." onClick={() => void set({ skills: ring.skills.filter((_, n) => n !== i) })} />
                 </div>
               )
             })}
