@@ -118,10 +118,9 @@ export function wellSteps({ features, gained }: WellOption): Step[] {
   const first = (list: Feature[]): Feature[] => [...list.filter((f) => gained.includes(f.id)), ...list.filter((f) => !gained.includes(f.id))]
   const [strict] = rareSteps(features)
   const equal = { ...strict, features: first(strict.features) }
-  const main = first(features).filter((f) => !f.addon && !f.id.startsWith('skill.') && (!f.minor || gained.includes(f.id))).map((f) => ({ ...f, minor: false, required: gained.includes(f.id) }))
-  const canMiss = main.filter((f) => f.kind === 'stat' && !f.required && !f.alternatives?.length).length
-  const wide: Step = { basis: 'wide', features: main, slack: { value: 0.4 } }
-  return canMiss > 1 ? [equal, wide, { basis: 'loose', features: main, slack: { value: 0.4 }, missing: canMiss > 3 ? 2 : 1 }] : [equal, wide]
+  const main = first(features).filter((f) => !f.addon && !f.id.startsWith('skill.') && (!f.minor || gained.includes(f.id))).map((f) => ({ ...f, minor: false }))
+  // Deixar faltar um mod não serve aqui: a opção comum se enche de itens ruins, a rara não, e a rara pareceria valer cem vezes mais.
+  return [equal, { basis: 'wide', features: main, slack: { value: 0.4 } }, { basis: 'wide', features: main, slack: { value: 0.6 } }]
 }
 
 /** Com menos diferença que isto, a escolha é acaso dos anúncios. */

@@ -41,8 +41,7 @@ export async function priceWell(item: ParsedItem, options: WellOption[], d: Deps
   let waited = 0
   // O que parou no meio fica com a última comparação completa.
   const stop = (extra: Partial<WellPrices> = {}): WellPrices => ({ ...known, verdict: pickBest(known.prices), ...extra })
-  const count = Math.min(...steps.map((s) => s.length))
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < steps[0].length; i++) {
     const prices: (number | null)[] = []
     for (const s of steps) {
       for (;;) {
@@ -58,10 +57,11 @@ export async function priceWell(item: ParsedItem, options: WellOption[], d: Deps
         await sleep(r.seconds * 1000 + 300)
       }
       // Já se sabe que esta comparação não serve para as três: passa para a mais folgada sem gastar o resto das buscas.
-      if (prices.includes(null) && i < count - 1) break
+      if (prices.includes(null) && i < steps[0].length - 1) break
     }
     const full = [...prices, ...none].slice(0, options.length)
-    if (full.filter((p) => p !== null).length >= known.prices.filter((p) => p !== null).length) known = { prices: full, approx: i > 0 }
+    // Com o mesmo tanto de preços, fica a comparação mais exigente.
+    if (full.filter((p) => p !== null).length > known.prices.filter((p) => p !== null).length) known = { prices: full, approx: i > 0 }
     if (full.every((p) => p !== null)) break
   }
   return d.alive() ? stop() : null
