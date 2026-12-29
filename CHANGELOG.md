@@ -7,6 +7,12 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Link nos custos do lote.** Clique no ícone de corrente ao lado de um custo e cole o endereço de uma página, como a busca no trade em que você comprou as tabuletas. Depois é só clicar em "Abrir" para voltar a ela no navegador. Duplicar o lote leva os links junto.
 - **Remover pede confirmação.** O ✕ de um custo, de um comando de chat, de uma busca no baú ou de uma habilidade do anel agora pergunta antes de remover.
 
+## 0.38.0
+
+- **Aba do Delirium.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Delirium do baú, com o jogo em português ou em inglês.
+- **Kulemak's Invitation no total.** O brilho do desenho do convite parecia um número, e ele podia ficar fora da soma do inventário.
+- **Itens de desenho parecido.** Preserved Rib, Gnawed Rib e outros itens quase iguais agora são reconhecidos com mais folga, e a quantidade deles também.
+
 ## 0.37.0
 
 - **Editar mapas do histórico.** Clique no nome de um mapa para dar um nome a ele, trocar de lote ou apagar. Marque vários para editar todos de uma vez.
