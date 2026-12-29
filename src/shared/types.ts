@@ -48,6 +48,8 @@ export interface Settings {
   refreshMinutes: number
   /** Contato opcional enviado no User-Agent, como o poe.ninja pede. */
   contact: string
+  /** Abre junto com o Windows, direto na bandeja. */
+  openAtLogin: boolean
   /** Letra do atalho de preço (Ctrl + letra). */
   priceKey: string
   /** Letra do atalho que começa e encerra um mapa (Ctrl + Shift + letra). */

@@ -12,6 +12,14 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
     <div className="page settings">
       <p className="hint">As mudanças são salvas quando você sai do campo ou aperta Enter.</p>
       <section>
+        <h2>Geral</h2>
+        <div className="rows">
+          <Row label="Abrir na inicialização" help="O Vaalet abre junto com o Windows e fica ao lado do relógio, sem mostrar a janela.">
+            {(id) => <input id={id} type="checkbox" checked={settings.openAtLogin} onChange={(e) => void save({ openAtLogin: e.target.checked })} />}
+          </Row>
+        </div>
+      </section>
+      <section>
         <h2>Atalhos</h2>
         <div className="rows">
           <Row label="Letra dos preços" help={`Ctrl+${settings.priceKey} no item e Ctrl+Shift+${settings.priceKey} na tela aberta.`}>

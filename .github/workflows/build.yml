@@ -73,6 +73,51 @@ jobs:
           }
           foreach ($k in $want.Keys) { if (($r.$k -join '|') -ne ($want[$k] -join '|')) { throw "Atalho $k enviou: $($r.$k -join ' | ')" } }
 
+      # Abre o app de verdade, numa pasta com espaço, e confere o registro que o Windows lê ao ligar.
+      - name: Autoteste de abrir na inicialização
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'minha pasta'
+          Copy-Item dist/win-unpacked $dir -Recurse
+          $exe = Join-Path $dir 'Vaalet.exe'
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $approved = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+          $file = Join-Path $env:APPDATA 'Vaalet/settings.json'
+          function Open-App([string]$line) {
+            # Pelo cmd, com a linha inteira, como o Windows faz com o que está no registro.
+            Set-Content "$env:RUNNER_TEMP/abrir.cmd" "@start `"`" $line" -Encoding oem
+            cmd /c "$env:RUNNER_TEMP/abrir.cmd"
+            Start-Sleep 15
+            $windows = @(Get-Process Vaalet -ErrorAction Stop | Where-Object { $_.MainWindowTitle -eq 'Vaalet' }).Count
+            Stop-Process -Name Vaalet -Force
+            Start-Sleep 2
+            $windows
+          }
+          function Get-Line { (Get-ItemProperty $run).Vaalet }
+
+          # Quem já usava o app: configurações salvas sem a opção nova.
+          New-Item (Split-Path $file) -ItemType Directory -Force | Out-Null
+          Set-Content $file '{"priceKey":"D"}'
+          if ((Open-App "`"$exe`"") -ne 1) { throw 'Aberto pela pessoa, o app deveria mostrar a janela' }
+          $line = Get-Line
+          "Registro: $line"
+          if ($line -ne "`"$exe`" --hidden") { throw 'O registro de inicialização não é o esperado' }
+
+          if ((Open-App $line) -ne 0) { throw 'Aberto pelo Windows, o app mostrou a janela' }
+
+          # Desligado pelo Gerenciador de Tarefas: continua desligado, e a opção acompanha.
+          if (-not (Test-Path $approved)) { New-Item $approved -Force | Out-Null }
+          Set-ItemProperty $approved Vaalet ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary
+          Open-App "`"$exe`"" | Out-Null
+          if ((Get-ItemProperty $approved).Vaalet[0] -ne 3) { throw 'O app religou a inicialização sozinho' }
+          if ((Get-Content $file | ConvertFrom-Json).openAtLogin -ne $false) { throw 'A opção não acompanhou o Windows' }
+
+          # Desligado no app (sem registro): continua sem registro.
+          Remove-ItemProperty $run Vaalet
+          Remove-ItemProperty $approved Vaalet
+          Open-App "`"$exe`"" | Out-Null
+          if (Get-Line) { throw 'O app se registrou com a opção desligada' }
+
       # Só para testar um PR antes do merge: na main, o instalador vai na release.
       # A cota de artefatos do GitHub é pequena; sem espaço, o build e a release seguem assim mesmo.
       - name: Enviar instalador como artefato
