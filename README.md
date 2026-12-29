@@ -139,6 +139,10 @@ O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e 
 
 As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
+### Abrir na inicialização
+
+O app abre junto com o Windows e fica na bandeja, sem mostrar a janela. Vem ligado; desligue em **Abrir na inicialização**, nas Configurações. Se você desligar o Vaalet no Gerenciador de Tarefas, o app respeita e mostra a opção desligada.
+
 ### Checar atualizações
 
 O app procura versões novas ao abrir e a cada 6 horas, baixa em segundo plano e avisa que tem versão nova, com o que mudou desde a versão instalada. Dá para atualizar na hora ou adiar para o dia seguinte; nada é instalado sem o clique. Ao atualizar, o app fecha, instala sem mostrar o instalador e abre de novo. Com a janela na bandeja, o aviso vem pelo Windows, e nunca durante o jogo. Não precisa de conta nem de token do GitHub: ele lê as releases públicas deste repositório.

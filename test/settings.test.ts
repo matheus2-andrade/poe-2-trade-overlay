@@ -27,3 +27,12 @@ it('apaga do arquivo o token do GitHub das versões antigas e mantém o resto', 
   expect(saved).not.toContain('oken')
   expect(JSON.parse(saved).priceKey).toBe('P')
 })
+
+it('abrir na inicialização vem ligado, também para quem já tinha o app, e fica desligado se a pessoa desligar', async () => {
+  const file = await tempFile()
+  await writeFile(file, JSON.stringify({ priceKey: 'P' }))
+  const store = new SettingsStore(file)
+  expect((await store.load()).openAtLogin).toBe(true)
+  await store.set({ openAtLogin: false })
+  expect((await new SettingsStore(file).load()).openAtLogin).toBe(false)
+})

@@ -39,6 +39,7 @@ import { RingOverlay } from './ring'
 import { priceWell, type WellPrices } from './well'
 import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
+import { HIDDEN_ARG, setOpenAtLogin, syncOpenAtLogin } from './startup'
 import { isCompared, TradeClient } from './trade/client'
 import { Updater } from './updater'
 
@@ -885,8 +886,9 @@ async function gridSelfTest(input: string, output: string): Promise<void> {
   app.exit(0)
 }
 
-function createWindow(): void {
+function createWindow(show: boolean): void {
   win = new BrowserWindow({
+    show,
     width: 1080,
     height: 720,
     minWidth: 720,
@@ -913,7 +915,7 @@ function createWindow(): void {
 }
 
 function showWindow(): void {
-  if (!win) createWindow()
+  if (!win) createWindow(true)
   win!.show()
   win!.focus()
 }
@@ -974,6 +976,7 @@ function registerIpc(): void {
     const before = settings.get()
     const next = await settings.set(patch)
     if (next.refreshMinutes !== before.refreshMinutes) prices.schedule(next.refreshMinutes)
+    if (next.openAtLogin !== before.openAtLogin) setOpenAtLogin(next.openAtLogin)
     ringOverlay.refresh()
     if (next.league !== before.league) void prices.refresh()
     return next
@@ -1004,6 +1007,11 @@ function registerIpc(): void {
   })
 }
 
+/** Logo que o Windows liga, a rede pode demorar. Sem esperar, a primeira busca falharia e a próxima só viria em 30 minutos. */
+async function networkReady(): Promise<void> {
+  for (let i = 0; i < 60 && !net.isOnline(); i++) await new Promise((r) => setTimeout(r, 2000))
+}
+
 const selfTest = process.argv.indexOf('--ocr-selftest')
 const gridTest = process.argv.indexOf('--grid-selftest')
 const quickTest = process.argv.indexOf('--quick-selftest')
@@ -1022,20 +1030,30 @@ if (quickTest >= 0) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', showWindow)
+  const hidden = process.argv.includes(HIDDEN_ARG)
+  app.on('second-instance', (_e, argv) => {
+    if (!argv.includes(HIDDEN_ARG)) showWindow()
+  })
   app.whenReady().then(async () => {
     // O appId fica com o nome antigo: é por ele que o instalador reconhece a versão já instalada.
     app.setAppUserModelId('io.github.matheus2-andrade.poe2-trade-overlay')
-    await settings.load()
+    const { openAtLogin } = await settings.load()
+    const opens = syncOpenAtLogin(openAtLogin)
+    if (opens !== openAtLogin) await settings.set({ openAtLogin: opens }).catch((err) => console.error('Falha ao salvar a opção de abrir na inicialização', err))
     await prices.loadFromDisk()
     await maps.load()
     registerIpc()
     createTray()
-    createWindow()
-    prices.schedule(settings.get().refreshMinutes)
-    // Dados do trade (tradução e mods) ficam prontos antes do primeiro atalho.
-    void loadNames()
-    void trade.ensureData('en').catch(() => undefined)
+    createWindow(!hidden)
+    void (hidden ? networkReady() : Promise.resolve()).then(() => {
+      prices.schedule(settings.get().refreshMinutes)
+      // Dados do trade (tradução e mods) ficam prontos antes do primeiro atalho.
+      void loadNames()
+      void trade.ensureData('en').catch(() => undefined)
+      // Procura atualização ao abrir e a cada 6 horas.
+      setTimeout(() => void updater.check(), 10_000)
+      setInterval(() => void updater.check(), 6 * 60 * 60_000)
+    })
     try {
       quickKeys.listen()
       hotkey.start()
@@ -1043,9 +1061,6 @@ if (quickTest >= 0) {
       console.error('Falha ao iniciar o atalho global', err)
     }
     ocr.warmUp()
-    // Procura atualização ao abrir e a cada 6 horas.
-    setTimeout(() => void updater.check(), 10_000)
-    setInterval(() => void updater.check(), 6 * 60 * 60_000)
   })
   app.on('before-quit', () => {
     quitting = true
