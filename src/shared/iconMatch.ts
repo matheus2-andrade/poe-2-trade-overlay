@@ -9,6 +9,10 @@ const NAVY: [number, number, number] = [3, 3, 29]
 const COUNT_W = 16
 const COUNT_H = 11
 const STEP = 2
+/** Faixa do numeral romano, até o mais largo (XVIII), em pixels do ícone. */
+const NUMERAL = { x: 9, y0: 20, y1: 28 }
+const hidden = (x: number, y: number, numeral: boolean): boolean =>
+  (x < COUNT_W && y < COUNT_H) || (numeral && x >= NUMERAL.x && y >= NUMERAL.y0 && y < NUMERAL.y1)
 
 export interface IconTemplate<T> {
   ref: T
@@ -31,6 +35,8 @@ export interface IconArea {
   aspect?: number
   /** O jogo desenhou o item em cinza e apagado: compara só claro e escuro. */
   gray?: boolean
+  /** Há um numeral romano por cima do item (o nível da gema bruta): deixa fora da conta a faixa onde ele fica. */
+  numeral?: boolean
 }
 
 export interface IconHit<T> {
@@ -49,13 +55,13 @@ const NEAR: Variant[] = [0.92, 0.96, 1, 1.04].flatMap((k) => [-1, 0, 1].flatMap(
 const light = (c: ArrayLike<number>): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 
 /** O ícone como apareceria no espaço (sobre o azul), só nos pontos que valem na comparação. */
-function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean): Float32Array {
+function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean, numeral = false): Float32Array {
   const out: number[] = []
   const icon: Img = { data: rgba, width: ICON, height: ICON, order: 'rgba' }
   const c = (ICON - 1) / 2
   for (let y = 0; y < ICON; y += step) {
     for (let x = 0; x < ICON; x += step) {
-      if (x < COUNT_W && y < COUNT_H) continue
+      if (hidden(x, y, numeral)) continue
       const sx = (x - c - v.dx) / v.k + c
       const sy = (y - c - v.dy) / v.k + c
       const inside = sx >= 0 && sy >= 0 && sx <= ICON - 1 && sy <= ICON - 1
@@ -72,12 +78,12 @@ function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean): Floa
 const BG_NOISE = 14
 
 /** Recorte do espaço no print, no mesmo formato (média de 2×2 amostras). */
-function slotVector(img: Img, { area: slot, item, bg, corner = 0, gray }: IconArea, step: number): Float32Array {
+function slotVector(img: Img, { area: slot, item, bg, corner = 0, gray, numeral = false }: IconArea, step: number): Float32Array {
   const out: number[] = []
   const px = slot.width / ICON
   for (let y = 0; y < ICON; y += step) {
     for (let x = 0; x < ICON; x += step) {
-      if (x < COUNT_W && y < COUNT_H) continue
+      if (hidden(x, y, numeral)) continue
       const sum = [0, 0, 0]
       for (const oy of [0.25, 0.75]) {
         for (const ox of [0.25, 0.75]) {
@@ -122,6 +128,7 @@ export class IconMatcher<T> {
   private readonly coarse: Float32Array[]
   /** O mesmo em cinza, montado só quando aparece o primeiro item apagado. */
   private coarseGray: Float32Array[] | null = null
+  private coarseNumeral: Float32Array[] | null = null
 
   constructor(private readonly icons: IconTemplate<T>[]) {
     this.coarse = icons.map((i) => vector(i.rgba, EXACT, STEP, false))
@@ -133,10 +140,10 @@ export class IconMatcher<T> {
 
   /** Vetores finos já calculados: o mesmo item costuma aparecer várias vezes. */
   private readonly fine = new Map<string, Float32Array[]>()
-  private fineOf(i: number, gray: boolean): Float32Array[] {
-    const key = `${i}${gray}`
+  private fineOf(i: number, gray: boolean, numeral: boolean): Float32Array[] {
+    const key = `${i}${gray}${numeral}`
     let v = this.fine.get(key)
-    if (!v) this.fine.set(key, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1, gray))))
+    if (!v) this.fine.set(key, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1, gray, numeral))))
     return v
   }
 
@@ -144,9 +151,11 @@ export class IconMatcher<T> {
   rank(img: Img, slot: Rect | IconArea, keep = 12): IconHit<T>[] {
     const where: IconArea = 'area' in slot ? slot : { area: slot }
     const gray = where.gray ?? false
+    const numeral = where.numeral ?? false
     const rough = slotVector(img, where, STEP)
     if (gray) this.coarseGray ??= this.icons.map((i) => vector(i.rgba, EXACT, STEP, true))
-    const top = (gray ? this.coarseGray! : this.coarse)
+    if (numeral) this.coarseNumeral ??= this.icons.map((i) => vector(i.rgba, EXACT, STEP, false, true))
+    const top = (gray ? this.coarseGray! : numeral ? this.coarseNumeral! : this.coarse)
       .map((v, i) => ({ i, score: this.fits(i, where.aspect) ? dot(v, rough) : -1 }))
       .filter((c) => c.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -156,7 +165,7 @@ export class IconMatcher<T> {
     const fine = slotVector(img, where, 1)
     return top
       .filter((c) => c.score > top[0].score - 0.25)
-      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i, gray).map((v) => dot(v, fine))) }))
+      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i, gray, numeral).map((v) => dot(v, fine))) }))
       .sort((a, b) => b.score - a.score)
   }
 

@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.35.0
+
+- **Preço das gemas brutas na leitura de tela.** O Ctrl+Shift+D agora lê o nível no canto da gema e mostra o preço dela. A gema também entra no total do inventário e no lucro por mapa.
+- **Sem palpite no nível.** Se o app não tiver certeza do nível, a gema mostra "Ctrl+D" no lugar do "?": ponha o mouse sobre ela e use esse atalho.
+
 ## 0.34.0
 
 - **Ídolos em Aprimoramentos.** A aba voltou a mostrar os preços: o jogo abriu um espaço para o Bat Idol e mudou os outros de lugar. Fox Idol e Idol of Eramir também entram na soma.

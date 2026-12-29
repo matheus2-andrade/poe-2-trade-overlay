@@ -493,7 +493,7 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    text: i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
+    text: i.problem === 'level' ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
@@ -516,13 +516,14 @@ function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
   if (stacks.length && !report.unknownCells && !report.items.some((i) => i.problem)) return { stacks }
   const title = stacks.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela'
-  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem etiqueta`
+  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem preço`
   return { stacks, summary: { title, note, compact: true, area: below(at, grid), missing: [] } }
 }
 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {
   const unread = report.items.filter((i) => i.problem === 'count').length
   const unsure = report.items.filter((i) => i.problem === 'item').length
+  const uncut = report.items.filter((i) => i.problem === 'level').length
   const others = [
     report.items.some((i) => i.average) ? `~ é preço médio: confira com Ctrl+${settings.get().priceKey}` : '',
     report.unknownCells ? 'raros e itens sem preço de tabela não entram' : ''
@@ -538,6 +539,7 @@ function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: str
       note: [mapLine, ...others].filter(Boolean).join(' · ') || undefined,
       missing: [
         ...(unread ? [unread === 1 ? '1 quantidade não lida' : `${unread} quantidades não lidas`] : []),
+        ...(uncut ? [`${uncut === 1 ? '1 gema bruta' : `${uncut} gemas brutas`} (veja com Ctrl+${settings.get().priceKey})`] : []),
         ...(unsure ? [unsure === 1 ? '1 item parecido demais com outro' : `${unsure} itens parecidos demais com outros`] : [])
       ]
     }
