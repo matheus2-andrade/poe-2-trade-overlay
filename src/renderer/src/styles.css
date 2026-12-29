@@ -171,6 +171,20 @@ kbd { display: inline-block; min-width: 25px; margin: 0 3px; padding: 1px 7px; b
 .maps-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .maps .rows + table { margin-top: 8px; }
 .maps select.small { width: 100%; max-width: 190px; height: 28px; font-size: 14px; text-overflow: ellipsis; }
+.maps td.wide { white-space: nowrap; }
+.maps .check { width: 30px; padding-right: 0; }
+.maps .check input { display: block; width: 16px; height: 16px; margin: 0; }
+.map-about { color: var(--dim); font-size: 14px; line-height: 1.25; }
+.marked-bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 12px; background: var(--hover); border: 1px solid var(--line); border-radius: 8px; }
+.marked-bar span { flex: 1; }
+.dialog-rows { min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); }
+.dialog-rows .row { padding: 10px 24px; }
+.map-dialog footer { justify-content: space-between; }
+.map-dialog footer .maps-actions { margin-left: 0; }
+.extra { display: flex; flex-shrink: 0; gap: 8px; width: 230px; }
+.row .extra input { width: 78px; }
+.row .extra select { flex: 1; width: 0; }
+.batch-create { display: flex; justify-content: flex-end; gap: 10px; }
 .batch-note { margin-top: 10px; }
 .cost-list { margin-top: 8px; padding: 6px 16px 10px; }
 .cost { display: grid; grid-template-columns: minmax(0, 1fr) 84px 160px 90px 92px 26px; align-items: center; gap: 9px; padding: 5px 0; }

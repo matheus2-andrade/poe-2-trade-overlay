@@ -23,6 +23,8 @@ export function App(): React.JSX.Element {
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [version, setVersion] = useState('')
   const [maps, setMaps] = useState<MapLog | null>(null)
+  // Fica aqui para o lote não se perder se a pessoa for olhar um preço em outra aba.
+  const [draft, setDraft] = useState<MapLog | null>(null)
   const [update, setUpdate] = useState<UpdateState>({ state: 'idle' })
   const [showNotes, setShowNotes] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -113,7 +115,7 @@ export function App(): React.JSX.Element {
           {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
           {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
           {tab === 'ring' && settings && <Range settings={settings} save={save} />}
-          {tab === 'maps' && settings && maps && <Maps log={maps} snap={snap ?? null} names={names} settings={settings} />}
+          {tab === 'maps' && settings && maps && <Maps log={maps} snap={snap ?? null} names={names} settings={settings} draft={draft} setDraft={setDraft} />}
           {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
         </main>
       </div>
