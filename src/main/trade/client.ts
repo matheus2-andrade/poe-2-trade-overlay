@@ -5,7 +5,7 @@ import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
 import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs, normKey, portugueseNames, readMods, readOptions, type StatMatcher, type TradeItemsData, type TradeStaticData, type TradeStatsData } from '../../shared/tradeData'
-import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -189,12 +189,17 @@ export class TradeClient {
 
   /** Preço dos itens iguais ou melhores que um conjunto de atributos: uma comparação só, sem afrouxar nem usar o limite todo do trade. */
   async priceFeatures(item: ParsedItem, features: Feature[], league: string, toExalted: ToExalted): Promise<TradeResult> {
-    const [step] = rareSteps(features)
-    const query = (recent: boolean): Record<string, unknown> => buildFeatureQuery(item, step.features, { ...step, category: tradeCategory(item.itemClass), recent })
+    return this.priceStep(item, rareSteps(features)[0], league, toExalted, SPARE_SHARE)
+  }
+
+  /** Preço dos itens que passam numa comparação escolhida por quem chama. `share`: parte do limite do trade que ela pode usar. */
+  async priceStep(item: ParsedItem, step: Step, league: string, toExalted: ToExalted, share = 1): Promise<TradeResult> {
+    const category = tradeCategory(item.itemClass)
+    const query = (recent: boolean): Record<string, unknown> => buildFeatureQuery(item, step.features, { ...step, category, baseType: item.baseType, recent })
     const key = JSON.stringify([league, item.lang, query(false)])
     const known = this.cached(key, false)
     if (known) return known
-    const wait = this.waitSeconds(SPARE_SHARE)
+    const wait = this.waitSeconds(share)
     if (wait > 0) return { kind: 'wait', seconds: wait }
     // O menu da bandeja abre a última busca: tem de continuar sendo a do preço, não a de um item que não existe.
     const opened = this.lastSearchUrl

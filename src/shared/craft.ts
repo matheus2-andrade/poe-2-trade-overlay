@@ -77,7 +77,7 @@ const ATTRIBUTES = new Set(['stat_4080418644', 'stat_3261801346', 'stat_32854190
 
 const PREFIX = /prefix/i
 const SUFFIX = /suffix|sufixo/i
-const HIDDEN = /^(Desecrated (Prefix|Suffix)|(Prefixo|Sufixo) Profanado)/i
+export const HIDDEN = /^(Desecrated (Prefix|Suffix)|(Prefixo|Sufixo) Profanado)/i
 
 interface Affix {
   side: Side
@@ -126,7 +126,7 @@ const FLAT_DAMAGE = /^Adds (\d+) to (\d+) (Physical|Fire|Cold|Lightning|Chaos) d
 const INC_PHYSICAL = /^(\d+)% increased Physical Damage$/
 const INC_SPEED = /^(\d+)% increased Attack Speed$/
 
-interface Local {
+export interface Local {
   inc: Partial<Record<'ar' | 'ev' | 'es' | 'physical' | 'speed', number>>
   flat: Partial<Record<'ar' | 'ev' | 'es' | 'physical' | 'other', number>>
 }
@@ -137,7 +137,7 @@ const defenceKeys = (names: string): ('ar' | 'ev' | 'es')[] => [
 ]
 
 /** O que um mod muda nas propriedades da própria peça. */
-function localEffect(lines: string[]): Local {
+export function localEffect(lines: string[]): Local {
   const out: Local = { inc: {}, flat: {} }
   for (const l of lines) {
     let m = INC_DEFENCE.exec(l)
@@ -153,7 +153,7 @@ function localEffect(lines: string[]): Local {
 const statNumber = (id: string): string => id.slice(id.indexOf('.') + 1)
 
 /** O item com o efeito do mod novo nas defesas ou no dano. `has`: os aumentos em % que ele já tem. */
-function withLocal(item: ParsedItem, add: Local, has: Local['inc']): ParsedItem {
+export function withLocal(item: ParsedItem, add: Local, has: Local['inc']): ParsedItem {
   const quality = 1 + (item.quality ?? 0) / 100
   const grow = (value: number, k: 'ar' | 'ev' | 'es' | 'physical' | 'speed', flat = 0, q = quality): number => {
     const inc = 1 + (has[k] ?? 0) / 100
@@ -175,7 +175,7 @@ function withLocal(item: ParsedItem, add: Local, has: Local['inc']): ParsedItem 
 }
 
 /** Junta o mod novo aos do item: o mesmo stat soma. */
-function withMods(mods: MatchedMod[], added: MatchedMod[]): MatchedMod[] {
+export function withMods(mods: MatchedMod[], added: MatchedMod[]): MatchedMod[] {
   const out = mods.map((m) => ({ ...m }))
   for (const a of added) {
     const same = out.find((m) => m.id === a.id)

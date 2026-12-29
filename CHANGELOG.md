@@ -9,6 +9,11 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 - **Atributos que o app ignorava nas tábuas.** Ouro no mapa, baús raros, monstros rúnicos raros, névoa do Delírio mais lenta e os atributos da Wraeclast Sitiada agora entram na conta, em português e em inglês.
 - **Tábuas nas leituras de tela.** O preço aparece com **~**, porque o desenho não mostra os atributos nem os usos. Confira com Ctrl+D antes de vender.
 
+## 0.30.1
+
+- **Presságios parecidos no Ritual.** Omen of Resurgence, Omen of Amelioration e os outros que só mudam de cor agora aparecem com preço, no lugar do "?".
+- **Recompensas em cinza no Ritual.** Armas e armaduras únicas que o jogo mostra apagadas têm mais chance de serem reconhecidas.
+
 ## 0.30.0
 
 - **Atualização sem instalador na tela.** Ao clicar em "Atualizar agora", o Vaalet fecha, se atualiza e abre de novo sozinho.
