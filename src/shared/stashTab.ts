@@ -573,6 +573,8 @@ const MIN_SCORE = 0.8
 const MIN_MARGIN = 0.05
 /** Depois do último algarismo não pode sobrar nada parecido com outro. */
 const MAX_TAIL = 0.7
+/** Os algarismos são quase brancos; um graveto do ícone com a forma de um 1 não chega perto disto. */
+const MIN_INK = 110
 /** O K multiplica a pilha por mil: só vale bem desenhado e com tudo encostado (um vão pode ser uma vírgula). */
 const MIN_THOUSANDS = 0.87
 const MAX_GAP = 5
@@ -594,8 +596,8 @@ export function readCount(patch: Float32Array, glyphs: Glyph[] = GLYPHS): CountR
     const hit = bestGlyph(patch, glyphs, from, to, row)
     if (!digits) {
       if (!hit || hit.score < MIN_SCORE) return fail(hit?.score)
-    } else if (!hit || hit.score < MIN_SCORE) {
-      if (hit && hit.score > MAX_TAIL) return fail(hit.score)
+    } else if (!hit || hit.score < MIN_SCORE || inkOf(patch, hit) < MIN_INK) {
+      if (hit && hit.score > MAX_TAIL && inkOf(patch, hit) >= MIN_INK) return fail(hit.score)
       break
     }
     if (thousands || digits.length >= 5) return fail()
@@ -623,6 +625,19 @@ interface Hit {
   y: number
   score: number
   margin: number
+}
+
+/** Brilho médio do print onde o algarismo teria tinta. */
+function inkOf(patch: Float32Array, { glyph: g, x, y }: Hit): number {
+  let sum = 0
+  let n = 0
+  for (let i = 0; i < g.pixels.length; i++) {
+    if (g.pixels[i] < 200) continue
+    const gx = i % g.cols
+    sum += patch[(g.top + y + (i - gx) / g.cols) * COUNT_AREA.width * DPU + x - g.pad + gx]
+    n++
+  }
+  return sum / n
 }
 
 function bestGlyph(patch: Float32Array, glyphs: Glyph[], from: number, to: number, row: number | null): Hit | null {

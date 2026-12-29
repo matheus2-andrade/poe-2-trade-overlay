@@ -1,10 +1,9 @@
 /* Espaços da 2ª à 5ª sub-aba dos Aprimoramentos do baú (a 1ª, de runas, está em stashTab.ts).
  * Nomes conferidos comparando cada desenho, inclusive os apagados dos espaços vazios, com os ícones do poe.ninja.
  *
- * `null` = espaço sem nome certo, identificado pelo ícone na hora da leitura. São os itens que o poe.ninja
- * não listava em 23/12/2026 e dois pares de runas antigas com desenho idêntico (Blades/Dueling e
- * Mechanism/the Titan): sem saber qual é qual, a pilha sai como não reconhecida. Splinters e Extraction
- * também são idênticas, mas a descrição no jogo confirmou o espaço da Splinters. */
+ * `null` = espaço sem nome certo: a pilha sai como não reconhecida. Só restam as runas antigas Blades e Dueling,
+ * de desenho idêntico. Splinters/Extraction e the Titan/Mechanism também são pares idênticos, mas a descrição no
+ * jogo confirmou o espaço da Splinters e o da the Titan. */
 import type { TabSlot } from './stashTab'
 
 /** Distância entre dois espaços vizinhos. */
@@ -26,12 +25,12 @@ export const ANCIENT_TAB: TabSlot[] = [
   ]),
   ...row(438.75, 67.5, ['Warding Rune of Bodyguards', 'Warding Rune of Hollowing']),
   ...row(0, 142, [
-    'Ancient Rune of Splinters', null, null, 'Ancient Rune of Shattering', 'Ancient Rune of Prowess', 'Ancient Rune of Control',
+    'Ancient Rune of Splinters', null, 'Ancient Rune of the Titan', 'Ancient Rune of Shattering', 'Ancient Rune of Prowess', 'Ancient Rune of Control',
     'Ancient Rune of Discovery', 'Ancient Rune of Decay', 'Ancient Rune of Witchcraft'
   ]),
   ...row(0, 209.5, [
     'Ancient Rune of the Horde', 'Ancient Rune of Animosity', 'Ancient Rune of Detonation',
-    'Ancient Rune of Retaliation', 'Ancient Rune of Extraction', null, null
+    'Ancient Rune of Retaliation', 'Ancient Rune of Extraction', null, 'Ancient Rune of Mechanism'
   ]),
   ...row(0, 277, [
     'Rune of Vitality', 'Rune of the Hunt', 'Rune of Liberation', 'Rune of Culmination', 'Rune of Renown',
@@ -57,7 +56,7 @@ export const SOUL_CORE_TAB: TabSlot[] = [
   ]),
   ...row(0, 67.5, [
     'Soul Core of Xopec', 'Soul Core of Quipolatl', 'Soul Core of Ticaba', 'Soul Core of Atmohua',
-    'Soul Core of Cholotl', 'Soul Core of Zantipi', 'Soul Core of Azcapa', null
+    'Soul Core of Cholotl', 'Soul Core of Zantipi', 'Soul Core of Azcapa', 'Soul Core of Vizoma'
   ]),
   ...row(0, 155, [
     "Atmohua's Soul Core of Retreat", "Hayoxi's Soul Core of Heatproofing", "Zalatl's Soul Core of Insulation",
@@ -87,13 +86,13 @@ export const SOUL_CORE_TAB: TabSlot[] = [
 /** Quarta sub-aba: ídolos. */
 export const IDOL_TAB: TabSlot[] = [
   ...row(0, 0, ['Snake Idol', 'Primate Idol', 'Owl Idol', 'Cat Idol', 'Wolf Idol', 'Boar Idol', 'Bear Idol', 'Ox Idol']),
-  ...row(67.5, 81, ['Stag Idol', 'Rabbit Idol', null, 'Panther Idol', 'Stoat Idol', 'Hawk Idol']),
+  ...row(33.75, 81, ['Stag Idol', 'Rabbit Idol', 'Fox Idol', 'Panther Idol', 'Stoat Idol', 'Hawk Idol', 'Bat Idol']),
   ...row(33.75, 196, [
     'Idol of Sirrius', 'Idol of Thruldana', 'Idol of Grold', 'Idol of Eeshta', 'Idol of Egrin', 'Idol of Maxarius',
     'Idol of Ralakesh'
   ]),
   ...row(33.75, 310.5, [
-    'Idol of Greust', 'Idol of Yeena', null, 'Idol of Oak', 'Idol of Alira', 'Idol of Kraityn', 'Idol of Silk'
+    'Idol of Greust', 'Idol of Yeena', 'Idol of Eramir', 'Idol of Oak', 'Idol of Alira', 'Idol of Kraityn', 'Idol of Silk'
   ]),
   ...row(168.75, 425.5, ['Idol of the Sycophant', 'Idol of the Martyr', 'Idol of the Pharisee'])
 ]

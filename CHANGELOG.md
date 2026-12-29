@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.34.0
+
+- **Ídolos em Aprimoramentos.** A aba voltou a mostrar os preços: o jogo abriu um espaço para o Bat Idol e mudou os outros de lugar. Fox Idol e Idol of Eramir também entram na soma.
+- **Itens que apareciam com "?".** Ancient Rune of the Titan, Ancient Rune of Mechanism e Soul Core of Vizoma agora têm preço.
+- **Quantidades que o app não lia.** Um detalhe do desenho do item, como um graveto do Omen of the Sovereign, podia atrapalhar a leitura do número.
+
 ## 0.32.0
 
 - **Melhor escolha no Poço das Almas.** Com as três opções na tela, ponha o mouse sobre o item e aperte Ctrl+D. O app mostra quanto o item valeria com cada uma e marca a melhor com ★.

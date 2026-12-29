@@ -180,6 +180,15 @@ describe('aba do Abismo do baú', () => {
     expect(readAbyss(resize(abyss, k))).toEqual(expected)
   })
 
+  it('não confunde um graveto do ícone, logo depois do número, com mais um algarismo', () => {
+    const img = load('aba-abismo-descricao-pt.png')
+    const f = findStashTab(img)!
+    const count = (item: string): number | null => readSlotCount(img, f, ABYSS_TAB.find((s) => s.item === item)!).value
+    expect(count('Omen of the Sovereign')).toBe(13)
+    expect(count('Preserved Jawbone')).toBe(19)
+    expect(count('Omen of Putrefaction')).toBe(4)
+  })
+
   it('acha a aba com uma pilha só, se o fundo azul dela for inteiro', () => {
     const f = findStashTab(abyss)!
     const filled = ABYSS_TAB.filter((s) => s.item! in expected)
@@ -349,6 +358,15 @@ describe('outras sub-abas de Aprimoramentos', () => {
       expect(Math.abs(f!.x - 205.5)).toBeLessThan(2)
       expect(Math.abs(f!.y - 215)).toBeLessThan(2)
     }
+  })
+
+  it('soma a the Titan, de desenho idêntico ao da Mechanism, com a descrição por cima da aba', () => {
+    const img = load('aba-runas-antigas-descricao-pt.png')
+    const f = findStashTab(img, 1)!
+    expect(f.kind).toBe('ancient')
+    const slot = TABS.ancient.slots.find((s) => s.item === 'Ancient Rune of the Titan')!
+    expect(slotState(img, slotRect(f, slot))).toBe('filled')
+    expect(readSlotCount(img, f, slot).value).toBe(1)
   })
 
   it('soma a pilha de Splinters, de desenho idêntico ao da Extraction', () => {
