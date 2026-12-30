@@ -60,8 +60,8 @@ export function commandGroups({ priceKey, mapKey, hideKey, quick }: Pick<Setting
           more: 'Os valores saem em Divine; abaixo de 1 Divine, em Caos; abaixo de 1 Caos, em Exalted.',
           cases: [
             { where: 'Inventário', result: 'valor de cada item, total e lucro do mapa atual; ~ é o preço médio de um único, sem olhar os atributos' },
-            { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa' },
-            { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso' },
+            { where: 'Ritual', result: 'valor de cada recompensa, com ★ na mais valiosa quando todas têm preço' },
+            { where: 'Espólios de Guerra', result: 'valor de cada item, com ★ no mais valioso quando todos têm preço' },
             { where: 'Aba comum do baú (12×12)', result: 'valor de cada item e total da aba' },
             { where: 'Abas de moedas, de essências, do Abismo, da Expedição, do Delirium e do Ritual do baú', result: 'valor de cada pilha e total da aba' },
             { where: 'Aba de aprimoramentos do baú', result: 'valor de cada pilha e total da sub-aba que estiver aberta' },

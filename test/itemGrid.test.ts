@@ -227,12 +227,26 @@ describe('preço por item', () => {
       icon(g, entry('Peitoral', 'UniqueArmours', 20), 1, 0, 2, 3),
       icon(g, entry('Arco', 'UniqueWeapons', 10), 0, 6, 2, 4)
     ])
+    // Os outros espaços do print não têm preço nesta lista: a melhor pode ser um deles.
     markBest(report)
+    expect(report.items.some((i) => i.best)).toBe(false)
+    for (const i of report.items) i.average = false
+    markBest({ ...report, unknownCells: 0 })
     expect(report.items.map((i) => [i.name, i.best ?? false])).toEqual([
       ['Peitoral', false],
       ['Arco', false],
       ['Presságio', true]
     ])
+  })
+
+  it('Ritual: sem estrela quando um preço médio chega perto do maior', () => {
+    const item = (exalted: number, average?: boolean) => ({ rect: { x: 0, y: 0, width: 1, height: 1 }, name: 'x', count: 1, exalted, average, best: false })
+    const starred = (...items: ReturnType<typeof item>[]): boolean => {
+      markBest({ items, exalted: 0, divine: 0, unknownCells: 0 })
+      return items.some((i) => i.best)
+    }
+    expect(starred(item(10), item(6, true))).toBe(false)
+    expect(starred(item(10), item(1, true))).toBe(true)
   })
 
   it('Ritual: sem estrela quando o mais caro é só uma média, e com aviso', () => {
@@ -241,7 +255,7 @@ describe('preço por item', () => {
     markBest(report)
     expect(report.items.some((i) => (i as { best?: boolean }).best)).toBe(false)
     expect(rewardNote(report, 'Ctrl+D')).toEqual({ title: 'O ~ é só o preço médio do item', note: 'Depende dos atributos: confira com Ctrl+D' })
-    expect(rewardNote({ ...report, unknownCells: 2 }, 'Ctrl+D')?.note).toBe('Confira com Ctrl+D as que estão sem preço ou com ~')
+    expect(rewardNote({ ...report, unknownCells: 2 }, 'Ctrl+D')?.note).toBe('Sem ★: confira com Ctrl+D as que estão sem preço ou com ~')
     expect(rewardNote({ ...report, items: [item(12)] }, 'Ctrl+D')).toBeNull()
     expect(rewardNote({ ...report, items: [], unknownCells: 1 }, 'Ctrl+D')?.title).toBe('Nenhuma recompensa com preço de tabela')
   })
@@ -314,6 +328,23 @@ describe('recompensas do Ritual difíceis de distinguir', () => {
     expect(names(shot)).toContain('Omen of Amelioration')
   })
 
+  it('reconhece as recompensas adiadas, com moldura e selo por cima', () => {
+    const print = load('ritual-adiadas-pt.png')
+    for (const k of [1, 4 / 3]) {
+      const img = k === 1 ? print : resize(print, k)
+      const grid = findItemGrids(img, cellFor(1080 * k)).find((g) => g.kind === 'ritual')!
+      const report = valueGrid(img, grid, { index: buildIndex({ items } as unknown as PriceSnapshot), divineInExalted: 300, icons })
+      const at = (c: number, r: number) => report.items.find((i) => Math.hypot(i.rect.x - itemRect(grid, c, r).x, i.rect.y - itemRect(grid, c, r).y) < 1)
+      expect(at(0, 0)).toMatchObject({ name: 'Omen of Dextral Annulment', count: 1 })
+      expect(at(0, 1)).toMatchObject({ name: 'Omen of Whittling', count: 1 })
+      expect(at(0, 3)).toMatchObject({ name: 'The Brass Dome', count: 1, average: true })
+      // O selo cobre o lugar do numeral: pode ser o Perfect.
+      expect(at(0, 2)).toMatchObject({ problem: 'item' })
+      markBest(report)
+      expect(report.items.some((i) => i.best)).toBe(false)
+    }
+  })
+
   it('na dúvida entre dois presságios não escolhe', () => {
     const hit = (name: string, score: number): { ref: PriceEntry; score: number } => ({ ref: items.find((i) => i.name === name)!, score })
     const hits = [hit('Omen of Resurgence', 0.93), hit('Omen of Sinistral Erasure', 0.89)]
@@ -321,6 +352,10 @@ describe('recompensas do Ritual difíceis de distinguir', () => {
     expect(omenByColor(hits, gaps(0.5, 3.2))?.ref.name).toBe('Omen of Resurgence')
     expect(omenByColor(hits, gaps(1.8, 2.5))).toBeUndefined()
     expect(omenByColor(hits, gaps(3, 0.5))).toBeUndefined()
+    // Notas do print em que o Dextral Erasure ficou com "?": o Annulment tem cor próxima, mas outro desenho.
+    const seen = [hit('Omen of Dextral Erasure', 0.912), hit('Omen of Amelioration', 0.868), hit('Omen of Dextral Annulment', 0.808)]
+    const gap = (ref: PriceEntry): number => ({ 'Omen of Dextral Erasure': 2.3, 'Omen of Amelioration': 8.1 })[ref.name] ?? 3.4
+    expect(omenByColor(seen, gap)?.ref.name).toBe('Omen of Dextral Erasure')
   })
 
   it('reconhece recompensas em cinza e apagadas', () => {

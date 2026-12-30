@@ -213,4 +213,7 @@
 ["Windripper",0.5,"UniqueWeapons"],
 ["Wulfsbane",0.5,"UniqueArmours"],
 ["Yriel's Fostering",0.667,"UniqueArmours"],
-["Zerphi's Serape",0.667,"UniqueArmours"]]
+["Zerphi's Serape",0.667,"UniqueArmours"],
+["Chaos Orb",1,"Currency"],
+["Greater Chaos Orb",1,"Currency"],
+["Perfect Chaos Orb",1,"Currency"]]

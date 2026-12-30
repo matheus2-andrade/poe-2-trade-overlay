@@ -98,7 +98,7 @@ O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:
 - **Espólios de Guerra:** valor de cada item e uma ★ no mais valioso.
 - **Aba comum do baú (12×12):** valor de cada item reconhecido e o total.
 - **Recompensas do Ritual:** valor de cada recompensa e uma ★ na mais valiosa (o custo em tributo não entra na conta).
-- **Preço com ~:** é a média do poe.ninja para o único ou a tábua, sem olhar os atributos. Se a recompensa mais cara é uma dessas, nenhuma ganha ★ e uma faixa pede para conferir com **Ctrl+D**.
+- **Preço com ~:** é a média do poe.ninja para o único ou a tábua, sem olhar os atributos. Se a recompensa mais cara é uma dessas (ou uma dessas chega à metade dela), ou se falta o preço de alguma, nenhuma ganha ★ e uma faixa pede para conferir com **Ctrl+D**.
 
 Os itens são reconhecidos comparando o desenho com os ícones do poe.ninja. Raros, mágicos e bases não têm preço de tabela e ficam sem etiqueta: use **Ctrl+D** neles. Um item sem quantidade legível, ou com desenho quase igual ao de outro (algumas runas e chaves), aparece com "?" e fica fora da soma. As gemas brutas têm o mesmo desenho em todos os níveis, e o app lê o numeral romano do canto; sem certeza do nível, a etiqueta mostra **Ctrl+D** e a gema fica fora da soma. Orbes comuns, Greater e Perfect têm o mesmo desenho e são separados pelo numeral (II, III) no canto.
 

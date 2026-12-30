@@ -265,3 +265,40 @@ export function cellLook(img: Img, r: Rect): CellLook {
   if (s[3] / n > 0.25) return { filled: true, tint, bg: [s[0] / s[3], s[1] / s[3], s[2] / s[3]] }
   return { filled: plain / n < 0.6 }
 }
+
+/** Quanto da moldura precisa aparecer em cada lado; desenho ou enfeite no canto não chega perto. */
+const MIN_FRAME = 0.85
+
+/**
+ * O jogo põe uma moldura dourada em volta de cada recompensa adiada do Ritual (vermelha, quando ela vai sumir).
+ * Os quatro lados têm que aparecer, então isto também diz o tamanho do item.
+ */
+export function isFramed(img: Img, g: ItemGrid, col: number, row: number, w: number, h: number): boolean {
+  const [ri, bi] = img.order === 'rgba' ? [0, 2] : [2, 0]
+  const r = itemRect(g, col, row, w, h)
+  const reach = Math.max(3, Math.round(g.cell * 0.1))
+  const bright = (x: number, y: number): boolean => {
+    const o = (Math.round(y) * img.width + Math.round(x)) * 4
+    const [red, green, blue] = [img.data[o + ri], img.data[o + 1], img.data[o + bi]]
+    return red > 100 && red >= green && red > 1.4 * blue
+  }
+  const side = (length: number, at: (along: number, deep: number) => [number, number]): boolean => {
+    let on = 0
+    let n = 0
+    for (let a = reach; a < length - reach; a++, n++) {
+      for (let d = 0; d < reach; d++) {
+        if (!bright(...at(a, d))) continue
+        on++
+        break
+      }
+    }
+    return on >= MIN_FRAME * n
+  }
+  const [right, bottom] = [r.x + r.width - 1, r.y + r.height - 1]
+  return (
+    side(r.height, (a, d) => [r.x + d, r.y + a]) &&
+    side(r.height, (a, d) => [right - d, r.y + a]) &&
+    side(r.width, (a, d) => [r.x + a, r.y + d]) &&
+    side(r.width, (a, d) => [r.x + a, bottom - d])
+  )
+}
