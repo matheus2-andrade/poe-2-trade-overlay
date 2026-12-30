@@ -1,4 +1,4 @@
-const PRICE = /^(.*\d) (div|caos|ex)$/
+const PRICE = /^(.*\d) (div|caos|ex)(\+?)$/
 
 /** Moeda em que um preço já formatado está: decide a cor dele (classes in-div, in-caos e in-ex). */
 export const unitOf = (text: string): string => PRICE.exec(text)?.[2] ?? 'none'
@@ -13,6 +13,7 @@ export function Price({ text }: { text: string }): React.JSX.Element {
         <>
           {m[1]}
           <span className="coin"> {m[2]}</span>
+          {m[3]}
         </>
       ) : (
         main

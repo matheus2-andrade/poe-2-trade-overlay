@@ -17,6 +17,8 @@ export interface GridItem {
   /** Fora da soma: quantidade ilegível, desenho igual ao de outro item, ou gema bruta, que tem o mesmo desenho em todos os níveis. */
   problem?: 'count' | 'item' | 'level'
   best?: boolean
+  /** Com `problem`: o menor valor possível em Exalted, entre os itens que este pode ser. */
+  least?: number
   /** Único ou tábua: o preço é a média da tabela, e o deste depende dos atributos e dos usos. */
   average?: boolean
 }
@@ -107,17 +109,23 @@ export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridRe
       const rect = itemRect(grid, col, row, hit.w, hit.h)
       const item: GridItem = { rect, name: hit.ref.name }
       if (/^(Unique|PrecursorTablets$)/.test(hit.ref.category)) item.average = true
+      const priceOf = (ref: PriceEntry): number => (findPrice(prices.index, ref.name) ?? ref).exalted
       if (hit.unsure) {
+        // Quantidade ilegível conta como 1: o valor é o mínimo.
+        const some = countOf(img, itemRect(grid, col, row), hit.ref.category) ?? 1
+        item.least = some * Math.min(...(hit.like?.length ? hit.like : [hit.ref]).map(priceOf))
         // O nível da lista é só o primeiro dos iguais: sem ler o numeral, o nome não diz um.
         items.push(hit.ref.category === UNCUT ? { ...item, name: gemKind(item.name), problem: 'level' } : { ...item, problem: 'item' })
         continue
       }
       const slot = itemRect(grid, col, row)
       const count = countOf(img, slot, hit.ref.category) ?? nudgedCount(img, slot, grid)
-      if (count === null) item.problem = 'count'
-      else {
+      if (count === null) {
+        item.problem = 'count'
+        item.least = priceOf(hit.ref)
+      } else {
         item.count = count
-        item.exalted = count * (findPrice(prices.index, hit.ref.name) ?? hit.ref).exalted
+        item.exalted = count * priceOf(hit.ref)
         item.divine = item.exalted / prices.divineInExalted
       }
       items.push(item)
@@ -131,6 +139,9 @@ const UNCUT = 'UncutGems'
 
 /** A partir daqui o desenho é de algum item da tabela, mesmo sem dar para dizer qual. */
 const SAME_ART = 0.9
+
+/** Até esta distância da melhor nota, um item ainda pode ser o do espaço. */
+const NEAR_ART = 0.08
 
 /**
  * Número de quatro algarismos, numeral ou enfeite por cima do ícone baixam a nota do item certo
@@ -289,6 +300,8 @@ export function rankAt(
 interface Found {
   /** Parecido demais com outro item para escolher. */
   unsure?: boolean
+  /** Em dúvida: os itens que podem ser este. */
+  like?: PriceEntry[]
   ref: PriceEntry
   w: number
   h: number
@@ -331,7 +344,7 @@ function identify(
       const level = readGemLevel(img, grid.x + (col + 1) * grid.cell, grid.y + (row + 1) * grid.cell, grid.cell / cellFor(1080))
       const ref = uncutOf(gems, level)
       const found = { ref: ref ?? gems[0].ref, w, h, score: gems[0].score }
-      if (!ref) unsure = { ...found, unsure: true }
+      if (!ref) unsure = { ...found, unsure: true, like: gems.filter((g) => g.score > gems[0].score - NEAR_ART).map((g) => g.ref) }
       else if (!best || found.score > best.score) best = found
       continue
     }
@@ -348,7 +361,7 @@ function identify(
         ? sureHit(rankAt(img, grid, col, row, w, h, icons, bg, true, !!frame))
         : undefined)
     if (!hit && ranked[0]?.score >= (frame ? 0.86 : SAME_ART) && ranked[0].score > (unsure?.score ?? 0)) {
-      unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true }
+      unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true, like: ranked.filter((r) => r.score > ranked[0].score - NEAR_ART).map((r) => r.ref) }
     }
     if (hit && (!best || hit.score > best.score)) best = { ref: hit.ref, w, h, score: hit.score }
   }
@@ -374,13 +387,17 @@ export function markBest(report: GridReport): void {
   if (!priced.some((i) => i.average && i.exalted! >= NEAR_BEST * top.exalted!)) top.best = true
 }
 
-/** Aviso embaixo das recompensas quando algum preço falta ou é só uma média. */
+/** Aviso embaixo das recompensas quando algum preço falta, é o mínimo (+) ou só uma média (~). */
 export function rewardNote(report: GridReport, key: string): { title: string; note: string } | null {
   const average = report.items.some((i) => i.average && !i.problem)
   if (isMissing(report)) {
+    if (!report.items.length) return { title: 'Nenhuma recompensa com preço de tabela', note: `Confira com ${key} as que estão sem preço` }
+    const least = report.items.some((i) => i.problem)
+    const doubts = [report.unknownCells ? 'sem preço' : '', least ? 'com +' : '', average ? 'com ~' : ''].filter(Boolean)
+    const list = doubts.length > 1 ? `${doubts.slice(0, -1).join(', ')} ou ${doubts[doubts.length - 1]}` : doubts[0]
     return {
-      title: report.items.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela',
-      note: `${report.items.length ? 'Sem ★: confira' : 'Confira'} com ${key} as que estão sem preço${average ? ' ou com ~' : ''}`
+      title: report.unknownCells ? 'Tem recompensa sem preço de tabela' : 'O + é o valor mínimo: pode valer bem mais',
+      note: `Sem ★: confira com ${key} as que estão ${list}`
     }
   }
   return average ? { title: 'O ~ é só o preço médio do item', note: `Depende dos atributos: confira com ${key}` } : null

@@ -257,6 +257,9 @@ describe('preço por item', () => {
     expect(rewardNote(report, 'Ctrl+D')).toEqual({ title: 'O ~ é só o preço médio do item', note: 'Depende dos atributos: confira com Ctrl+D' })
     expect(rewardNote({ ...report, unknownCells: 2 }, 'Ctrl+D')?.note).toBe('Sem ★: confira com Ctrl+D as que estão sem preço ou com ~')
     expect(rewardNote({ ...report, items: [item(12)] }, 'Ctrl+D')).toBeNull()
+    const doubt = { ...item(0), exalted: undefined, problem: 'item' as const, least: 46 }
+    expect(rewardNote({ ...report, items: [item(12), doubt] }, 'Ctrl+N')).toEqual({ title: 'O + é o valor mínimo: pode valer bem mais', note: 'Sem ★: confira com Ctrl+N as que estão com +' })
+    expect(rewardNote({ ...report, items: [item(12, true), doubt], unknownCells: 1 }, 'Ctrl+N')?.note).toBe('Sem ★: confira com Ctrl+N as que estão sem preço, com + ou com ~')
     expect(rewardNote({ ...report, items: [], unknownCells: 1 }, 'Ctrl+D')?.title).toBe('Nenhuma recompensa com preço de tabela')
   })
 })
@@ -307,7 +310,7 @@ describe('recompensas do Ritual difíceis de distinguir', () => {
   // Todos os presságios e os únicos de 2×3 e 2×4, com os ícones do poe.ninja.
   const sheet = load('icones-ritual.png')
   const list = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'icones-ritual.json'), 'utf8')) as [string, number, string][]
-  const items = list.map(([name, , category]) => ({ id: name, name, category, exalted: 1, divine: 0 }) as PriceEntry)
+  const items = list.map(([name, , category]) => ({ id: name, name, category, exalted: { 'Chaos Orb': 20, 'Greater Chaos Orb': 60, 'Perfect Chaos Orb': 1200 }[name] ?? 1, divine: 0 }) as PriceEntry)
   const icons = new IconMatcher<PriceEntry>(
     list.map(([, aspect], n) => {
       const rgba = new Uint8Array(ICON * ICON * 4)
@@ -339,7 +342,7 @@ describe('recompensas do Ritual difíceis de distinguir', () => {
       expect(at(0, 1)).toMatchObject({ name: 'Omen of Whittling', count: 1 })
       expect(at(0, 3)).toMatchObject({ name: 'The Brass Dome', count: 1, average: true })
       // O selo cobre o lugar do numeral: pode ser o Perfect.
-      expect(at(0, 2)).toMatchObject({ problem: 'item' })
+      expect(at(0, 2)).toMatchObject({ problem: 'item', least: 8 * 20 })
       markBest(report)
       expect(report.items.some((i) => i.best)).toBe(false)
     }

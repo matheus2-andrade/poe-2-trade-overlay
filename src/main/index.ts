@@ -9,7 +9,7 @@ import { parseItemText, stateNote } from '../shared/itemText'
 import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
 import { findPrice } from '../shared/lookup'
-import { gamePrice, inUnit, ratesOf, signedPrice, stackText, totalText, type Rates } from '../shared/money'
+import { atLeast, gamePrice, inUnit, ratesOf, signedPrice, stackText, totalText, type Rates } from '../shared/money'
 import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
@@ -514,8 +514,8 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    // Numa escolha, o que não deu para ler também se resolve com o outro atalho.
-    text: i.problem === 'level' || (i.problem && isRewardGrid(grid)) ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
+    // Numa escolha, o que não deu para ler com certeza mostra pelo menos quanto vale.
+    text: i.problem && i.least !== undefined && isRewardGrid(grid) ? atLeast(i.least, currentRates()) : i.problem === 'level' ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
