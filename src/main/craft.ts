@@ -1,7 +1,7 @@
 import {
   evaluate,
   judgeEssence,
-  MAX_ESSENCES,
+  maxEssences,
   planEssences,
   planOrbs,
   readCraft,
@@ -82,7 +82,7 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
 
   // Sem o preço de hoje não há com o que comparar: não gasta buscas com as essências.
   const all = now === null ? [] : planEssences(craft, essenceTable as unknown as EssenceTable, d.cost)
-  const picked = all.slice(0, MAX_ESSENCES)
+  const picked = all.slice(0, maxEssences(typeof orbs !== 'string'))
   const essences: EssenceResult = { working: true, now, choices: [], skipped: all.length - picked.length }
   for (const [i, p] of picked.entries()) {
     const r = await price(p.features, { kind: 'done', orbs, essences: { ...essences, choices: [...essences.choices] } })

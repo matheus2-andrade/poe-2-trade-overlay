@@ -208,6 +208,9 @@ describe('essências', () => {
     expect(judgeEssence(life, 100, 101).verdict).toBe('unsure')
     expect(judgeEssence(life, 100, null).verdict).toBe('unsure')
     expect(judgeEssence(life, 1, 1e6).verdict).toBe('unsure')
+    // Bom demais para ser verdade: não aprova nem mostra o valor.
+    expect(judgeEssence(life, 4, 5242)).toMatchObject({ verdict: 'unsure', doubtful: true })
+    expect(judgeEssence(life, 100, 200).doubtful).toBe(false)
   })
 
   it('todo tipo de item da tabela de mods tem as suas essências', () => {

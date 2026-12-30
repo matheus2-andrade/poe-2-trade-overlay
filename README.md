@@ -147,7 +147,9 @@ Depois dos orbs vêm as **Essências**, com as mesmas duas respostas:
 - **Mágico:** as menores, comuns e maiores transformam o item em raro e garantem um mod, sem tirar nada. O app avalia a mais forte de cada atributo e só reprova se nem a mais barata dele se paga.
 - **Raro:** as perfeitas e corrompidas garantem um mod, mas tiram outro ao acaso (do mesmo lado, se ele estiver cheio). O valor mostrado é o do melhor caso, com "até", e a etiqueta diz quantos dos mods que podem sair fazem o preço. Servem também no item cheio.
 
-São até 3 essências por item, das mais caras às mais baratas, com uma busca para cada uma. Os mods que elas garantem ficam em `src/shared/essences.json`, tirado do poe2db por `npx tsx scripts/essences.mts`. O app não repete família de mod que o item já tem nem usa essência de nível maior que o do item. Presságios de cristalização e ligas (alloys) ficam de fora.
+Se os anúncios pedirem mais de 5 vezes o que o item vale somado à essência, a etiqueta mostra "preço incerto" no lugar do valor: o mod é garantido, e se o ganho fosse real todos fariam o mesmo.
+
+São até 2 essências por item, ou 3 quando nenhum orb serve, das mais caras às mais baratas, com uma busca para cada uma. Os mods que elas garantem ficam em `src/shared/essences.json`, tirado do poe2db por `npx tsx scripts/essences.mts`. O app não repete família de mod que o item já tem nem usa essência de nível maior que o do item. Presságios de cristalização e ligas (alloys) ficam de fora.
 
 As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 

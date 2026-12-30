@@ -441,8 +441,8 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
   }
 }
 
-/** Quantas essências cabem no limite de buscas do trade, além dos orbs. */
-export const MAX_ESSENCES = 3
+/** Quantas essências cabem no limite de buscas do trade e na etiqueta: menos quando os orbs também entram. */
+export const maxEssences = (withOrbs: boolean): number => (withOrbs ? 2 : 3)
 
 export interface EssencePlan {
   /** A mais forte; se a menor e a comum dão o mesmo mod mais fraco, elas só entram pelo preço. */
@@ -536,14 +536,23 @@ export interface EssenceChoice {
   cost: number
   /** Quanto o item passaria a valer, em Exalted, no melhor caso. null: anúncios de menos. */
   price: number | null
+  /** O preço é alto demais para um mod garantido que qualquer um pode comprar: não dá para mostrar como se fosse certo. */
+  doubtful: boolean
   loses?: EssencePlan['loses']
   verdict: 'no' | 'unsure'
 }
 
+/**
+ * A essência é garantida: se o item pronto valesse tantas vezes o que se gasta nele, todos fariam o mesmo.
+ * Acima disto, os anúncios são de itens bem melhores que o seu. No teste de 30/12, um peitoral de 4 ex "chegava" a 15 div com uma essência de 3 ex.
+ */
+const TOO_GOOD = 5
+
 /** Reprova só quando nem o dobro do ganho, no melhor caso, paga a essência mais barata daquele atributo. */
 export function judgeEssence(p: EssencePlan, now: number | null, price: number | null): EssenceChoice {
   const no = now !== null && price !== null && Math.max(0, price - now) * PRICE_DOUBT <= p.cheapest
-  return { name: p.name, cost: p.cost, price, loses: p.loses, verdict: no ? 'no' : 'unsure' }
+  const doubtful = now !== null && price !== null && price > (now + p.cost) * TOO_GOOD
+  return { name: p.name, cost: p.cost, price, doubtful, loses: p.loses, verdict: no ? 'no' : 'unsure' }
 }
 
 export interface EssenceResult {

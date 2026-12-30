@@ -87,11 +87,12 @@ function Essences({ e, now, names, rates }: { e: EssenceResult; now: number | nu
             {!no && <span className={c.verdict === 'no' ? 'craft-no' : 'craft-unsure'}>{c.verdict === 'no' ? 'não compensa' : 'sem garantia'}</span>}
           </div>
           <small>
-            custa {fmt(c.cost)} · {c.price === null ? 'poucos anúncios' : now !== null && c.price <= now ? 'não aumenta o preço' : `até ${fmt(c.price)}`}
+            custa {fmt(c.cost)} · {c.price === null ? 'poucos anúncios' : c.doubtful ? 'preço incerto' : now !== null && c.price <= now ? 'não aumenta o preço' : `até ${fmt(c.price)}`}
           </small>
           {c.loses && <small>{risk(c.loses)}</small>}
         </div>
       ))}
+      {e.choices.some((c) => c.doubtful) && <div className="popup-sub">Preço incerto: os anúncios com esse mod são de itens bem melhores. Não gaste contando com eles.</div>}
       {e.wait && <div className="popup-sub">Limite de buscas do trade. Aperte de novo em {e.wait}s.</div>}
       {!e.wait && !e.working && e.skipped > 0 && <div className="popup-sub">{e.skipped === 1 ? 'Outra essência serve' : `Outras ${e.skipped} essências servem`} neste item e o app não buscou.</div>}
     </div>
