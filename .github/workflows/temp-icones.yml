@@ -1,0 +1,21 @@
+name: Temp icones
+on:
+  push:
+    branches: [bugfix/temp-icones-ritual]
+permissions:
+  contents: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js && npx electron-vite build
+      - run: |
+          xvfb-run -a npx electron . --no-sandbox --grid-selftest test/fixtures/ritual-inventario-pt.png "$PWD/out.json" || true
+          head -c 600 out.json || true
+          find ~/.config -path '*prices*' -type f | xargs ls -la
+          mkdir dump && find ~/.config -path '*prices*' -type f -exec cp {} dump/ \;
+          git config user.name ci && git config user.email ci@example.com
+          git checkout -b temp/dump-ritual && git add -f dump && git commit -qm "dump temporario" && git push -f origin temp/dump-ritual
