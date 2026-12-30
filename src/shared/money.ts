@@ -52,6 +52,9 @@ export function stackText(exalted: number, rates: Rates): string {
   return v < 0.05 ? '< 0,1 ex' : `${num(v, 1, 1)} ex`
 }
 
+/** Valor mínimo de um item em dúvida: "2 caos+". */
+export const atLeast = (exalted: number, rates: Rates): string => `${stackText(exalted, rates).replace('< ', '')}+`
+
 /** Total de uma aba ou do inventário, com duas casas quando é em Divine. */
 export function totalText(exalted: number, rates: Rates): string {
   const { value: v, unit } = inUnit(exalted, rates)

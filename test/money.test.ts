@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatPrice, gamePrice, inUnit, ratesOf, salePrice, signedPrice, stackText, totalText } from '../src/shared/money'
+import { atLeast, formatPrice, gamePrice, inUnit, ratesOf, salePrice, signedPrice, stackText, totalText } from '../src/shared/money'
 
 // Cotação real de 2026-12-23: 1 Divine ≈ 25 Caos ≈ 301 Exalted.
 const now = { divineInExalted: 300.9, chaosInExalted: 11.918649 }
 
 describe('moeda do valor', () => {
   it('Divine, senão Caos, senão Exalted', () => {
+    expect(atLeast(40, now)).toBe('3,4 caos+')
+    expect(atLeast(0.01, now)).toBe('0,1 ex+')
     expect(stackText(480, now)).toBe('1,60 div')
     expect(stackText(300.9, now)).toBe('1,00 div')
     expect(stackText(290, now)).toBe('24 caos')
