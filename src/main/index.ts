@@ -14,7 +14,7 @@ import { priceCheck } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
-import { markBest, rankAt, rankUncut, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
+import { markBest, rankAt, rankUncut, rewardNote, SHAPES, valueGrid, type GridReport } from '../shared/gridValue'
 import { batchOf, changeMaps, costOf, currencyValue, fillCosts, mapsOf, netOf, summarize, webLink, type MapAction } from '../shared/mapBatch'
 import { endMap, openMap, readDuringMap, readInventory, startMap, type MapLog, type MapRecord } from '../shared/mapSession'
 import { findStashTabs, TABS, type Rect, type TabFit, type TabLayout } from '../shared/stashTab'
@@ -535,10 +535,9 @@ function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   markBest(report)
   const stacks = gridStacks(at, grid, report)
   // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
-  if (stacks.length && !report.unknownCells && !report.items.some((i) => i.problem)) return { stacks }
-  const title = stacks.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela'
-  const note = `Confira com Ctrl+${settings.get().priceKey} as que estão sem preço`
-  return { stacks, summary: { title, note, compact: true, area: below(at, grid), missing: [] } }
+  const warning = rewardNote(report, `Ctrl+${settings.get().priceKey}`)
+  if (!warning) return { stacks }
+  return { stacks, summary: { ...warning, compact: true, area: below(at, grid), missing: [] } }
 }
 
 function inventoryView(at: Place, grid: ItemGrid, report: GridReport, title: string, mapLine?: string): StashView {

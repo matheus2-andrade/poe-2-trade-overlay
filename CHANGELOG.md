@@ -2,6 +2,11 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.42.1
+
+- **Preço médio não ganha mais a estrela.** No Ritual e nos Espólios de Guerra, um único com **~** mostra a média de todos, e o seu pode valer bem menos. Se ele for o mais caro, nenhum item leva a estrela, e uma faixa pede para conferir com Ctrl+D antes de escolher.
+- **Atributos que podem ser negativos.** O Ctrl+D ignorava as resistências da Aposta de Ventor e outros atributos que vão de negativo a positivo. Agora eles entram no preço.
+
 ## 0.42.0
 
 - **Aba do Ritual do baú.** O Ctrl+Shift+D agora mostra o valor de cada pilha e o total da aba do Ritual: os presságios e, no alto, An Audience with the King, Head of the King e Call of the Shadows.
