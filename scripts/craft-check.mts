@@ -1,13 +1,14 @@
 /**
  * Passa itens reais do trade pela avaliação de crafting do app e mostra a conta de cada um.
- * Uso: npx tsx scripts/craft-check.mts <categoria do trade> [preço mínimo em divine] [magic|rare]
+ * Uso: npx tsx scripts/craft-check.mts <categoria do trade> [preço mínimo em divine] [magic|rare|full]
  */
 import { join } from 'node:path'
 import { checkCraft } from '../src/main/craft'
 import { PriceService } from '../src/main/prices/service'
 import { TradeClient } from '../src/main/trade/client'
-import { modClass, readAffixes, type ModTable } from '../src/shared/craft'
+import { modClass, planEssences, readAffixes, readCraft, type EssenceTable, type ModTable } from '../src/shared/craft'
 import table from '../src/shared/craftMods.json'
+import essenceTable from '../src/shared/essences.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildIndex, findPrice } from '../src/shared/lookup'
 import { readMods } from '../src/shared/tradeData'
@@ -28,6 +29,10 @@ for (const n of ['Exalted Orb', 'Greater Exalted Orb', 'Perfect Exalted Orb', 'R
 
 const trade = new TradeClient(join(process.cwd(), '.cache'), fetchFn, () => UA)
 await Promise.all([trade.ensureData('pt'), trade.ensureData('en')])
+const essences = Object.values((essenceTable as unknown as EssenceTable).classes).flat()
+const names = [...new Set(essences.map((e) => e[0]))]
+console.log('ESSÊNCIAS SEM PREÇO', names.filter((n) => cost(n) === null).join(', '), '| SEM NOME EM PORTUGUÊS', names.filter((n) => !trade.portugueseNames?.[n.toLowerCase()]).join(', '))
+console.log('MODS DE ESSÊNCIA SEM STAT NO TRADE', [...new Set(essences.map((e) => e[4]))].filter((t) => !readMods(t.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1').split('\n'), trade.statMatchers('en'), { preferLocal: true }).mods.length).map((t) => t.replace(/[\d.]+/g, '#')).filter((t, i, l) => l.indexOf(t) === i).join(' | '))
 const missing = new Set<string>()
 for (const m of (table as unknown as ModTable).mods) {
   const lines = m[4].replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1').split('\n')
@@ -42,9 +47,9 @@ const toEx = (a: number, c: string): number | null => {
 }
 const query = {
   status: { option: 'securable' },
-  stats: rarity === 'rare' ? [{ type: 'and', filters: [{ id: 'pseudo.pseudo_number_of_empty_affix_mods', value: { min: 1 } }] }] : [],
+  stats: rarity === 'magic' ? [] : [{ type: 'and', filters: [{ id: 'pseudo.pseudo_number_of_affix_mods', value: rarity === 'full' ? { min: 6 } : { max: 5 } }] }],
   filters: {
-    type_filters: { filters: { rarity: { option: rarity }, category: { option: category }, ilvl: { min: 80 } } },
+    type_filters: { filters: { rarity: { option: rarity === 'full' ? 'rare' : rarity }, category: { option: category }, ilvl: { min: 80 } } },
     misc_filters: { filters: { corrupted: { option: 'false' } } },
     trade_filters: { filters: { indexed: { option: '1day' }, price: { min: Number(min), option: 'divine' } } }
   }
@@ -58,6 +63,8 @@ for (const x of [f.result[1], f.result[7]].filter(Boolean)) {
   console.log(`\n== ${item.name} (${item.baseType}) nível ${item.itemLevel} | anunciado por ${x.listing.price.amount} ${x.listing.price.currency} | ${readAffixes(item.lines).map((a) => a.side).join('')}`)
   console.log(item.itemClass, modClass(item), JSON.stringify((trade as any).policy))
   console.log(text.split('--------').slice(-2).join('').replace(/\{[^}]*\}\n/g, ''))
+  const read = readCraft(item, trade.statMatchers('pt'), trade.statMatchers('en'), table as unknown as ModTable)
+  if (typeof read !== 'string') console.log('ESSÊNCIAS QUE SERVEM', planEssences(read, essenceTable as unknown as EssenceTable, cost).map((e) => `${e.name} ${Math.round(e.cost)} ex${e.loses ? ` (${e.loses.matter}/${e.loses.total})` : ''}`).join(', '))
   const t0 = Date.now()
   let searches = 0
   let today = await trade.search(item, league, toEx)

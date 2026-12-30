@@ -265,7 +265,7 @@ section > h2 { margin-bottom: 8px; }
 body.popup-body { background: transparent; overflow: hidden; }
 .popup-place { height: 100vh; display: flex; flex-direction: column; }
 .popup-place.above { justify-content: flex-end; }
-.popup { margin: 6px; line-height: 1.35; background: var(--overlay); border: 1px solid #454952; border-radius: 8px; box-shadow: 0 3px 5px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.popup { flex-shrink: 0; margin: 6px; line-height: 1.35; background: var(--overlay); border: 1px solid #454952; border-radius: 8px; box-shadow: 0 3px 5px rgba(0, 0, 0, 0.55); overflow: hidden; }
 .popup-head { padding: 11px 15px 0; }
 .popup-body-part { padding: 5px 15px 11px; }
 .popup-name { font-size: 16px; font-weight: 650; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -294,7 +294,8 @@ body.popup-body { background: transparent; overflow: hidden; }
 .craft-orb > div { display: flex; justify-content: space-between; gap: 10px; }
 .craft-orb > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .craft-orb > div > :last-child { white-space: nowrap; }
-.craft-orb small { color: var(--dim); font-size: 13px; }
+.craft-orb small { display: block; color: var(--dim); font-size: 13px; }
+.craft-essences { margin-top: 8px; }
 
 /* Sobre a tela do jogo: todas as etiquetas têm o mesmo fundo; só a cor do texto muda com a moeda. */
 .screen { position: fixed; inset: 0; pointer-events: none; font-family: var(--narrow); }

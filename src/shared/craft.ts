@@ -15,6 +15,13 @@ export interface ModTable {
   classes: Record<string, number[]>
 }
 
+/** [essência, troca um mod do raro (senão transforma o mágico em raro), lado, nível, texto em inglês do mod garantido] */
+export type EssenceRow = [name: string, swap: boolean, side: Side, level: number, text: string]
+export interface EssenceTable {
+  date: string
+  classes: Record<string, EssenceRow[]>
+}
+
 /** O jogo deixa 3 prefixos e 3 sufixos num raro; num mágico, 1 de cada. */
 const RARE_SIDE = 3
 /** Um mod de nível baixo não faz o preço de um bom: só conta quem chega a esta parte do melhor que pode sair. */
@@ -82,6 +89,7 @@ export const HIDDEN = /^(Desecrated (Prefix|Suffix)|(Prefixo|Sufixo) Profanado)/
 interface Affix {
   side: Side
   lines: string[]
+  fractured: boolean
 }
 
 /** Os prefixos e sufixos da cópia, pelos cabeçalhos "{ Modificador de Prefixo … }". */
@@ -94,10 +102,10 @@ export function readAffixes(lines: string[]): Affix[] {
       // O nome do afixo entre aspas pode conter qualquer palavra.
       const header = l.replace(/["“”][^"“”]*["“”]/g, '')
       const side = PREFIX.test(header) ? 'p' : SUFFIX.test(header) ? 's' : null
-      current = side && { side, lines: [] }
+      current = side && { side, lines: [], fractured: /fractur|fratur/i.test(header) }
       if (current) out.push(current)
     } else if (current) current.lines.push(l)
-    else if (HIDDEN.test(l)) out.push({ side: PREFIX.test(l) ? 'p' : 's', lines: [] })
+    else if (HIDDEN.test(l)) out.push({ side: PREFIX.test(l) ? 'p' : 's', lines: [], fractured: false })
   }
   return out
 }
@@ -197,8 +205,31 @@ function nameOf(better: Feature[], text: string, own: StatMatcher[]): string {
   return (local ?? text.replace(/\([^)]*\)|\d+(\.\d+)?/g, '#')).split('\n')[0].replace(/\s*\(local\)$/i, '')
 }
 
-/** O que dá para acrescentar a este item, ou por que não dá para avaliar. */
-export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMatcher[], table: ModTable): CraftPlan | BlockReason {
+interface ReadRow {
+  row: ModRow
+  lines: string[]
+  mods: MatchedMod[]
+}
+
+/** O item lido para as contas: o que ele já tem e o que ainda cabe. */
+export interface CraftItem {
+  item: ParsedItem
+  own: StatMatcher[]
+  english: StatMatcher[]
+  rows: ReadRow[]
+  affixes: (Affix & { mods: MatchedMod[]; local: Local })[]
+  open: Record<Side, number>
+  /** Famílias de mods que o item já tem. */
+  taken: Set<string>
+  has: Local['inc']
+  mods: MatchedMod[]
+  before: Map<string, Feature>
+}
+
+const signature = (mods: MatchedMod[]): string => mods.map((m) => statNumber(m.id)).sort().join()
+
+/** Lê o item, ou diz por que não dá para avaliar. */
+export function readCraft(item: ParsedItem, own: StatMatcher[], english: StatMatcher[], table: ModTable): CraftItem | BlockReason {
   if (item.corrupted || item.mirrored || item.sanctified) return 'state'
   if (item.unidentified) return 'unidentified'
   if (item.rarity !== 'Rare' && item.rarity !== 'Magic') return 'rarity'
@@ -209,25 +240,27 @@ export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMat
   if (!affixes.length) return 'headers'
   const used = (side: Side): number => affixes.filter((a) => a.side === side).length
   const open = { p: Math.max(0, RARE_SIDE - used('p')), s: Math.max(0, RARE_SIDE - used('s')) }
-  if (!open.p && !open.s) return 'full'
 
   const opts = readOptions(item)
-  const read = rows.map((r) => {
+  const read = rows.map((r): ReadRow => {
     const lines = rolled(r[4]).split('\n')
     return { row: r, lines, mods: readMods(lines, english, opts).mods }
   })
-  const signature = (mods: MatchedMod[]): string => mods.map((m) => statNumber(m.id)).sort().join()
   // O item não aceita dois mods da mesma família.
   const taken = new Set<string>()
   const has: Local['inc'] = {}
+  const known: CraftItem['affixes'] = []
   for (const a of affixes) {
     const mods = readMods(a.lines, own, opts).mods
+    const entry = { ...a, mods, local: { inc: {}, flat: {} } as Local }
+    known.push(entry)
     const s = signature(mods)
     if (!s) continue
     for (const r of read) if (r.row[1] === a.side && signature(r.mods) === s) taken.add(r.row[0])
     // O texto do item está na língua do jogador; o efeito, só na tabela em inglês. O stat é o mesmo nas duas.
     const twin = read.find((r) => signature(r.mods) === s)
     if (!twin) continue
+    entry.local = localEffect(twin.lines)
     for (const [k, v] of Object.entries(localEffect(twin.lines).inc) as [keyof Local['inc'], number][]) {
       const m = mods[twin.lines.findIndex((l) => localEffect([l]).inc[k] === v)]
       has[k] = (has[k] ?? 0) + (m?.value ?? 0)
@@ -236,17 +269,33 @@ export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMat
 
   const mods = readMods(item.lines, own, opts).mods
   const before = new Map(rareFeatures(item, mods).map((f) => [f.id, f]))
+  return { item, own, english, rows: read, affixes: known, open, taken, has, mods, before }
+}
+
+/** O que ficou melhor e pesa no preço. */
+const improved = (features: Feature[], before: Map<string, Feature>): Feature[] =>
+  features.filter((f) => !f.minor && !f.lowerBetter && (f.value === null ? !before.has(f.id) : f.value > (before.get(f.id)?.value ?? 0)))
+
+const onlyAttributes = (mods: MatchedMod[]): boolean => mods.length > 0 && mods.every((m) => ATTRIBUTES.has(statNumber(m.id)))
+
+/** O que dá para acrescentar a este item com um orb, ou por que não dá para avaliar. */
+export function planCraft(item: ParsedItem, own: StatMatcher[], english: StatMatcher[], table: ModTable): CraftPlan | BlockReason {
+  const c = readCraft(item, own, english, table)
+  return typeof c === 'string' ? c : planOrbs(c)
+}
+
+export function planOrbs({ item, own, rows, open, taken, has, mods, before }: CraftItem): CraftPlan | 'full' | 'useless' {
+  if (!open.p && !open.s) return 'full'
   const pool: Outcome[] = []
   const groups = new Map<string, { label: string; list: { outcome: Outcome; gain: number; features: Feature[] }[] }>()
-  for (const r of read) {
+  for (const r of rows) {
     const [family, side, level, weight, text] = r.row
-    if (!open[side] || level > item.itemLevel || taken.has(family)) continue
+    if (!open[side] || level > item.itemLevel! || taken.has(family)) continue
     const outcome: Outcome = { side, family, level, weight, good: false }
     pool.push(outcome)
-    if (r.mods.length && r.mods.every((m) => ATTRIBUTES.has(statNumber(m.id)))) continue
+    if (onlyAttributes(r.mods)) continue
     const features = rareFeatures(withLocal(item, localEffect(r.lines), has), withMods(mods, r.mods))
-    // O que ficou melhor e pesa no preço.
-    const better = features.filter((f) => !f.minor && !f.lowerBetter && (f.value === null ? !before.has(f.id) : f.value > (before.get(f.id)?.value ?? 0)))
+    const better = improved(features, before)
     if (!better.length) continue
     const main = better[0]
     const key = `${side} ${better.map((f) => f.id).sort().join()}`
@@ -392,6 +441,123 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
   }
 }
 
+/** Quantas essências cabem no limite de buscas do trade, além dos orbs. */
+export const MAX_ESSENCES = 3
+
+export interface EssencePlan {
+  /** A mais forte; se a menor e a comum dão o mesmo mod mais fraco, elas só entram pelo preço. */
+  name: string
+  cost: number
+  /** O preço da mais barata que mexe no mesmo atributo: nem ela pode se pagar para o app reprovar. */
+  cheapest: number
+  features: Feature[]
+  /** Só nas que trocam um mod do raro: quantos dos que podem sair fazem o preço do item. */
+  loses?: { matter: number; total: number }
+}
+
+const negative = (l: Local): Local => {
+  const flip = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, -v])) as T
+  return { inc: flip(l.inc), flat: flip(l.flat) }
+}
+
+/** O item sem um dos afixos dele. */
+function without(c: CraftItem, a: CraftItem['affixes'][number]): { item: ParsedItem; mods: MatchedMod[]; has: Local['inc'] } {
+  const mods = withMods(c.mods, a.mods.map((m) => ({ ...m, value: m.value === null ? null : -m.value }))).filter((m) => !a.mods.some((x) => x.id === m.id) || (m.value ?? 0) > 0)
+  const has = { ...c.has }
+  for (const [k, v] of Object.entries(a.local.inc) as [keyof Local['inc'], number][]) has[k] = Math.max(0, (has[k] ?? 0) - v)
+  return { item: withLocal(c.item, negative(a.local), c.has), mods, has }
+}
+
+/** Sem este afixo o preço muda? O que o app não leu conta como importante. */
+function matters(c: CraftItem, a: CraftItem['affixes'][number]): boolean {
+  if (!a.mods.length) return true
+  if (onlyAttributes(a.mods)) return false
+  const left = without(c, a)
+  const after = new Map(rareFeatures(left.item, left.mods).map((f) => [f.id, f]))
+  return [...c.before.values()].some((f) => !f.minor && (f.value === null ? !after.has(f.id) : (after.get(f.id)?.value ?? 0) < f.value))
+}
+
+/** Aumento em % das defesas da peça: cada peça tem o seu texto, mas é uma família só. */
+const isDefence = (l: Local): boolean => (['ar', 'ev', 'es'] as const).some((k) => l.inc[k])
+
+/**
+ * As essências que podem valorizar o item, das mais caras às mais baratas: as mais caras são as que o mercado mais procura.
+ * As menores, comuns e maiores transformam o mágico em raro sem tirar nada; as perfeitas e corrompidas tiram um mod do raro ao acaso.
+ */
+export function planEssences(c: CraftItem, table: EssenceTable, cost: (name: string) => number | null): EssencePlan[] {
+  const page = modClass(c.item) ?? ''
+  const rows = table.classes[page] ?? table.classes[page.replace(/(_(str|dex|int))+$/, '')] ?? []
+  const swap = c.item.rarity === 'Rare'
+  const opts = readOptions(c.item)
+  const important = new Map(c.affixes.map((a) => [a, swap && matters(c, a)]))
+  const groups = new Map<string, { gain: number; plan: EssencePlan }[]>()
+  for (const [name, swaps, side, level, text] of rows) {
+    const price = cost(name)
+    if (swaps !== swap || price === null || level > c.item.itemLevel!) continue
+    const lines = rolled(text).split('\n')
+    const mods = readMods(lines, c.english, opts).mods
+    const local = localEffect(lines)
+    if (onlyAttributes(mods)) continue
+    // O item não aceita dois mods da mesma família.
+    const s = signature(mods)
+    const family = s && c.rows.find((r) => r.row[1] === side && signature(r.mods) === s)?.row[0]
+    if ((family && c.taken.has(family)) || c.affixes.some((a) => (s && signature(a.mods) === s) || (isDefence(local) && isDefence(a.local) && a.lines.length === 1))) continue
+
+    let base = { item: c.item, mods: c.mods, has: c.has }
+    let loses: EssencePlan['loses']
+    if (swap) {
+      // Com o lado cheio, o mod que sai é dele; senão, qualquer um. O fraturado nunca sai.
+      const out = c.affixes.filter((a) => !a.fractured && (c.open[side] || a.side === side))
+      if (!out.length) continue
+      loses = { matter: out.filter((a) => important.get(a)).length, total: out.length }
+      // O preço é o do melhor caso: sai um mod que não importa. Se todos importam, é um teto que o item não alcança.
+      const spare = out.find((a) => !important.get(a))
+      if (spare) base = without(c, spare)
+    }
+    const features = rareFeatures(withLocal(base.item, local, base.has), withMods(base.mods, mods))
+    const better = improved(features, c.before)
+    if (!better.length) continue
+    const key = `${side} ${better.map((f) => f.id).sort().join()}`
+    const gain = (better[0].value ?? 1) - (c.before.get(better[0].id)?.value ?? 0)
+    groups.set(key, [...(groups.get(key) ?? []), { gain, plan: { name, cost: price, cheapest: price, features, loses } }])
+  }
+  return [...groups.values()]
+    .map((list) => {
+      const top = Math.max(...list.map((x) => x.gain))
+      // Três essências de resistência dão o mesmo ganho: fica a mais barata delas.
+      const best = list.filter((x) => x.gain >= top * 0.99).reduce((a, b) => (b.plan.cost < a.plan.cost ? b : a)).plan
+      return { ...best, cheapest: Math.min(...list.map((x) => x.plan.cost)) }
+    })
+    .sort((a, b) => b.cost - a.cost)
+}
+
+export interface EssenceChoice {
+  name: string
+  cost: number
+  /** Quanto o item passaria a valer, em Exalted, no melhor caso. null: anúncios de menos. */
+  price: number | null
+  loses?: EssencePlan['loses']
+  verdict: 'no' | 'unsure'
+}
+
+/** Reprova só quando nem o dobro do ganho, no melhor caso, paga a essência mais barata daquele atributo. */
+export function judgeEssence(p: EssencePlan, now: number | null, price: number | null): EssenceChoice {
+  const no = now !== null && price !== null && Math.max(0, price - now) * PRICE_DOUBT <= p.cheapest
+  return { name: p.name, cost: p.cost, price, loses: p.loses, verdict: no ? 'no' : 'unsure' }
+}
+
+export interface EssenceResult {
+  /** Ainda buscando preços. */
+  working: boolean
+  /** Quanto o item vale agora, em Exalted. */
+  now: number | null
+  choices: EssenceChoice[]
+  /** Essências que servem no item e ficaram sem busca. */
+  skipped: number
+  /** O limite do trade não deixou terminar. */
+  wait?: number
+}
+
 /** A seção de crafting da etiqueta de preço. */
 export interface CraftSection {
   /** Nomes dos orbs na língua do jogador, pelo nome em inglês. */
@@ -401,5 +567,6 @@ export interface CraftSection {
     | { kind: 'blocked'; reason: BlockReason }
     /** O limite de buscas do trade não deixou terminar. */
     | { kind: 'wait'; seconds: number }
-    | { kind: 'done'; result: CraftResult }
+    /** `orbs`: a conta dos orbs, ou por que eles não servem. */
+    | { kind: 'done'; orbs: CraftResult | 'full' | 'useless'; essences: EssenceResult }
 }

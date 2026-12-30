@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkCraft } from '../src/main/craft'
-import { evaluate, modClass, orbsFor, planCraft, readAffixes, targetsToPrice, type CraftPlan, type ModTable } from '../src/shared/craft'
+import { evaluate, judgeEssence, modClass, orbsFor, planCraft, planEssences, readAffixes, readCraft, targetsToPrice, type CraftPlan, type EssenceTable, type ModTable } from '../src/shared/craft'
 import craftMods from '../src/shared/craftMods.json'
+import essenceData from '../src/shared/essences.json'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, type TradeStatsData } from '../src/shared/tradeData'
 import type { TradeResult } from '../src/shared/types'
@@ -14,6 +15,7 @@ const TEXTS: [number, string, string][] = [
   [4080418644, '# to Strength', '# à Força'],
   [124859000, '#% increased Evasion Rating (Local)', 'Evasão aumentada em #% (Local)'],
   [53045048, '# to Evasion Rating (Local)', '# de evasão (Local)'],
+  [983749596, '#% increased maximum Life', 'Vida máxima aumentada em #%'],
   [1509134228, '#% increased Physical Damage', 'Dano físico aumentado em #%']
 ]
 const stats = (lang: 1 | 2): TradeStatsData => ({
@@ -146,27 +148,117 @@ describe('a conta', () => {
   })
 })
 
+describe('essências', () => {
+  const essences: EssenceTable = {
+    date: 'x',
+    classes: {
+      Rings: [
+        ['Lesser Essence of the Body', false, 'p', 12, '+(30-39) to maximum Life'],
+        ['Greater Essence of the Body', false, 'p', 43, '+(100-119) to maximum Life'],
+        ['Greater Essence of Ruin', false, 's', 44, '+(16-19)% to Chaos Resistance'],
+        ['Greater Essence of the Infinite', false, 's', 44, '+(25-27) to Strength'],
+        ['Perfect Essence of Ruin', true, 's', 57, '+(20-23)% to Chaos Resistance'],
+        ['Perfect Essence of the Body', true, 'p', 57, '+(120-130) to maximum Life']
+      ]
+    }
+  }
+  const costs: Record<string, number> = { 'Lesser Essence of the Body': 1, 'Greater Essence of the Body': 20, 'Greater Essence of Ruin': 5, 'Greater Essence of the Infinite': 1, 'Perfect Essence of Ruin': 50, 'Perfect Essence of the Body': 60 }
+  const of = (item: any, cost = (n: string): number | null => costs[n] ?? null) => {
+    const c = readCraft(item, pt, en, table)
+    if (typeof c === 'string') throw new Error(c)
+    return planEssences(c, essences, cost)
+  }
+  const strength = `${SUF}\n+15(13-16) à Força`
+
+  it('no mágico, garante o mod sem tirar nada e junta as da mesma família', () => {
+    const list = of(ring([fire], '', 82, 'Mágico'))
+    expect(list.map((e) => [e.name, e.cost, e.cheapest, e.loses])).toEqual([
+      ['Greater Essence of the Body', 20, 1, undefined],
+      ['Greater Essence of Ruin', 5, 5, undefined]
+    ])
+    expect(list[0].features.find((f) => f.id.endsWith('life'))!.value).toBe(109)
+  })
+
+  it('no raro, conta quantos dos mods que podem sair fazem o preço', () => {
+    const list = of(ring([`${PRE}\nmod a`, fire, strength]))
+    // Com os dois lados livres sai qualquer um; a Força não faz o preço e o que o app não leu conta como importante.
+    expect(list.map((e) => [e.name, e.loses])).toEqual([
+      ['Perfect Essence of the Body', { matter: 2, total: 3 }],
+      ['Perfect Essence of Ruin', { matter: 2, total: 3 }]
+    ])
+  })
+
+  it('com o lado cheio, sai um mod desse lado; o fraturado fica', () => {
+    const cold = `${SUF}\n+30(26-30)% à resistência a dano de frio`
+    const locked = '{ Modificador de Sufixo Fraturado "x" (Nível: 1) }\n+38(36-40)% à resistência a dano de fogo'
+    const list = of(ring([`${PRE}\nmod a`, locked, cold, strength]))
+    expect(list.find((e) => e.name.endsWith('Ruin'))!.loses).toEqual({ matter: 1, total: 2 })
+    expect(list.find((e) => e.name.endsWith('Body'))!.loses).toEqual({ matter: 2, total: 3 })
+  })
+
+  it('não repete a família que o item já tem, nem passa do nível do item, nem usa essência sem preço', () => {
+    expect(of(ring([FULL_PREFIXES[0], fire])).map((e) => e.name)).toEqual(['Perfect Essence of Ruin'])
+    expect(of(ring([fire], '', 50))).toEqual([])
+    expect(of(ring([fire]), () => null)).toEqual([])
+  })
+
+  it('reprova só quando nem o dobro do ganho paga a mais barata', () => {
+    const [life] = of(ring([fire], '', 82, 'Mágico'))
+    expect(judgeEssence(life, 100, 100).verdict).toBe('no')
+    expect(judgeEssence(life, 100, 101).verdict).toBe('unsure')
+    expect(judgeEssence(life, 100, null).verdict).toBe('unsure')
+    expect(judgeEssence(life, 1, 1e6).verdict).toBe('unsure')
+  })
+
+  it('todo tipo de item da tabela de mods tem as suas essências', () => {
+    const t = essenceData as unknown as EssenceTable
+    // O poe2db não lista essência nenhuma para as garras.
+    for (const c of Object.keys((craftMods as unknown as ModTable).classes).filter((x) => x !== 'Claws')) expect(t.classes[c.replace(/(_(str|dex|int))+$/, '')]?.length, c).toBeGreaterThan(0)
+    expect(Object.values(t.classes).flat().filter((r) => /[<>&]/.test(r[4]))).toEqual([])
+  })
+})
+
 describe('buscas', () => {
   const listing = (suggested: number, rows = 5): TradeResult => ({ kind: 'listings', total: 5, min: suggested, median: suggested, suggested, url: '', rows: Array(rows).fill({ amount: 1, currency: 'ex', exalted: 1 }) })
-  const run = (today: TradeResult, answers: TradeResult[], alive = () => true) => {
+  const run = (today: TradeResult, answers: TradeResult[], alive = () => true, item = ring([...FULL_PREFIXES, fire])) => {
     let n = 0
     const next = async (): Promise<TradeResult> => answers[Math.min(n++, answers.length - 1)]
     const trade = { ensureData: async () => undefined, statMatchers: (l: string) => (l === 'pt' ? pt : en), priceFeatures: next }
-    return checkCraft(ring([...FULL_PREFIXES, fire]), { trade: trade as never, today, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
+    return checkCraft(item, { trade: trade as never, today, league: 'L', toExalted: (a) => a, cost: () => 1, alive, onState: () => undefined, sleep: async () => undefined }).then((state) => ({ state, n }))
   }
 
   it('espera o limite do trade e segue', async () => {
     const { state } = await run(listing(100), [{ kind: 'wait', seconds: 8 }, listing(500)])
-    expect(state).toMatchObject({ kind: 'done', result: { now: 100, verdict: 'unsure' } })
+    expect(state).toMatchObject({ kind: 'done', orbs: { now: 100, verdict: 'unsure' } })
   })
 
   it('sem anúncios nos dois mods mais prováveis, não gasta o resto das buscas', async () => {
-    expect(await run(listing(100), [listing(0, 0)])).toMatchObject({ n: 2, state: { kind: 'done', result: { thin: true, verdict: 'unsure' } } })
+    expect(await run(listing(100), [listing(0, 0)])).toMatchObject({ n: 2, state: { kind: 'done', orbs: { thin: true, verdict: 'unsure' } } })
   })
 
   it('um ou dois anúncios não fazem preço', async () => {
     const { state } = await run(listing(300), [listing(31167, 2)])
-    expect(state).toMatchObject({ kind: 'done', result: { after: [], thin: true } })
+    expect(state).toMatchObject({ kind: 'done', orbs: { after: [], thin: true } })
+  })
+
+  it('com o item cheio, ainda avalia as essências, até três', async () => {
+    const mods = [`${PRE}\nmod a`, `${PRE}\nmod b`, `${PRE}\nmod c`, fire, `${SUF}\nmod d`, `${SUF}\nmod e`]
+    const full = parseItemText(`Classe do Item: Peitorais\nRaridade: Raro\nX\nY\n--------\nEvasão: 240\n--------\nNível do Item: 82\n--------\n${mods.join('\n')}`)!
+    const { state, n } = await run(listing(100), [listing(100)], () => true, full)
+    expect(state).toMatchObject({ kind: 'done', orbs: 'full', essences: { working: false, now: 100 } })
+    const e = (state as any).essences
+    expect(n).toBe(e.choices.length)
+    expect(n).toBeGreaterThan(0)
+    expect(n).toBeLessThanOrEqual(3)
+  })
+
+  it('o limite do trade nas essências não apaga a conta dos orbs', async () => {
+    const magic = ring([fire], '', 82, 'Mágico')
+    const answers = [...Array(20)].map(() => listing(500))
+    const orbs = targetsToPrice(planCraft(magic, pt, en, craftMods as unknown as ModTable) as CraftPlan).length
+    answers[orbs] = { kind: 'wait', seconds: 300 } as never
+    const { state } = await run(listing(100), answers, () => true, magic)
+    expect(state).toMatchObject({ kind: 'done', orbs: { now: 100 }, essences: { choices: [], wait: 300 } })
   })
 
   it('espera longa demais ou etiqueta fechada: para de buscar', async () => {
