@@ -193,11 +193,12 @@ export class TradeClient {
   /** Os atributos que contam no preço e a base do item. Precisa dos dados da língua (ensureData). */
   describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string } {
     if (item.rarity === 'Normal') return { features: baseFeatures(item), unread: 0, baseType: item.name }
-    const { mods, unread } = readMods(item.lines, this.matchers[item.lang] ?? [], readOptions(item))
+    const { mods, unread, fixed } = readMods(item.lines, this.matchers[item.lang] ?? [], readOptions(item))
     const unique = item.rarity === 'Unique'
     return {
       features: unique ? uniqueFeatures(item, mods) : rareFeatures(item, mods),
-      unread: unread.length,
+      // Num único, o mod sem faixa é igual em todos e não muda o preço. Joias e tábuas são a exceção: sorteiam qual mod vem.
+      unread: unique && !item.uses && !/jewel|joia/i.test(item.itemClass) ? unread.length - fixed : unread.length,
       category: unique ? undefined : tradeCategory(item.itemClass),
       baseType: item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
     }
