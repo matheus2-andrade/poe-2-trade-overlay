@@ -2,6 +2,10 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.42.4
+
+- **Valor mínimo no lugar do atalho.** No Ritual e nos Espólios de Guerra, a recompensa que o app não consegue identificar com certeza agora mostra o menor valor que ela pode ter, com um **+** no fim. Dois Chaos Orbs com moldura mostram cerca de **2 caos+**: valem isso se forem comuns, e bem mais se forem Greater ou Perfect. A faixa de baixo lembra qual atalho tira a dúvida.
+
 ## 0.42.3
 
 - **Recompensas com moldura no Ritual.** As que têm moldura dourada e um selo no canto ficavam sem preço, mesmo valendo várias divines, como o Omen of Dextral Annulment e o Omen of Whittling. Agora o app lê o que está por baixo.
