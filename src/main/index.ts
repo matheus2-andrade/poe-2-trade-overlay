@@ -161,7 +161,7 @@ async function showCraft(item: ParsedItem, shown: PopupData, id: number): Promis
   const update = (state: CraftSection['state']): void => {
     popup.update({ ...shown, craft: { names, state } })
     // Cada passo recomeça a contagem: a etiqueta não some no meio da conta nem antes de dar para ler o resultado.
-    popup.keep(state.kind === 'working' ? 25 : seconds)
+    popup.keep(state.kind === 'working' || (state.kind === 'done' && state.essences.working) ? 25 : seconds)
   }
   try {
     const cost = (name: string): number | null => findPrice(currentIndex(), name)?.exalted ?? null

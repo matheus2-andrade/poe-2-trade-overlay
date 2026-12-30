@@ -2,6 +2,13 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.43.0
+
+- **Essências na dica de crafting.** No Ctrl+D de itens raros e mágicos, a seção Crafting agora também diz quanto custa cada essência que serve no item e até quanto ele poderia valer. A resposta continua sendo "não compensa" ou "sem garantia". Para ver, ligue "Mostrar a dica de crafting" nas Configurações.
+- **O risco aparece junto.** As essências perfeitas e corrompidas tiram um mod do item ao acaso. A etiqueta mostra quantos dos mods que podem sair fazem o preço dele.
+- **Itens cheios também.** Com 3 prefixos e 3 sufixos não cabe mais orb, mas o app avalia as essências que trocam um mod.
+- **Etiqueta comprida não sai mais cortada.** Quando há muito a mostrar, ela encolhe até caber.
+
 ## 0.42.4
 
 - **Valor mínimo no lugar do atalho.** No Ritual e nos Espólios de Guerra, a recompensa que o app não consegue identificar com certeza agora mostra o menor valor que ela pode ter, com um **+** no fim. Dois Chaos Orbs com moldura mostram cerca de **2 caos+**: valem isso se forem comuns, e bem mais se forem Greater ou Perfect. A faixa de baixo lembra qual atalho tira a dúvida.

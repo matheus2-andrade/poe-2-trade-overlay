@@ -1,10 +1,10 @@
-import type { BlockReason, CraftResult, CraftSection } from '../../shared/craft'
+import type { BlockReason, CraftResult, CraftSection, EssenceChoice, EssenceResult } from '../../shared/craft'
 import { gamePrice, type Rates } from '../../shared/money'
 
 const BLOCKED: Record<BlockReason, { verdict: string; text?: string; no?: boolean }> = {
   state: { verdict: 'não dá', text: 'Corrompido, espelhado ou santificado: não pode mais ser modificado.', no: true },
-  full: { verdict: 'sem espaço', text: 'Já tem 3 prefixos e 3 sufixos. Trocar mods o app não avalia.', no: true },
-  useless: { verdict: 'não compensa', text: 'Nenhum mod que ainda cabe muda o preço.', no: true },
+  full: { verdict: 'sem espaço', text: 'Já tem 3 prefixos e 3 sufixos.', no: true },
+  useless: { verdict: 'não compensa', text: 'Nenhum mod de orb que ainda cabe muda o preço.', no: true },
   unidentified: { verdict: 'identifique o item' },
   rarity: { verdict: 'só em raros e mágicos' },
   class: { verdict: 'sem dados', text: 'O app não conhece os mods deste tipo de item.' },
@@ -14,10 +14,10 @@ const BLOCKED: Record<BlockReason, { verdict: string; text?: string; no?: boolea
 
 const percent = (p: number): string => (p <= 0 ? 'chance desconhecida' : p < 0.01 ? 'menos de 1%' : `${Math.round(p * 100)}%`)
 
-function Title({ verdict, no }: { verdict: string; no?: boolean }): React.JSX.Element {
+function Title({ name = 'Crafting', verdict, no }: { name?: string; verdict: string; no?: boolean }): React.JSX.Element {
   return (
     <div className="craft-title">
-      <span>Crafting</span>
+      <span>{name}</span>
       <span className={no ? 'craft-no' : 'craft-unsure'}>{verdict}</span>
     </div>
   )
@@ -57,20 +57,62 @@ function Result({ r, names, rates }: { r: CraftResult; names: CraftSection['name
   )
 }
 
-/** Seção da etiqueta de preço: se compensa pôr mais um mod no item. */
+function Blocked({ reason }: { reason: BlockReason }): React.JSX.Element {
+  const { verdict, text, no } = BLOCKED[reason]
+  return (
+    <>
+      <Title verdict={verdict} no={no} />
+      {text && <div className="popup-sub">{text}</div>}
+    </>
+  )
+}
+
+/** O que a troca pode levar embora: a essência não escolhe o mod que sai. */
+const risk = ({ matter, total }: NonNullable<EssenceChoice['loses']>): string =>
+  total === 1
+    ? `Tira o único mod que pode sair${matter ? ', que faz o preço' : ''}`
+    : `Tira 1 mod ao acaso: ${matter === total ? `todos os ${total}` : matter ? `${matter} de ${total}` : `nenhum dos ${total}`} ${matter && matter !== 1 ? 'fazem' : 'faz'} o preço`
+
+function Essences({ e, now, names, rates }: { e: EssenceResult; now: number | null; names: CraftSection['names']; rates: Rates }): React.JSX.Element | null {
+  if (!e.choices.length && !e.working && !e.skipped) return null
+  const fmt = (ex: number): string => gamePrice(ex, rates)
+  const no = e.choices.length > 0 && !e.working && !e.skipped && e.choices.every((c) => c.verdict === 'no')
+  return (
+    <div className="craft-essences">
+      <Title name="Essências" verdict={e.working ? 'calculando…' : no ? 'não compensam' : e.choices.length ? 'sem garantia' : ''} no={no} />
+      {e.choices.map((c) => (
+        <div className="craft-orb" key={c.name}>
+          <div>
+            <span>{names[c.name.toLowerCase()] ?? c.name}</span>
+            {!no && <span className={c.verdict === 'no' ? 'craft-no' : 'craft-unsure'}>{c.verdict === 'no' ? 'não compensa' : 'sem garantia'}</span>}
+          </div>
+          <small>
+            custa {fmt(c.cost)} · {c.price === null ? 'poucos anúncios' : c.doubtful ? 'preço incerto' : now !== null && c.price <= now ? 'não aumenta o preço' : `até ${fmt(c.price)}`}
+          </small>
+          {c.loses && <small>{risk(c.loses)}</small>}
+        </div>
+      ))}
+      {e.choices.some((c) => c.doubtful) && <div className="popup-sub">Preço incerto: os anúncios com esse mod são de itens bem melhores. Não gaste contando com eles.</div>}
+      {e.wait && <div className="popup-sub">Limite de buscas do trade. Aperte de novo em {e.wait}s.</div>}
+      {!e.wait && !e.working && e.skipped > 0 && <div className="popup-sub">{e.skipped === 1 ? 'Outra essência serve' : `Outras ${e.skipped} essências servem`} neste item e o app não buscou.</div>}
+    </div>
+  )
+}
+
+/** Seção da etiqueta de preço: se compensa pôr mais um mod no item, com orb ou com essência. */
 export function CraftBlock({ craft, rates }: { craft: CraftSection; rates: Rates }): React.JSX.Element {
   const s = craft.state
   return (
     <div className="popup-stats craft">
       {s.kind === 'working' && <div className="popup-sub">Calculando o crafting… {s.done + 1} de {s.total}</div>}
       {s.kind === 'wait' && <div className="popup-sub">Crafting: limite de buscas do trade. Aperte de novo em {s.seconds}s.</div>}
-      {s.kind === 'blocked' && (
+      {s.kind === 'blocked' && <Blocked reason={s.reason} />}
+      {s.kind === 'done' && (
         <>
-          <Title verdict={BLOCKED[s.reason].verdict} no={BLOCKED[s.reason].no} />
-          {BLOCKED[s.reason].text && <div className="popup-sub">{BLOCKED[s.reason].text}</div>}
+          {typeof s.orbs === 'string' ? <Blocked reason={s.orbs} /> : <Result r={s.orbs} names={craft.names} rates={rates} />}
+          <Essences e={s.essences} now={s.essences.now} names={craft.names} rates={rates} />
         </>
       )}
-      {s.kind === 'done' && <Result r={s.result} names={craft.names} rates={rates} />}
     </div>
   )
 }

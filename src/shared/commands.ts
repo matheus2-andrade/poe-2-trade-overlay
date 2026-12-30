@@ -43,7 +43,7 @@ export function commandGroups({ priceKey, mapKey, hideKey, quick }: Pick<Setting
           description:
             'Com o mouse sobre o item. Mostra por quanto vender e quanto custam os itens parecidos. No Poço das Almas, com as três opções na tela, mostra quanto o item valeria com cada uma e marca a melhor com ★.',
           more:
-            'Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item e se não compensa. Ela faz até 5 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
+            'Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item, as essências que servem nele e se não compensa. Ela faz até 7 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
         },
         {
           keys: ['Ctrl', 'Alt', priceKey],
