@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.42.2
+
+- **Menos avisos de "mod não reconhecido".** Em itens únicos, o aviso só aparece quando o mod pode mudar o preço. O Navio Naufragado, por exemplo, tem um mod igual em todas as cópias, e o aviso confundia.
+- **Mais atributos de únicos no preço.** Espaços de patuá do Pragmatismo, dano evitado por deflexão do Passo de Atziri, tempo de conjuração do Mandato de Doedre e outros agora entram na comparação.
+- **Custo de mana reduzido.** O app buscava itens com redução igual ou menor que a do seu. Agora busca igual ou maior.
+
 ## 0.42.1
 
 - **Preço médio não ganha mais a estrela.** No Ritual e nos Espólios de Guerra, um único com **~** mostra a média de todos, e o seu pode valer bem menos. Se ele for o mais caro, nenhum item leva a estrela, e uma faixa pede para conferir com Ctrl+D antes de escolher.

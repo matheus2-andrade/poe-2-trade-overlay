@@ -313,6 +313,48 @@ describe('preço final', () => {
     expect(mods.map((m) => [m.value, m.range])).toEqual([[-22, [-40, 40]], [10, [-40, 40]], [-11, [-25, 25]]])
   })
 
+  describe('mods de únicos escritos de outro jeito', () => {
+    const list: TradeStatsData = {
+      result: [
+        {
+          id: 'explicit',
+          label: '',
+          entries: [
+            e('explicit', 554899692, '# espaço de patuá (Global)'),
+            e('explicit', 2624631072, 'Magias têm # segundo ao tempo de conjuração total'),
+            e('explicit', 3552135623, 'Evita #% do dano de ataques defletidos'),
+            e('explicit', 2267564181, 'Requer mais # inimigos para estar cercado'),
+            e('explicit', 474294393, 'Custo de mana das habilidades reduzido em #%'),
+            e('explicit', 2023107756, 'Recupera #% de vida máxima ao matar'),
+            e('explicit', 2424163939, 'Dano físico dos inimigos que atingem você é Sortudo')
+          ]
+        }
+      ]
+    }
+    const own = buildStatMatchers(list, ALL)
+    const read = (cls: string, ...mods: string[]) => {
+      const item = parseItemText(`Classe do Item: ${cls}\nRaridade: Único\nNome\nBase\n--------\n${mods.map((m) => `{ Modificador Único }\n${m}`).join('\n')}`)!
+      return { item, ...readMods(item.lines, own, readOptions(item)) }
+    }
+
+    it('plural, perda e redução', () => {
+      const r = read('Peitorais', '+2(1-3) espaços de patuá', 'Magias têm +0.1(0.1-0.2) segundos ao tempo de conjuração total', '-7(-12--6)% à quantidade de dano evitado por deflexão', 'Requer 4(3-4) inimigos a menos para estar cercado', 'Custo de mana das habilidades aumentado em 10(5-10)%', 'Perde 1% de vida máxima ao matar')
+      expect(r.unread).toEqual([])
+      expect(r.mods.map((m) => m.value)).toEqual([2, 0.1, -7, -4, -10, -1])
+      expect(uniqueFeatures(r.item, r.mods).map((f) => f.lowerBetter)).toEqual([false, false, false, true, false, false])
+    })
+
+    it('custo reduzido: mais é melhor', () => {
+      const r = read('Anéis', 'Custo de mana das habilidades reduzido em 10(5-10)%')
+      expect(uniqueFeatures(r.item, r.mods)[0]).toMatchObject({ value: 10, lowerBetter: false })
+    })
+
+    it('mod igual em todas as cópias não conta como falta (O Navio Naufragado)', () => {
+      const r = read('Peitorais', 'Dano físico dos inimigos que atingem você é Azarado', 'Algo novo aumentado em 7(5-9)%')
+      expect([r.unread.length, r.fixed]).toEqual([2, 1])
+    })
+  })
+
   it('o preço dos melhores é o teto', () => {
     expect(settle(100, 130)).toBe(130)
     expect(settle(100, 80)).toBe(80)

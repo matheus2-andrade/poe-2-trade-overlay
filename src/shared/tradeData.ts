@@ -102,11 +102,21 @@ const NEGATIONS: [RegExp, string][] = [
   [/\breduced\b/i, 'increased'],
   [/\bless\b/i, 'more'],
   [/\bslower\b/i, 'faster'],
-  [/\bmais (?:lent[oa]s?|lentamente|devagar)\b/i, 'mais rápido']
+  [/\bmais (?:lent[oa]s?|lentamente|devagar)\b/i, 'mais rápido'],
+  // O trade também escreve alguns só como redução ("#% reduced Mana Cost of Skills").
+  [/\baumentad([oa]s?)\b/i, 'reduzid$1'],
+  [/\bincreased\b/i, 'reduced'],
+  [/(\d+) fewer\b/i, '$1 additional'],
+  [/^requer (\d+) inimigos a menos\b/i, 'Requer mais $1 inimigos'],
+  [/^perde\b/i, 'ganha'],
+  [/^perde\b/i, 'recupera'],
+  [/^loses?\b/i, 'gain'],
+  [/^loses?\b/i, 'recover']
 ]
 
-/** Mods de tábua que o trade só escreve no singular ("an additional Rare Chest"), e como o jogo escreve com 2 ou mais. */
-const PLURALS: Record<string, string[]> = {
+/** Mods que o jogo escreve de outro jeito. Quase todos são de tábuas, que o trade só escreve no singular ("an additional Rare Chest"). */
+const GAME_TEXTS: Record<string, string[]> = {
+  stat_3552135623: ['#% to amount of Damage Prevented by Deflection', '#% à quantidade de dano evitado por deflexão'],
   stat_231864447: ['Map contains # additional Rare Chests', 'Mapa contém # baús raros adicionais'],
   stat_3963944561: [
     'The first # unearthed Runic Monsters will be Rare Monsters in Map',
@@ -126,12 +136,25 @@ const PLURALS: Record<string, string[]> = {
   ]
 }
 /** Explicação que só existe no texto do trade. */
-const TRADE_NOTE = /\s*\((Gold Piles|Pilhas de ouro)\)$/i
+const TRADE_NOTE = /\s*\((Gold Piles|Pilhas de ouro|Global)\)$/i
+
+/** Singular e plural viram o mesmo texto: o trade escreve "# Charm Slot", e o item, "+2 Charm Slots". */
+const singular = (s: string): string =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/oes\b/g, 'ao')
+    .replace(/([aeou])is\b/g, '$1l')
+    .replace(/([a-z])s\b/g, '$1')
+    .replace(/([aeiou])m\b/g, '$1')
 
 export interface StatMatcher {
   id: string
   group: string
   regex: RegExp
+  /** O mesmo, sem diferença entre singular e plural. */
+  loose: () => RegExp
   /** Como o trade escreve, com # no lugar dos números. */
   text: string
   /** Stat "local" (ex.: precisão de uma arma), marcado com "(Local)" no texto do trade. */
@@ -144,27 +167,33 @@ const LOCAL_SUFFIX = /\s*\((local|Local)\)$/
 
 const NUM = '([+-]?\\d+(?:[.,]\\d+)?)'
 
+const templateRegex = (template: string): RegExp => {
+  const pattern = template
+    .split('#')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join(NUM)
+    .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
+  return new RegExp(`^${pattern}$`, 'i')
+}
+
 /** Transforma "# to maximum Life" numa regex que reconhece "+128 to maximum Life". */
 export function buildStatMatchers(stats: TradeStatsData, groups: string[]): StatMatcher[] {
   const out: StatMatcher[] = []
   for (const g of stats.result) {
     if (!groups.includes(g.id)) continue
-    // O trade repete alguns stats na lista: o plural entra uma vez só.
-    const plurals = new Map(Object.entries(PLURALS).map(([id, texts]) => [`${g.id}.${id}`, texts]))
+    // O trade repete alguns stats na lista: o texto do jogo entra uma vez só.
+    const others = new Map(Object.entries(GAME_TEXTS).map(([id, texts]) => [`${g.id}.${id}`, texts]))
     for (const e of g.entries) {
       if (e.option) continue
       const local = LOCAL_SUFFIX.test(e.text)
       const add = (text: string): void => {
-        const pattern = normLine(text.replace(LOCAL_SUFFIX, '').replace(TRADE_NOTE, ''))
-          .split('#')
-          .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-          .join(NUM)
-          .replace(/\\\+\(\[\+-\]\?/g, '([+-]?') // "+#" no template
-        out.push({ id: e.id, group: g.id, regex: new RegExp(`^${pattern}$`, 'i'), text, local })
+        const plain = normLine(text.replace(LOCAL_SUFFIX, '').replace(TRADE_NOTE, ''))
+        let loose: RegExp | undefined
+        out.push({ id: e.id, group: g.id, regex: templateRegex(plain), loose: () => (loose ??= templateRegex(singular(plain))), text, local })
       }
       add(e.text)
-      for (const text of plurals.get(e.id) ?? []) add(text)
-      plurals.delete(e.id)
+      for (const text of others.get(e.id) ?? []) add(text)
+      others.delete(e.id)
     }
   }
   return out
@@ -177,6 +206,8 @@ export interface MatchedMod {
   value: number | null
   /** Faixa da rolagem, quando a cópia detalhada mostra: "+33(29-33)". */
   range?: [min: number, max: number]
+  /** O trade conta quanto reduz: no custo, mais é melhor. */
+  reduces?: boolean
   /** Mod que age no próprio item (defesa ou dano da peça). */
   local?: boolean
   /** Outros stats com o mesmo texto: só pelo texto não dá para saber qual é o do item. */
@@ -227,9 +258,10 @@ export function matchMods(lines: string[], matchers: StatMatcher[], opts: ReadOp
   return readMods(lines, matchers, opts).mods
 }
 
-/** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. */
-export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): { mods: MatchedMod[]; unread: string[] } {
+/** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. `fixed`: quantos deles não têm faixa de rolagem. */
+export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): { mods: MatchedMod[]; unread: string[]; fixed: number } {
   const out: MatchedMod[] = []
+  let fixed = 0
   const unread: string[] = []
   const byId = new Map<string, MatchedMod>()
   // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
@@ -240,18 +272,22 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOpt
     return { line: normLine(raw.replace(DASH_NOTE, '').replace(RANGE, '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')), ranges }
   }
 
-  const tryLine = (line: string, ranges: [number, number][], groups: string[]): boolean => {
+  const tryLine = (line: string, ranges: [number, number][], groups: string[], loose = false): boolean => {
     const candidates: [string, number][] = [[line, 1]]
     for (const [re, rep] of NEGATIONS) if (re.test(line)) candidates.push([line.replace(re, rep), -1])
     for (const group of groups) {
-      for (const [text, sign] of candidates) {
+      for (const [candidate, sign] of candidates) {
+        const text = loose ? singular(candidate) : candidate
+        const regex = (m: StatMatcher): RegExp => (loose ? m.loose() : m.regex)
         // Mesmo texto pode existir como stat global e local; armas e armaduras usam o local.
-        const hits = matchers.filter((m) => m.group === group && m.regex.test(text))
+        const hits = matchers.filter((m) => m.group === group && regex(m).test(text))
+        // Aproximado, só serve se apontar para um atributo só.
+        if (loose && new Set(hits.map((h) => h.id)).size > 1) continue
         const local = !!opts.preferLocal && (opts.weapon !== false || !hits.some((m) => m.local && WEAPON_LOCAL.has(m.id.slice(m.id.indexOf('.') + 1))))
         hits.sort((a, b) => Number(b.local === local) - Number(a.local === local))
         const m = hits[0]
         if (!m) continue
-        const nums = m.regex.exec(text)!.slice(1).map(toNum).filter((n) => Number.isFinite(n))
+        const nums = regex(m).exec(text)!.slice(1).map(toNum).filter((n) => Number.isFinite(n))
         const value = nums.length ? sign * mean(nums) : null
         let range: [number, number] | undefined
         // Só vale quando cada número do mod tem a sua faixa.
@@ -264,6 +300,7 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOpt
           const mod: MatchedMod = { id: m.id, group, text: line, value }
           if (range) mod.range = range
           if (m.local) mod.local = true
+          if (/\breduced\b|\breduzid/i.test(m.text)) mod.reduces = true
           const same = [...new Set(hits.filter((h) => h.local === m.local && h.id !== m.id).map((h) => h.id))]
           if (same.length) mod.alternatives = same
           byId.set(m.id, mod)
@@ -316,10 +353,14 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOpt
         continue
       }
     }
+    if (tryLine(line, ranges, groups, true)) continue
     // Só os que contam no preço; texto explicativo do jogo vem entre parênteses.
-    if (headerGroup && headerGroup !== 'implicit' && headerGroup !== 'rune' && !line.startsWith('(')) unread.push(line)
+    if (headerGroup && headerGroup !== 'implicit' && headerGroup !== 'rune' && !line.startsWith('(')) {
+      unread.push(line)
+      if (group === 'explicit' && !ranges.length) fixed++
+    }
   }
-  return { mods: out, unread }
+  return { mods: out, unread, fixed }
 }
 
 /** Itens mágicos juntam afixos e base no nome ("Espada Mortuária do Caçador"): acha a base mais longa contida nele. */

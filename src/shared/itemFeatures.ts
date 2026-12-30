@@ -116,6 +116,8 @@ const lowerBetter = (text: string): boolean => {
   const t = fold(text)
   // A névoa do Delírio que demora mais a sumir é a boa.
   if (/dissip/.test(t) && /faster|slower|mais (rapid|lent|devagar)/.test(t)) return true
+  // Precisar de menos inimigos para estar cercado ajuda quem usa esse bônus.
+  if (/cercado|surrounded/.test(t) && /a menos|fewer/.test(t)) return true
   return COSTLY.test(t) && RELATIVE.test(t) && !RECOVER.test(t)
 }
 
@@ -134,7 +136,7 @@ function fromMod(m: MatchedMod): Feature {
     value: m.value,
     range: m.range,
     exact: m.group === 'skill' || m.group === 'enchant' || isStep(m),
-    lowerBetter: lowerBetter(m.text)
+    lowerBetter: !m.reduces && lowerBetter(m.text)
   }
 }
 
