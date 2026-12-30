@@ -2,6 +2,13 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.42.3
+
+- **Recompensas com moldura no Ritual.** As que têm moldura dourada e um selo no canto ficavam sem preço, mesmo valendo várias divines, como o Omen of Dextral Annulment e o Omen of Whittling. Agora o app lê o que está por baixo.
+- **Omen of Dextral Erasure com "?".** O app confundia a cor dele com a de outro presságio. Agora ele aparece com o preço.
+- **A ★ só aparece com tudo avaliado.** No Ritual e nos Espólios de Guerra, se falta o preço de alguma recompensa, ou se um preço médio (**~**) chega perto do maior, nenhuma ganha a estrela, e a faixa pede para conferir com Ctrl+D.
+- **"Ctrl+D" no lugar do "?".** Nas recompensas, o que o app não consegue decidir mostra o atalho que resolve. Um Chaos Orb com moldura é um caso: o selo cobre o numeral que diz se ele é o Perfect.
+
 ## 0.42.2
 
 - **Menos avisos de "mod não reconhecido".** Em itens únicos, o aviso só aparece quando o mod pode mudar o preço. O Navio Naufragado, por exemplo, tem um mod igual em todas as cópias, e o aviso confundia.

@@ -2,7 +2,7 @@
  * Mesma regra da aba de moedas: o que não der para ler com segurança fica fora e é avisado. */
 import { readGemLevel } from './gemLevel'
 import type { IconArea, IconHit, IconMatcher } from './iconMatch'
-import { cellFor, cellLook, itemRect, type CellLook, type ItemGrid } from './itemGrid'
+import { cellFor, cellLook, isFramed, itemRect, type CellLook, type ItemGrid } from './itemGrid'
 import { findPrice } from './lookup'
 import { countPatch, readCount, readTier, type Img, type Rect } from './stashTab'
 import { sureHit, type StashPrices } from './stashValue'
@@ -85,6 +85,12 @@ export function pickTier(hits: IconHit<PriceEntry>[], tier: () => 1 | 2 | 3 | nu
   return hits.filter((h) => TIERED.exec(h.ref.name)?.[1] !== base || h.ref.name === name)
 }
 
+/** O selo da recompensa adiada fica em cima do numeral: não ver nenhum ali não prova que o orbe é o comum. */
+function tierOf(img: Img, slot: Rect, framed: boolean): 1 | 2 | 3 | null {
+  const tier = readTier(img, slot)
+  return framed && tier === 1 ? null : tier
+}
+
 export function valueGrid(img: Img, grid: ItemGrid, prices: StashPrices): GridReport {
   const looks: CellLook[][] = []
   for (let row = 0; row < grid.rows; row++) {
@@ -130,10 +136,12 @@ const SAME_ART = 0.9
  * Número de quatro algarismos, numeral ou enfeite por cima do ícone baixam a nota do item certo
  * para perto de 0,83. Ainda vale quando nenhum outro item chega perto (errados ficam até 0,6).
  */
-function clearHit(hits: IconHit<PriceEntry>[]): IconHit<PriceEntry> | undefined {
+function clearHit(hits: IconHit<PriceEntry>[], framedGear = false): IconHit<PriceEntry> | undefined {
   const [best, ...rest] = hits
   if (!best || best.score < 0.82) return undefined
   const rival = rest.find((h) => h.ref.name !== best.ref.name)
+  // Sem a parte coberta pela moldura todas as notas sobem um pouco, e os engastes cobrem mais um tanto do certo.
+  if (framedGear && best.score >= 0.86 && (!rival || best.score - rival.score > 0.17)) return best
   return !rival || rival.score < 0.65 ? best : undefined
 }
 
@@ -152,11 +160,12 @@ function nudgedHit(
   grid: ItemGrid,
   icons: IconMatcher<PriceEntry>,
   like: PriceEntry,
-  bg?: CellLook['bg']
+  bg?: CellLook['bg'],
+  framed?: IconArea['framed']
 ): IconHit<PriceEntry> | undefined {
   const px = grid.cell / cellFor(1080)
   const corner = grid.kind === 'ritual' ? grid.cell * 0.28 : 0
-  const areaOf = (r: Rect): IconArea => ({ area: r, item: r, bg, aspect: 1, corner })
+  const areaOf = (r: Rect): IconArea => ({ area: r, item: r, bg, aspect: 1, corner, framed })
   let at = rect
   let score = 0
   // Dois passos de um pixel, cada um para o lado que mais melhora.
@@ -169,7 +178,8 @@ function nudgedHit(
     }
     if (at === from) break
   }
-  const hit = sureHit(icons.rank(img, areaOf(at)))
+  const hits = icons.rank(img, areaOf(at))
+  const hit = sureHit(hits) ?? omenByColor(hits, (ref) => icons.colorGap(img, at, ref, framed))
   return hit && !TIERED.test(hit.ref.name) && hit.ref.category !== UNCUT ? hit : undefined
 }
 
@@ -226,7 +236,7 @@ export function pickByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) 
 
 /**
  * Par de presságios com o mesmo desenho e outro brilho (Resurgence e Sinistral Erasure valem 6 e 2.500 ex).
- * Só vale quando o desenho e a cor apontam o mesmo, com folga na cor.
+ * Só vale quando o desenho e a cor apontam o mesmo, com folga na cor. Dos que o desenho já separa sozinho, a cor não precisa.
  */
 export function omenByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) => number): IconHit<PriceEntry> | undefined {
   const isOmen = (h: IconHit<PriceEntry>): boolean => h.ref.name.startsWith('Omen of ')
@@ -234,7 +244,8 @@ export function omenByColor(hits: IconHit<PriceEntry>[], gap: (ref: PriceEntry) 
   if (!best || best.score < 0.86 || !isOmen(best)) return undefined
   const rivals = others.filter((h) => h.ref.name !== best.ref.name && h.score > best.score - 0.2)
   const own = gap(best.ref)
-  return own <= 2 && rivals.every((h) => isOmen(h) && best.score - h.score > 0.02 && own < 0.5 * gap(h.ref)) ? best : undefined
+  const apart = (h: IconHit<PriceEntry>): boolean => !!sureHit([{ ...best, score: Math.max(best.score, 0.9) }, h]) && best.score - h.score > 0.08
+  return own <= 3 && rivals.every((h) => isOmen(h) && (apart(h) || (best.score - h.score > 0.02 && own < 0.5 * gap(h.ref)))) ? best : undefined
 }
 
 /** O jogo desenha algumas recompensas do Ritual em cinza e apagadas. */
@@ -266,12 +277,13 @@ export function rankAt(
   h: number,
   icons: IconMatcher<PriceEntry>,
   bg = cellLook(img, itemRect(grid, col, row)).bg,
-  gray = false
+  gray = false,
+  framed = false
 ): IconHit<PriceEntry>[] {
   const item = itemRect(grid, col, row, w, h)
   const side = Math.max(item.width, item.height)
   const area = { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }
-  return icons.rank(img, { area, item, bg, aspect: w / h, corner: grid.kind === 'ritual' ? grid.cell * 0.28 : 0, gray })
+  return icons.rank(img, { area, item, bg, aspect: w / h, corner: grid.kind === 'ritual' ? grid.cell * 0.28 : 0, gray, framed: framed ? [w, h] : undefined })
 }
 
 interface Found {
@@ -295,8 +307,11 @@ function identify(
   if (!icons) return null
   let best: (Found & { score: number }) | null = null
   let unsure: (Found & { score: number }) | null = null
+  // Do menor para o maior: duas recompensas adiadas encostadas também fecham uma moldura em volta das duas.
+  const frame = grid.kind === 'ritual' ? SHAPES.findLast(([w, h]) => col + w <= grid.cols && row + h <= grid.rows && isFramed(img, grid, col, row, w, h)) : undefined
   for (const [w, h] of SHAPES) {
     if (col + w > grid.cols || row + h > grid.rows) continue
+    if (frame && (w !== frame[0] || h !== frame[1])) continue
     const cells: CellLook[] = []
     let free = true
     for (let y = row; y < row + h; y++)
@@ -306,9 +321,10 @@ function identify(
       }
     // Um item só tem uma cor de fundo.
     const tints = new Set(cells.flatMap((c) => c.tint ?? []))
-    if (!free || tints.size > 1) continue
-    const bg = cells.find((c) => c.bg)?.bg
-    const ranked = rankAt(img, grid, col, row, w, h, icons, bg)
+    if (!free || (tints.size > 1 && !frame)) continue
+    // O dourado da moldura passa por fundo vermelho: vale o azul.
+    const bg = (frame ? cells.find((c) => c.tint === 'blue') : cells.find((c) => c.bg))?.bg
+    const ranked = rankAt(img, grid, col, row, w, h, icons, bg, false, !!frame)
     // O numeral derruba a nota da gema bruta, às vezes até para fora da lista: sem outro item claro, compara sem ele.
     const gems = w === 1 && h === 1 && (ranked[0]?.ref.category === UNCUT || !sureHit(ranked)) ? rankUncut(img, grid, col, row, icons, bg) : []
     if (gems.length) {
@@ -319,19 +335,19 @@ function identify(
       else if (!best || found.score > best.score) best = found
       continue
     }
-    const hits = w === 1 && h === 1 ? pickTier(ranked, () => readTier(img, itemRect(grid, col, row))) : ranked
+    const hits = w === 1 && h === 1 ? pickTier(ranked, () => tierOf(img, itemRect(grid, col, row), !!frame)) : ranked
     const rect = itemRect(grid, col, row, w, h)
-    const gap = (ref: PriceEntry): number => icons.colorGap(img, rect, ref)
+    const gap = (ref: PriceEntry): number => icons.colorGap(img, rect, ref, frame)
     const hit =
       sureHit(hits) ??
-      clearHit(hits) ??
+      clearHit(hits, !!frame && w * h > 1) ??
       pickByColor(hits, gap) ??
       omenByColor(hits, gap) ??
-      (w * h === 1 && ranked[0]?.score >= MIN_NUDGE && hits.length ? nudgedHit(img, rect, grid, icons, ranked[0].ref, bg) : undefined) ??
+      (w * h === 1 && ranked[0]?.score >= MIN_NUDGE && hits.length ? nudgedHit(img, rect, grid, icons, ranked[0].ref, bg, frame) : undefined) ??
       (grid.kind === 'ritual' && w * h > 1 && bg && isGray(img, rect, bg)
-        ? sureHit(rankAt(img, grid, col, row, w, h, icons, bg, true))
+        ? sureHit(rankAt(img, grid, col, row, w, h, icons, bg, true, !!frame))
         : undefined)
-    if (!hit && ranked[0]?.score >= SAME_ART && ranked[0].score > (unsure?.score ?? 0)) {
+    if (!hit && ranked[0]?.score >= (frame ? 0.86 : SAME_ART) && ranked[0].score > (unsure?.score ?? 0)) {
       unsure = { ref: ranked[0].ref, w, h, score: ranked[0].score, unsure: true }
     }
     if (hit && (!best || hit.score > best.score)) best = { ref: hit.ref, w, h, score: hit.score }
@@ -339,25 +355,32 @@ function identify(
   return best ?? unsure
 }
 
+/** Falta o preço de alguma recompensa: não reconhecida, ou com a quantidade ou o tipo em dúvida. */
+const isMissing = (report: GridReport): boolean => report.unknownCells > 0 || !report.items.length || report.items.some((i) => i.problem)
+
+/** Um preço médio até esta parte do maior ainda pode ser o melhor: um único bem rolado passa fácil da média. */
+const NEAR_BEST = 0.5
+
 /**
- * Marca a recompensa mais valiosa, quando há mais de uma com preço. Se ela é um único ou uma tábua, ninguém ganha a estrela:
- * a média pode ser muitas vezes o valor deste (a Aposta de Ventor tem média de 3 caos, e uma comum sai por 8 ex).
+ * Marca a recompensa mais valiosa, quando há mais de uma com preço. Faltando o preço de alguma, ninguém ganha a estrela:
+ * a sem preço pode ser a melhor (um presságio de 3.000 ex já ficou sem etiqueta ao lado de um de 9 ex com ★).
+ * O mesmo se a mais cara, ou uma perto dela, for um único ou uma tábua: a média pode ser muitas vezes o valor deste
+ * (a Aposta de Ventor tem média de 3 caos, e uma comum sai por 8 ex) ou bem menos que ele.
  */
 export function markBest(report: GridReport): void {
   const priced = report.items.filter((i) => i.exalted !== undefined)
-  if (priced.length < 2) return
+  if (priced.length < 2 || isMissing(report)) return
   const top = priced.reduce((a, b) => (b.exalted! > a.exalted! ? b : a))
-  if (!top.average) top.best = true
+  if (!priced.some((i) => i.average && i.exalted! >= NEAR_BEST * top.exalted!)) top.best = true
 }
 
 /** Aviso embaixo das recompensas quando algum preço falta ou é só uma média. */
 export function rewardNote(report: GridReport, key: string): { title: string; note: string } | null {
-  const missing = report.unknownCells > 0 || !report.items.length || report.items.some((i) => i.problem)
   const average = report.items.some((i) => i.average && !i.problem)
-  if (missing) {
+  if (isMissing(report)) {
     return {
       title: report.items.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela',
-      note: `Confira com ${key} as que estão sem preço${average ? ' ou com ~' : ''}`
+      note: `${report.items.length ? 'Sem ★: confira' : 'Confira'} com ${key} as que estão sem preço${average ? ' ou com ~' : ''}`
     }
   }
   return average ? { title: 'O ~ é só o preço médio do item', note: `Depende dos atributos: confira com ${key}` } : null

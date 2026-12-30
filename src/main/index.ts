@@ -514,7 +514,8 @@ const unitPrice = (name: string): number | undefined => findPrice(currentIndex()
 function gridStacks(at: Place, grid: ItemGrid, report: GridReport): StashView['stacks'] {
   return report.items.map((i) => ({
     ...toScreen(at, i.rect),
-    text: i.problem === 'level' ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
+    // Numa escolha, o que não deu para ler também se resolve com o outro atalho.
+    text: i.problem === 'level' || (i.problem && isRewardGrid(grid)) ? `Ctrl+${settings.get().priceKey}` : i.problem ? '?' : `${i.average ? '~' : ''}${stackText(i.exalted!, currentRates())}`,
     ok: !i.problem,
     best: i.best,
     fontSize: (grid.cell / at.scale) * 0.21
@@ -534,7 +535,7 @@ function rewardView(at: Place, img: Shot, grid: ItemGrid, snap: PriceSnapshot): 
   const report = valueGrid(img, grid, stashPrices(snap))
   markBest(report)
   const stacks = gridStacks(at, grid, report)
-  // Sem este aviso a estrela pareceria valer para tudo, e a melhor recompensa pode ser a não reconhecida.
+  // Diz por que não há estrela: a melhor recompensa pode ser a não reconhecida.
   const warning = rewardNote(report, `Ctrl+${settings.get().priceKey}`)
   if (!warning) return { stacks }
   return { stacks, summary: { ...warning, compact: true, area: below(at, grid), missing: [] } }

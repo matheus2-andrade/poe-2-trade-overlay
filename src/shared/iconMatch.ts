@@ -11,8 +11,32 @@ const COUNT_H = 11
 const STEP = 2
 /** Faixa do numeral romano, até o mais largo (XVIII), em pixels do ícone. */
 const NUMERAL = { x: 9, y0: 20, y1: 28 }
-const hidden = (x: number, y: number, numeral: boolean): boolean =>
-  (x < COUNT_W && y < COUNT_H) || (numeral && x >= NUMERAL.x && y >= NUMERAL.y0 && y < NUMERAL.y1)
+/** Moldura de uma recompensa adiada do Ritual e o selo no canto de baixo à direita, em partes de um espaço. */
+const FRAME = 0.11
+const SEAL = 0.41
+
+/** O que cobre o ícone além da quantidade: o numeral ou a moldura de um item de w × h espaços. */
+type Cover = 'numeral' | `${number}x${number}` | undefined
+
+/** Pontos do ícone que não valem na comparação. */
+function maskOf(cover: Cover): (x: number, y: number) => boolean {
+  const count = (x: number, y: number): boolean => x < COUNT_W && y < COUNT_H
+  if (!cover) return count
+  if (cover === 'numeral') return (x, y) => count(x, y) || (x >= NUMERAL.x && y >= NUMERAL.y0 && y < NUMERAL.y1)
+  const [w, h] = cover.split('x').map(Number)
+  const cell = ICON / Math.max(w, h)
+  const [left, top] = [(ICON - w * cell) / 2, (ICON - h * cell) / 2]
+  const [right, bottom] = [ICON - left, ICON - top]
+  const edge = FRAME * cell
+  const seal = SEAL * cell
+  return (x, y) => {
+    const [cx, cy] = [x + 0.5, y + 0.5]
+    if (count(x, y) || (cx > right - seal && cy > bottom - seal)) return true
+    // Fora do item os dois lados são só fundo; a moldura fica logo depois da borda dele.
+    const inside = cx > left && cx < right && cy > top && cy < bottom
+    return inside && (cx < left + edge || cx > right - edge || cy < top + edge || cy > bottom - edge)
+  }
+}
 
 export interface IconTemplate<T> {
   ref: T
@@ -37,6 +61,8 @@ export interface IconArea {
   gray?: boolean
   /** Há um numeral romano por cima do item (o nível da gema bruta): deixa fora da conta a faixa onde ele fica. */
   numeral?: boolean
+  /** Recompensa adiada, com moldura e selo por cima do item: o tamanho dele em espaços. */
+  framed?: [w: number, h: number]
 }
 
 export interface IconHit<T> {
@@ -55,13 +81,14 @@ const NEAR: Variant[] = [0.92, 0.96, 1, 1.04].flatMap((k) => [-1, 0, 1].flatMap(
 const light = (c: ArrayLike<number>): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
 
 /** O ícone como apareceria no espaço (sobre o azul), só nos pontos que valem na comparação. */
-function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean, numeral = false): Float32Array {
+function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean, cover?: Cover): Float32Array {
+  const hidden = maskOf(cover)
   const out: number[] = []
   const icon: Img = { data: rgba, width: ICON, height: ICON, order: 'rgba' }
   const c = (ICON - 1) / 2
   for (let y = 0; y < ICON; y += step) {
     for (let x = 0; x < ICON; x += step) {
-      if (hidden(x, y, numeral)) continue
+      if (hidden(x, y)) continue
       const sx = (x - c - v.dx) / v.k + c
       const sy = (y - c - v.dy) / v.k + c
       const inside = sx >= 0 && sy >= 0 && sx <= ICON - 1 && sy <= ICON - 1
@@ -74,16 +101,20 @@ function vector(rgba: Uint8Array, v: Variant, step: number, gray: boolean, numer
   return normalized(out)
 }
 
+const coverOf = (w: IconArea): Cover => (w.framed ? `${w.framed[0]}x${w.framed[1]}` : w.numeral ? 'numeral' : undefined)
+
 /** Diferença de cor até onde o pixel ainda é fundo (o jogo desenha um relevo leve nele). */
 const BG_NOISE = 14
 
 /** Recorte do espaço no print, no mesmo formato (média de 2×2 amostras). */
-function slotVector(img: Img, { area: slot, item, bg, corner = 0, gray, numeral = false }: IconArea, step: number): Float32Array {
+function slotVector(img: Img, where: IconArea, step: number): Float32Array {
+  const { area: slot, item, bg, corner = 0, gray } = where
+  const hidden = maskOf(coverOf(where))
   const out: number[] = []
   const px = slot.width / ICON
   for (let y = 0; y < ICON; y += step) {
     for (let x = 0; x < ICON; x += step) {
-      if (hidden(x, y, numeral)) continue
+      if (hidden(x, y)) continue
       const sum = [0, 0, 0]
       for (const oy of [0.25, 0.75]) {
         for (const ox of [0.25, 0.75]) {
@@ -128,7 +159,8 @@ export class IconMatcher<T> {
   private readonly coarse: Float32Array[]
   /** O mesmo em cinza, montado só quando aparece o primeiro item apagado. */
   private coarseGray: Float32Array[] | null = null
-  private coarseNumeral: Float32Array[] | null = null
+  /** E sem os pontos cobertos por numeral ou moldura. */
+  private readonly coarseCovered = new Map<Cover, Float32Array[]>()
 
   constructor(private readonly icons: IconTemplate<T>[]) {
     this.coarse = icons.map((i) => vector(i.rgba, EXACT, STEP, false))
@@ -140,10 +172,10 @@ export class IconMatcher<T> {
 
   /** Vetores finos já calculados: o mesmo item costuma aparecer várias vezes. */
   private readonly fine = new Map<string, Float32Array[]>()
-  private fineOf(i: number, gray: boolean, numeral: boolean): Float32Array[] {
-    const key = `${i}${gray}${numeral}`
+  private fineOf(i: number, gray: boolean, cover: Cover): Float32Array[] {
+    const key = `${i}${gray}${cover}`
     let v = this.fine.get(key)
-    if (!v) this.fine.set(key, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1, gray, numeral))))
+    if (!v) this.fine.set(key, (v = NEAR.map((n) => vector(this.icons[i].rgba, n, 1, gray, cover))))
     return v
   }
 
@@ -151,11 +183,11 @@ export class IconMatcher<T> {
   rank(img: Img, slot: Rect | IconArea, keep = 12): IconHit<T>[] {
     const where: IconArea = 'area' in slot ? slot : { area: slot }
     const gray = where.gray ?? false
-    const numeral = where.numeral ?? false
+    const cover = coverOf(where)
     const rough = slotVector(img, where, STEP)
     if (gray) this.coarseGray ??= this.icons.map((i) => vector(i.rgba, EXACT, STEP, true))
-    if (numeral) this.coarseNumeral ??= this.icons.map((i) => vector(i.rgba, EXACT, STEP, false, true))
-    const top = (gray ? this.coarseGray! : numeral ? this.coarseNumeral! : this.coarse)
+    if (cover && !this.coarseCovered.has(cover)) this.coarseCovered.set(cover, this.icons.map((i) => vector(i.rgba, EXACT, STEP, false, cover)))
+    const top = (gray ? this.coarseGray! : cover ? this.coarseCovered.get(cover)! : this.coarse)
       .map((v, i) => ({ i, score: this.fits(i, where.aspect) ? dot(v, rough) : -1 }))
       .filter((c) => c.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -165,7 +197,7 @@ export class IconMatcher<T> {
     const fine = slotVector(img, where, 1)
     return top
       .filter((c) => c.score > top[0].score - 0.25)
-      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i, gray, numeral).map((v) => dot(v, fine))) }))
+      .map(({ i }) => ({ ref: this.icons[i].ref, score: Math.max(...this.fineOf(i, gray, cover).map((v) => dot(v, fine))) }))
       .sort((a, b) => b.score - a.score)
   }
 
@@ -174,14 +206,15 @@ export class IconMatcher<T> {
     const i = this.icons.findIndex((t) => t.ref === ref)
     if (i < 0) return 0
     const seen = slotVector(img, where, 1)
-    return Math.max(...this.fineOf(i, false, false).map((v) => dot(v, seen)))
+    return Math.max(...this.fineOf(i, false, coverOf(where)).map((v) => dot(v, seen)))
   }
 
   /**
    * Diferença entre a cor média do espaço e a do ícone, em graus (0 = mesma cor).
    * Só olha o miolo opaco do desenho, e o brilho não conta.
    */
-  colorGap(img: Img, area: Rect, ref: T): number {
+  colorGap(img: Img, area: Rect, ref: T, framed?: IconArea['framed']): number {
+    const hidden = maskOf(coverOf({ area, framed }))
     const icon = this.icons.find((i) => i.ref === ref)
     if (!icon) return 180
     const seen = [0, 0, 0]
@@ -190,7 +223,7 @@ export class IconMatcher<T> {
     for (let y = 0; y < ICON; y++) {
       for (let x = 0; x < ICON; x++) {
         const o = (y * ICON + x) * 4
-        if ((x < COUNT_W && y < COUNT_H) || icon.rgba[o + 3] < 230) continue
+        if (hidden(x, y) || icon.rgba[o + 3] < 230) continue
         const c = sample(img, area.x + (x + 0.5) * px - 0.5, area.y + (y + 0.5) * px - 0.5)
         for (let i = 0; i < 3; i++) {
           seen[i] += c[i]
