@@ -14,7 +14,7 @@ if (m === 'valores') {
     const l = await s({ stats: [{ type: 'and', filters: [{ id: 'explicit.stat_' + id, value: v }] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } })
     console.log(id, JSON.stringify(v), l[0]?.total, l.slice(0, 4).map((x: any) => x.item.name + ': ' + clean((x.item.explicitMods ?? []).find((e: any) => e.hash?.includes(id))?.description ?? '?')).join(' ; '))
   }
-} else if (m === 'precos') {
+} else if (m.startsWith('precos')) {
   const O = (await import('../old/src/main/trade/client' as string)).TradeClient, op = (await import('../old/src/shared/itemText' as string)).parseItemText
   const f = (cl: any, i: any) => cl.search(i, L, (a: number, x: string) => (R[x] ? a * R[x] : null))
   const o = new O('.cache', ((u: string, i: any) => fetch(u, i)) as never, () => UA)
