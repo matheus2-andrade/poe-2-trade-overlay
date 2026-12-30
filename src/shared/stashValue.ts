@@ -1,6 +1,6 @@
-/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, Expedição, Delirium, aprimoramentos). O que não der para ler ou precificar com
+/* Soma em Divine o que está nas abas especiais do baú (moedas, essências, Abismo, Expedição, Delirium, Ritual, aprimoramentos). O que não der para ler ou precificar com
  * segurança fica fora da soma e é contado à parte: o total nunca inventa quantidade. */
-import type { IconHit, IconMatcher } from './iconMatch'
+import type { IconArea, IconHit, IconMatcher } from './iconMatch'
 import { findPrice } from './lookup'
 import { readSlotCount, slotRect, stateOf, TABS, type Img, type Rect, type TabFit, type TabSlot } from './stashTab'
 import type { PriceEntry } from './types'
@@ -54,6 +54,12 @@ export interface StashPrices {
 const PROBES = 8
 const PROBE_SLACK = 0.06
 
+/** O ícone ocupa um quadrado no meio dos espaços deitados. */
+function iconArea(item: Rect): IconArea {
+  const side = Math.max(item.width, item.height)
+  return { area: { x: item.x + (item.width - side) / 2, y: item.y + (item.height - side) / 2, width: side, height: side }, item }
+}
+
 /**
  * Confere pelos desenhos se a aba é mesmo a que as posições dizem. Outra aba com os espaços nos mesmos
  * lugares cobraria tudo pelo preço errado, e nela os ícones não batem com os itens esperados.
@@ -66,7 +72,7 @@ export function tabHasItems(img: Img, fit: TabFit, icons: IconMatcher<PriceEntry
   let n = 0
   for (let i = 0; i < filled.length; i += step, n++) {
     const slot: TabSlot = filled[Math.floor(i)]
-    const hits = icons.rank(img, slotRect(fit, slot))
+    const hits = icons.rank(img, iconArea(slotRect(fit, slot)))
     const own = hits.find((h) => h.ref.name === slot.item)
     if (own && own.score >= hits[0].score - PROBE_SLACK) ok++
   }
