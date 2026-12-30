@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { pickByColor, markBest, omenByColor, pickTier, rankAt, valueGrid } from '../src/shared/gridValue'
+import { pickByColor, markBest, omenByColor, pickTier, rankAt, rewardNote, valueGrid } from '../src/shared/gridValue'
 import { ICON, IconMatcher, type IconTemplate } from '../src/shared/iconMatch'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../src/shared/itemGrid'
 import { buildIndex } from '../src/shared/lookup'
@@ -224,15 +224,26 @@ describe('preço por item', () => {
     const g = get(grids, 'ritual')
     const report = value(g, [
       icon(g, entry('Presságio', 'Ritual', 30), 2, 7),
-      icon(g, entry('Peitoral', 'UniqueArmours', 80), 1, 0, 2, 3),
+      icon(g, entry('Peitoral', 'UniqueArmours', 20), 1, 0, 2, 3),
       icon(g, entry('Arco', 'UniqueWeapons', 10), 0, 6, 2, 4)
     ])
     markBest(report)
     expect(report.items.map((i) => [i.name, i.best ?? false])).toEqual([
-      ['Peitoral', true],
+      ['Peitoral', false],
       ['Arco', false],
-      ['Presságio', false]
+      ['Presságio', true]
     ])
+  })
+
+  it('Ritual: sem estrela quando o mais caro é só uma média, e com aviso', () => {
+    const item = (exalted: number, average?: boolean) => ({ rect: { x: 0, y: 0, width: 1, height: 1 }, name: 'x', count: 1, exalted, average })
+    const report = { items: [item(40, true), item(12)], exalted: 52, divine: 0.2, unknownCells: 0 }
+    markBest(report)
+    expect(report.items.some((i) => (i as { best?: boolean }).best)).toBe(false)
+    expect(rewardNote(report, 'Ctrl+D')).toEqual({ title: 'O ~ é só o preço médio do item', note: 'Depende dos atributos: confira com Ctrl+D' })
+    expect(rewardNote({ ...report, unknownCells: 2 }, 'Ctrl+D')?.note).toBe('Confira com Ctrl+D as que estão sem preço ou com ~')
+    expect(rewardNote({ ...report, items: [item(12)] }, 'Ctrl+D')).toBeNull()
+    expect(rewardNote({ ...report, items: [], unknownCells: 1 }, 'Ctrl+D')?.title).toBe('Nenhuma recompensa com preço de tabela')
   })
 })
 

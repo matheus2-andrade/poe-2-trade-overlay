@@ -304,6 +304,15 @@ describe('preço final', () => {
     expect(summarize([900, 39000])!.suggested).toBe(900)
   })
 
+  it('lê faixas que vão de negativo a positivo (Aposta de Ventor)', () => {
+    const item = parseItemText('Classe do Item: Anéis\nRaridade: Único\nAposta de Ventor\nAnel de Ouro\n--------\n{ Modificador Único }\n-22(-40-+40)% à resistência a dano de fogo\n{ Modificador Único }\n+10(-40-+40)% à resistência a dano de frio\n{ Modificador Único }\nEvasão reduzida em 11(25--25)%')!
+    const evasion = { id: 'explicit.stat_2106365538', text: 'Evasão aumentada em #%', type: 'explicit' }
+    const list = { result: [{ ...statsPt.result[0], entries: [...statsPt.result[0].entries, evasion] }] }
+    const { mods, unread } = readMods(item.lines, buildStatMatchers(list, ALL), readOptions(item))
+    expect(unread).toEqual([])
+    expect(mods.map((m) => [m.value, m.range])).toEqual([[-22, [-40, 40]], [10, [-40, 40]], [-11, [-25, 25]]])
+  })
+
   it('o preço dos melhores é o teto', () => {
     expect(settle(100, 130)).toBe(130)
     expect(settle(100, 80)).toBe(80)

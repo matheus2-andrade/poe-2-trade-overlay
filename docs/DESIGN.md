@@ -97,7 +97,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - Um preço por item, no canto de baixo à direita dele. A etiqueta nunca passa da largura do item: `StackLabel` diminui a letra.
 - Quando outro atalho resolve o que a leitura de tela não sabe, a etiqueta mostra esse atalho em `--warn` ("Ctrl+D" na gema bruta), no lugar do "?".
 - A melhor opção ganha ★ e contorno, só quando há mais de uma com preço.
-- Quando a melhor não é clara (preços parecidos ou faltando), nenhuma ganha ★, e uma faixa curta diz por quê.
+- Quando a melhor não é clara (preços parecidos, faltando ou só médios, com "~"), nenhuma ganha ★, e uma faixa curta diz por quê.
 - As etiquetas não recebem cliques e somem sozinhas. Nada do app pode aparecer no print que ele mesmo lê.
 
 ## Movimento e teclado

@@ -339,9 +339,26 @@ function identify(
   return best ?? unsure
 }
 
-/** Marca a recompensa mais valiosa, quando há mais de uma com preço. */
+/**
+ * Marca a recompensa mais valiosa, quando há mais de uma com preço. Se ela é um único ou uma tábua, ninguém ganha a estrela:
+ * a média pode ser muitas vezes o valor deste (a Aposta de Ventor tem média de 3 caos, e uma comum sai por 8 ex).
+ */
 export function markBest(report: GridReport): void {
   const priced = report.items.filter((i) => i.exalted !== undefined)
   if (priced.length < 2) return
-  priced.reduce((a, b) => (b.exalted! > a.exalted! ? b : a)).best = true
+  const top = priced.reduce((a, b) => (b.exalted! > a.exalted! ? b : a))
+  if (!top.average) top.best = true
+}
+
+/** Aviso embaixo das recompensas quando algum preço falta ou é só uma média. */
+export function rewardNote(report: GridReport, key: string): { title: string; note: string } | null {
+  const missing = report.unknownCells > 0 || !report.items.length || report.items.some((i) => i.problem)
+  const average = report.items.some((i) => i.average && !i.problem)
+  if (missing) {
+    return {
+      title: report.items.length ? 'Tem recompensa sem preço de tabela' : 'Nenhuma recompensa com preço de tabela',
+      note: `Confira com ${key} as que estão sem preço${average ? ' ou com ~' : ''}`
+    }
+  }
+  return average ? { title: 'O ~ é só o preço médio do item', note: `Depende dos atributos: confira com ${key}` } : null
 }
