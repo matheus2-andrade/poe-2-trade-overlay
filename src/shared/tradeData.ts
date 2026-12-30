@@ -207,7 +207,7 @@ const FALLBACK: Record<string, string[]> = { desecrated: ['explicit'], fractured
 /** Na cópia detalhada, os mods sem número terminam com um aviso: "Grants Greater Arcana Affinity — Unscalable Value". */
 const DASH_NOTE = /\s+[—–]\s.*$/
 const GRANTS_SKILL = /^(Grants Skill|Concede Habilidade):/i
-const RANGE = /\((-?\d+(?:[.,]\d+)?)-(-?\d+(?:[.,]\d+)?)\)/g
+const RANGE = /\(([+-]?\d+(?:[.,]\d+)?)-([+-]?\d+(?:[.,]\d+)?)\)/g
 const toNum = (s: string): number => parseFloat(s.replace(',', '.'))
 const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length
 
