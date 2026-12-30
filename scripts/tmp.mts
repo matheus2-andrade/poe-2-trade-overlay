@@ -9,49 +9,20 @@ const c: any = new TradeClient('.cache', ((u: string, i: any) => fetch(u, i)) as
 await c.ensureData(en ? 'en' : 'pt')
 const ms = c.matchers[en ? 'en' : 'pt']
 const s = async (query: any) => { await sleep(6000); const b: any = await (await fetch(`${api}/search/poe2/${encodeURIComponent(L)}`, { method: 'POST', headers: H, body: JSON.stringify({ query: { status: { option: 'securable' }, ...query }, sort: { price: 'asc' } }) })).json(); if (!b.result?.length) { console.log('vazio', b.total, b.error?.message); return [] } const g: any = await (await fetch(`${api}/fetch/${b.result.slice(0, 10).join(',')}?query=${b.id}`, { headers: H })).json(); return (g.result ?? []).filter(Boolean).map((x: any) => ({ ...x, total: b.total })) }
-if (m === 'item') {
-  const T = `Classe do Item: Peitorais
-Raridade: Único
-O Navio Naufragado
-Armadura do Cavaleiro
---------
-Armadura: 519 (augmented)
-Evasão: 468 (augmented)
---------
-Requer: Nível 45, 41 For, 41 Des
---------
-Encaixes: S S 
---------
-Nível do Item: 81
---------
-Armadura, evasão e escudo de energia aumentados em 18% (rune)
-+40 de mana máximo (rune)
---------
-{ Modificador Único — Armadura, Evasão }
-Armadura e evasão aumentadas em 148(120-180)%
-{ Modificador Único — Vida }
-+108(80-120) de vida máxima
-{ Modificador Único — Vida }
-Recuperação de vida reduzida em 30%
-{ Modificador Único }
-33% de chance de evitar projéteis
-{ Modificador Único — Dano, Físico }
-Dano físico dos inimigos que atingem você é Azarado
-{ Modificador Único — Armadura, Evasão }
-Converte toda a armadura em evasão — Valor não escalável
---------
-"O que estão olhando? Estamos
-sendo atacados! Para os postos!"
-- Capitão Sventura, o Azarado`
-  const i = parseItemText(T)!, r = readMods(i.lines, ms, readOptions(i))
-  console.log('NÃO LIDOS', r.unread); for (const x of r.mods) console.log('LIDO', x.id, x.value, x.text)
-  const p: any = await c.search(i, L, (a: number, x: string) => (R[x] ? a * R[x] : null)); console.log('PREÇO', p.suggested, p.min, p.median, p.total, p.compared?.basis)
-  for (const x of ms.filter((q: any) => /azarad|(converte|conversão).*armadura|armadura.*(convert|evasão)/i.test(q.text))) console.log('LISTA', x.id, JSON.stringify(x.text))
-  for (const h of ['br', 'www']) { const d: any = await (await fetch(`https://${h}.pathofexile.com/api/trade2/data/stats`, { headers: H })).json(); for (const g of d.result) for (const e of g.entries) if (/2424163939/.test(e.id) || /(unlucky|azarad)/i.test(e.text)) console.log('BRUTO', h, e.id, JSON.stringify(e.text)) }
-  console.log('AVISO', c.describe(i).unread)
-  for (const [n, f] of [['sem o mod', []], ['com o mod', [{ id: 'explicit.stat_2424163939' }]]] as any) { const q = await s({ name: i.name, type: i.baseType, stats: [{ type: 'and', filters: f }] }); console.log(n, q[0]?.total) }
-  const l = await s({ name: i.name, type: i.baseType })
-  for (const x of l.slice(0, 5)) console.log(x.total, x.listing.price.amount, x.listing.price.currency, JSON.stringify(x.item.explicitMods.map((e: any) => [e.hash, e.description])))
+if (m === 'valores') {
+  for (const [id, a, b, cat] of [['3552135623', -10, -7, 'armour'], ['2267564181', -4, -3, 'armour'], ['474294393', -10, 10, 'accessory']] as any) for (const v of [{ max: a }, { min: b }]) {
+    const l = await s({ stats: [{ type: 'and', filters: [{ id: 'explicit.stat_' + id, value: v }] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } })
+    console.log(id, JSON.stringify(v), l[0]?.total, l.slice(0, 4).map((x: any) => x.item.name + ': ' + clean((x.item.explicitMods ?? []).find((e: any) => e.hash?.includes(id))?.description ?? '?')).join(' ; '))
+  }
+} else if (m === 'precos') {
+  const O = (await import('../old/src/main/trade/client' as string)).TradeClient, op = (await import('../old/src/shared/itemText' as string)).parseItemText
+  const f = (cl: any, i: any) => cl.search(i, L, (a: number, x: string) => (R[x] ? a * R[x] : null))
+  const o = new O('.cache', ((u: string, i: any) => fetch(u, i)) as never, () => UA)
+  for (const name of [['Pragmatismo', 2], ['Passo de Atziri', 1]] as any) {
+    const x = (await s({ name: name[0], stats: [{ type: 'and', filters: [] }], filters: { trade_filters: { filters: { price: { min: name[1], option: 'divine' } } } } }))[0]; if (!x) continue
+    const t = ptText(x.item); console.log('==', name[0], 'pedem', x.listing.price.amount, x.listing.price.currency)
+    for (const [n, cl, p] of [['ANTES', o, op], ['AGORA', c, parseItemText]] as any) { await sleep(11000); const r = await f(cl, p(t)); console.log(n, r.suggested, r.compared?.basis, r.total, 'avisa', r.compared?.unread, r.compared?.features.map((q: any) => q.label).join(' / ')) }
+  }
 } else {
   const cats: any = { br1: ['armour.chest', 'armour.helmet', 'armour.gloves', 'armour.boots'], br2: ['accessory.ring', 'accessory.amulet', 'accessory.belt', 'jewel'], br3: ['weapon.onemelee', 'weapon.twomelee', 'weapon.caster', 'armour.shield'], en1: ['armour.chest', 'armour.helmet', 'accessory.ring', 'accessory.amulet'], en3: ['armour.gloves', 'armour.boots', 'accessory.belt', 'weapon.caster'], en2: ['weapon.onemelee', 'weapon.twomelee', 'armour.shield', 'jewel'] }
   const seen = new Set<string>(); let n = 0, bad = 0

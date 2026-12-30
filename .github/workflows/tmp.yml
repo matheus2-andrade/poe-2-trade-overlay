@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        s: [item, br1, br2, br3, en1, en2, en3]
+        s: [valores, precos, br1, en1, en3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

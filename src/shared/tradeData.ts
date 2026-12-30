@@ -103,14 +103,20 @@ const NEGATIONS: [RegExp, string][] = [
   [/\bless\b/i, 'more'],
   [/\bslower\b/i, 'faster'],
   [/\bmais (?:lent[oa]s?|lentamente|devagar)\b/i, 'mais rápido'],
+  // O trade também escreve alguns só como redução ("#% reduced Mana Cost of Skills").
+  [/\baumentad([oa]s?)\b/i, 'reduzid$1'],
+  [/\bincreased\b/i, 'reduced'],
+  [/(\d+) fewer\b/i, '$1 additional'],
+  [/^requer (\d+) inimigos a menos\b/i, 'Requer mais $1 inimigos'],
   [/^perde\b/i, 'ganha'],
   [/^perde\b/i, 'recupera'],
   [/^loses?\b/i, 'gain'],
   [/^loses?\b/i, 'recover']
 ]
 
-/** Mods de tábua que o trade só escreve no singular ("an additional Rare Chest"), e como o jogo escreve com 2 ou mais. */
-const PLURALS: Record<string, string[]> = {
+/** Mods que o jogo escreve de outro jeito. Quase todos são de tábuas, que o trade só escreve no singular ("an additional Rare Chest"). */
+const GAME_TEXTS: Record<string, string[]> = {
+  stat_3552135623: ['#% to amount of Damage Prevented by Deflection', '#% à quantidade de dano evitado por deflexão'],
   stat_231864447: ['Map contains # additional Rare Chests', 'Mapa contém # baús raros adicionais'],
   stat_3963944561: [
     'The first # unearthed Runic Monsters will be Rare Monsters in Map',
@@ -175,8 +181,8 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
   const out: StatMatcher[] = []
   for (const g of stats.result) {
     if (!groups.includes(g.id)) continue
-    // O trade repete alguns stats na lista: o plural entra uma vez só.
-    const plurals = new Map(Object.entries(PLURALS).map(([id, texts]) => [`${g.id}.${id}`, texts]))
+    // O trade repete alguns stats na lista: o texto do jogo entra uma vez só.
+    const others = new Map(Object.entries(GAME_TEXTS).map(([id, texts]) => [`${g.id}.${id}`, texts]))
     for (const e of g.entries) {
       if (e.option) continue
       const local = LOCAL_SUFFIX.test(e.text)
@@ -186,8 +192,8 @@ export function buildStatMatchers(stats: TradeStatsData, groups: string[]): Stat
         out.push({ id: e.id, group: g.id, regex: templateRegex(plain), loose: () => (loose ??= templateRegex(singular(plain))), text, local })
       }
       add(e.text)
-      for (const text of plurals.get(e.id) ?? []) add(text)
-      plurals.delete(e.id)
+      for (const text of others.get(e.id) ?? []) add(text)
+      others.delete(e.id)
     }
   }
   return out
@@ -200,6 +206,8 @@ export interface MatchedMod {
   value: number | null
   /** Faixa da rolagem, quando a cópia detalhada mostra: "+33(29-33)". */
   range?: [min: number, max: number]
+  /** O trade conta quanto reduz: no custo, mais é melhor. */
+  reduces?: boolean
   /** Mod que age no próprio item (defesa ou dano da peça). */
   local?: boolean
   /** Outros stats com o mesmo texto: só pelo texto não dá para saber qual é o do item. */
@@ -292,6 +300,7 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOpt
           const mod: MatchedMod = { id: m.id, group, text: line, value }
           if (range) mod.range = range
           if (m.local) mod.local = true
+          if (/\breduced\b|\breduzid/i.test(m.text)) mod.reduces = true
           const same = [...new Set(hits.filter((h) => h.local === m.local && h.id !== m.id).map((h) => h.id))]
           if (same.length) mod.alternatives = same
           byId.set(m.id, mod)
