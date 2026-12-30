@@ -68,7 +68,7 @@ export function SettingsPage({ settings, leagues, save }: Props): React.JSX.Elem
           <Row label="Contato para o poe.ninja" help="Opcional. Vai junto nos pedidos de preço, como o site pede.">
             {(id) => <Field id={id} placeholder="ex.: seu Discord ou e-mail" value={settings.contact} commit={(v) => save({ contact: v })} />}
           </Row>
-          <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos: diz quando não compensa pôr mais um mod. Ligada, faz até 5 buscas a mais no trade por item.`}>
+          <Row label="Mostrar a dica de crafting" help={`Seção do Ctrl+${settings.priceKey} em itens raros e mágicos: diz quando não compensa pôr mais um mod, com orb ou essência. Ligada, faz até 8 buscas a mais no trade por item.`}>
             {(id) => <input id={id} type="checkbox" checked={settings.showCraft} onChange={(e) => void save({ showCraft: e.target.checked })} />}
           </Row>
         </div>

@@ -140,7 +140,14 @@ Nos raros e mágicos, a etiqueta do **Ctrl+D** ganha uma seção **Crafting** lo
 - **Não compensa:** nem na conta otimista o ganho paga o orb. A conta otimista dobra o ganho e trata qualquer mod útil como bom, porque o preço dos raros costuma sair abaixo do real.
 - **Sem garantia:** todo o resto. O app nunca diz que vale a pena, porque o preço do item pronto ainda erra demais para isso.
 
-O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods, essências, dessecração e itens brancos.
+O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods com orbs, dessecração e itens brancos.
+
+Depois dos orbs vêm as **Essências**, com as mesmas duas respostas:
+
+- **Mágico:** as menores, comuns e maiores transformam o item em raro e garantem um mod, sem tirar nada. O app avalia a mais forte de cada atributo e só reprova se nem a mais barata dele se paga.
+- **Raro:** as perfeitas e corrompidas garantem um mod, mas tiram outro ao acaso (do mesmo lado, se ele estiver cheio). O valor mostrado é o do melhor caso, com "até", e a etiqueta diz quantos dos mods que podem sair fazem o preço. Servem também no item cheio.
+
+São até 3 essências por item, das mais caras às mais baratas, com uma busca para cada uma. Os mods que elas garantem ficam em `src/shared/essences.json`, tirado do poe2db por `npx tsx scripts/essences.mts`. O app não repete família de mod que o item já tem nem usa essência de nível maior que o do item. Presságios de cristalização e ligas (alloys) ficam de fora.
 
 As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
