@@ -1,0 +1,22 @@
+name: tmp
+on:
+  push:
+    branches: [feature/tmp-medidas-3]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        s: [b0, b1, b2, b3, b4, b5, b6, b7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: old }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts >/dev/null 2>&1
+      - name: go
+        run: |
+          echo "START npx"
+          npx tsx scripts/tmp.mts ${{ matrix.s }}
