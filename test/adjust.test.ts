@@ -55,6 +55,10 @@ describe('janela ajustável', () => {
     expect(q.query.stats[0]).toMatchObject({ type: 'count', value: { min: 3 } })
   })
 
+  it('o que o site recusou vem desmarcado', () => {
+    expect(adjustRows(ring, features, 0, ['explicit.mana']).map((r) => r.on)).toEqual([true, true, true, true, false, false])
+  })
+
   it('não marca mais atributos do que o site aceita', () => {
     const many = Array.from({ length: 15 }, (_, i): Feature => ({ id: `s${i}`, kind: 'stat', label: '', value: 1 }))
     expect(adjustRows(ring, many).filter((r) => r.on)).toHaveLength(MAX_FILTERS)

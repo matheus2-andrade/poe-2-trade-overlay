@@ -47,6 +47,8 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
   if (typeof craft === 'string') return { kind: 'blocked', reason: craft }
   const plan = planOrbs(craft)
   const now = trusted(d.today)
+  // O preço de hoje e o de depois têm de sair da mesma comparação.
+  const sameBase = d.today.kind === 'listings' && !!d.today.compared?.base?.used
 
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   let waited = 0
@@ -55,7 +57,7 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
     for (;;) {
       if (!d.alive()) return 'gone'
       d.onState(working)
-      const r = await d.trade.priceFeatures(item, features, d.league, d.toExalted)
+      const r = await d.trade.priceFeatures(item, features, d.league, d.toExalted, sameBase)
       if (r.kind !== 'wait') return { exalted: trusted(r) }
       if (waited + r.seconds > MAX_WAIT_SECONDS) return { wait: r.seconds }
       waited += r.seconds

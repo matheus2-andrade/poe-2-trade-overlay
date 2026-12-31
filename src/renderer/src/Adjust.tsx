@@ -73,6 +73,7 @@ function Panel({ data, hidden }: { data: AdjustData; hidden: boolean }): React.J
       if (s.rows && !touched.current) {
         setRows(s.rows.map((r) => ({ on: r.on, min: text(r.min), max: text(r.max) })))
         setOneMissing(!!s.oneMissing)
+        setSameBase(!!s.sameBase)
       }
       setResult(s.result)
       setBusy(false)
@@ -227,6 +228,7 @@ function Result({ r, rates }: { r: AdjustResult; rates: Rates }): React.JSX.Elem
     <>
       <div className="adjust-summary">
         {r.suggested !== null && <span className="popup-sell">Venda sugerida <b><Price text={salePrice(r.suggested, rates)} /></b>{loosened ? ' no mínimo' : ''}</span>}
+        {!!r.compared?.dropped?.length && <span className="popup-sub">O site não aceita tantos atributos de uma vez: os desmarcados ficaram de fora.</span>}
         {loosened && <span className="popup-sub">Havia poucos anúncios iguais ou melhores: a busca aceitou itens piores que o seu.</span>}
         <span className="popup-sub">
           {r.total.toLocaleString('pt-BR')} {r.total === 1 ? 'anúncio' : 'anúncios'}

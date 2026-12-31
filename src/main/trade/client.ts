@@ -8,7 +8,7 @@ import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs
 import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, orient, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
 import craftTable from '../../shared/craftMods.json'
 import type { ModTable } from '../../shared/craft'
-import { buildFeatureQuery, buildTradeQuery, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, isTooComplex, lighten, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -27,6 +27,7 @@ export const isCompared = (item: ParsedItem): boolean =>
 
 /** Raros e mágicos de equipamento: os únicos têm os mesmos atributos em todos os anúncios. */
 const isUpgradable = (item: ParsedItem): boolean => (item.rarity === 'Rare' || item.rarity === 'Magic') && !item.unidentified && !!tradeCategory(item.itemClass)
+const TOO_COMPLEX = 'são atributos demais para o site. Desmarque alguns.'
 /** Tipo da exigência de nível de personagem nos anúncios. */
 const LEVEL_REQUIREMENT = 62
 
@@ -210,13 +211,13 @@ export class TradeClient {
   }
 
   /** Preço dos itens iguais ou melhores que um conjunto de atributos: uma comparação só, sem afrouxar nem usar o limite todo do trade. */
-  async priceFeatures(item: ParsedItem, features: Feature[], league: string, toExalted: ToExalted): Promise<TradeResult> {
-    return this.priceStep(item, rareSteps(features)[0], league, toExalted, SPARE_SHARE)
+  async priceFeatures(item: ParsedItem, features: Feature[], league: string, toExalted: ToExalted, sameBase = false): Promise<TradeResult> {
+    return this.priceStep(item, { ...rareSteps(features)[0], sameBase }, league, toExalted, SPARE_SHARE)
   }
 
   /** Preço dos itens que passam numa comparação escolhida por quem chama. `share`: parte do limite do trade que ela pode usar. */
   async priceStep(item: ParsedItem, step: Step, league: string, toExalted: ToExalted, share = 1): Promise<TradeResult> {
-    const category = tradeCategory(item.itemClass)
+    const category = step.sameBase && item.baseType ? undefined : tradeCategory(item.itemClass)
     const query = (recent: boolean): Record<string, unknown> => buildFeatureQuery(item, step.features, { ...step, category, baseType: item.baseType, recent })
     const key = JSON.stringify([league, item.lang, query(false)])
     const known = this.cached(key, false)
@@ -246,6 +247,7 @@ export class TradeClient {
     const wait = this.waitSeconds()
     if (wait > 0) return { kind: 'wait', seconds: wait }
     const r = isCompared(item) ? await this.cheapest(item, league, query, toExalted) : await this.runSearch(item, league, query(false), toExalted)
+    if (r.kind === 'error' && isTooComplex(r.message)) return { kind: 'error', message: TOO_COMPLEX }
     this.keep(key, r)
     return r
   }
@@ -292,7 +294,7 @@ export class TradeClient {
         oneMissing = true
       }
     }
-    if (found.kind === 'error' && /too complex|complex[ao]/i.test(found.message)) return { kind: 'error', message: 'são atributos demais para o site. Desmarque alguns.' }
+    if (found.kind === 'error' && isTooComplex(found.message)) return { kind: 'error', message: TOO_COMPLEX }
     if (found.kind !== 'found') return found
 
     const { mods } = readMods(item.lines, this.statMatchers(item.lang), readOptions(item))
@@ -348,23 +350,34 @@ export class TradeClient {
   private async compare(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
     const { features, unread, ...base } = this.describe(item)
     if (item.rarity !== 'Unique' && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
-    const run = (fs: Feature[], opts: { slack: Slack; missing?: number }): Promise<TradeResult> =>
-      this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, recent }), toExalted)
+    const run = (fs: Feature[], opts: { slack: Slack; missing?: number; sameBase?: boolean }): Promise<TradeResult> =>
+      this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, ...(opts.sameBase ? { category: undefined } : {}), recent }), toExalted)
 
     const steps = stepsFor(item, features)
+    /** O que sobrou de cada comparação que o trade recusou inteira. */
+    const lighter = new Map<number, Feature[]>()
+    let sameBase: Listings | null = null
     let better: Listings | null = null
     let last: { r: Listings; i: number } | null = null
     for (const [i, step] of steps.entries()) {
+      if (step.sameBase && !base.baseType) continue
       // Já há preço com todos os mods menos um: quem só tem um deles vale menos.
       if (step.basis === 'part' && last && last.r.total >= ENOUGH && steps[last.i].basis === 'part' && step.features.length < steps[last.i].features.length) break
       // Sem folga no limite do trade: mostra o que já achou.
       if (i > 0 && this.waitSeconds() > 0) break
-      const r = await run(step.features, step)
+      let used = step.features
+      let r = await run(used, step)
+      while (r.kind === 'error' && isTooComplex(r.message) && used.length > 1 && this.waitSeconds() === 0) {
+        used = lighten(used)
+        lighter.set(i, used)
+        r = await run(used, step)
+      }
       if (r.kind !== 'listings') {
         if (last) break
-        return r
+        return r.kind === 'error' && isTooComplex(r.message) ? { kind: 'error', message: 'este item tem atributos demais para a busca do site.' } : r
       }
-      if (i === 0) better = r
+      if (step.sameBase) sameBase = r
+      else if (step.basis === 'equal') better = r
       if (step.basis === 'part') {
         // O seu item tem tudo o que cada grupo destes tem: vale pelo menos o mais caro deles.
         // Com um ou dois anúncios, o preço é o que um vendedor quis pedir: só serve se não houver outro.
@@ -377,7 +390,10 @@ export class TradeClient {
     }
     const { r, i } = last!
     const { basis } = steps[i]
-    const compared: Comparison = { basis, step: i, features, weak: steps[i].features.filter((f) => f.minor && !f.addon).length, unread }
+    const used = lighter.get(i) ?? steps[i].features
+    const compared: Comparison = { basis, step: i, features, weak: used.filter((f) => f.minor && !f.addon).length, unread }
+    if (used.length < steps[i].features.length) compared.dropped = steps[i].features.filter((f) => !used.includes(f)).map((f) => f.id)
+    if (sameBase) compared.base = { name: base.baseType!, total: sameBase.total, min: sameBase.min, used: !!steps[i].sameBase }
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.
