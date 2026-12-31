@@ -258,10 +258,11 @@ export function matchMods(lines: string[], matchers: StatMatcher[], opts: ReadOp
   return readMods(lines, matchers, opts).mods
 }
 
-/** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. `fixed`: quantos deles não têm faixa de rolagem. */
-export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): { mods: MatchedMod[]; unread: string[]; fixed: number } {
+/** Como matchMods, mas também conta os mods da cópia detalhada que não foram reconhecidos. `fixed`: quantos deles não têm faixa de rolagem. `unreadImplicit`: há implícito que não foi reconhecido. */
+export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOptions = {}): { mods: MatchedMod[]; unread: string[]; fixed: number; unreadImplicit: boolean } {
   const out: MatchedMod[] = []
   let fixed = 0
+  let unreadImplicit = false
   const unread: string[] = []
   const byId = new Map<string, MatchedMod>()
   // Na cópia detalhada, "{ Modificador Implícito }" etc. diz o tipo das linhas seguintes.
@@ -354,13 +355,14 @@ export function readMods(lines: string[], matchers: StatMatcher[], opts: ReadOpt
       }
     }
     if (tryLine(line, ranges, groups, true)) continue
+    if (headerGroup === 'implicit' && !line.startsWith('(')) unreadImplicit = true
     // Só os que contam no preço; texto explicativo do jogo vem entre parênteses.
     if (headerGroup && headerGroup !== 'implicit' && headerGroup !== 'rune' && !line.startsWith('(')) {
       unread.push(line)
       if (group === 'explicit' && !ranges.length) fixed++
     }
   }
-  return { mods: out, unread, fixed }
+  return { mods: out, unread, fixed, unreadImplicit }
 }
 
 /** Itens mágicos juntam afixos e base no nome ("Espada Mortuária do Caçador"): acha a base mais longa contida nele. */
