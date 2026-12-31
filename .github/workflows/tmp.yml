@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        s: [dele, solar1, solar2, solar3]
+        s: [solar1, solar2, solar3, solar4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
