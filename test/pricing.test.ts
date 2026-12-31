@@ -435,17 +435,17 @@ Nível do Item: 70
   const solar = (q: any): boolean => q.type === 'Amuleto Solar'
 
   it('Amuleto Solar: compara primeiro com a mesma base', async () => {
-    const { client, searches } = fake((q) => (solar(q) ? [8, 9, 10] : [1, 1, 1, 1]))
+    const { client, searches } = fake((q) => (solar(q) ? [8, 9, 10, 10, 12] : [1, 1, 1, 1]))
     const r = await client.search(amulet('Amuleto Solar'), 'L', (a) => a)
-    expect(r).toMatchObject({ suggested: 9, compared: { basis: 'equal', step: 0, base: { name: 'Amuleto Solar', total: 3, used: true } } })
+    expect(r).toMatchObject({ suggested: 9, compared: { basis: 'equal', step: 0, base: { name: 'Amuleto Solar', total: 5, used: true } } })
     expect(searches).toHaveLength(1)
     expect(searches[0].filters.type_filters.filters.category).toBeUndefined()
   })
 
   it('Amuleto Solar: com poucos da mesma base, abre para as outras e diz quantos eram', async () => {
-    const { client } = fake((q) => (solar(q) ? [800, 900] : [200, 200, 300, 800, 900]))
+    const { client } = fake((q) => (solar(q) ? [303, 1515, 1600] : [303, 303, 303, 303, 1515, 1600]))
     const r = await client.search(amulet('Amuleto Solar'), 'L', (a) => a)
-    expect(r).toMatchObject({ suggested: 200, compared: { basis: 'equal', step: 1, base: { total: 2, min: 800, used: false } } })
+    expect(r).toMatchObject({ suggested: 303, compared: { basis: 'equal', step: 1, base: { total: 3, min: 303, used: false } } })
   })
 
   it('outra base continua comparando com a categoria toda', async () => {

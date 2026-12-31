@@ -15,6 +15,8 @@ import { CachedHttp, type FetchFn } from '../prices/http'
 const DAY = 24 * 60 * 60_000
 /** Anúncios iguais ou melhores que bastam para confiar no preço deles. */
 const ENOUGH = 3
+/** Só da mesma base, exige mais: com 3 anúncios, um preço baixo vira "isca" e sobra o que um vendedor sonhou. A comparação com as outras bases desempata. */
+const ENOUGH_BASE = 5
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
@@ -386,7 +388,7 @@ export class TradeClient {
         continue
       }
       if (!last || r.total > last.r.total) last = { r, i }
-      if (r.total >= ENOUGH) break
+      if (r.total >= (step.sameBase ? ENOUGH_BASE : ENOUGH)) break
     }
     const { r, i } = last!
     const { basis } = steps[i]

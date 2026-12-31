@@ -4,7 +4,7 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 
 ## 0.43.1
 
-- **O espírito do Amuleto Solar conta no preço.** O app compara primeiro com outros Amuletos Solares, que sempre têm de 10 a 15 de espírito. Se houver menos de 3 iguais ou melhores, procura nas outras bases, e a etiqueta diz quantos eram Amuleto Solar.
+- **O espírito do Amuleto Solar conta no preço.** O app compara primeiro com outros Amuletos Solares, que sempre têm de 10 a 15 de espírito. Se houver menos de 5 iguais ou melhores, procura nas outras bases, e a etiqueta diz quantos eram Amuleto Solar.
 - **Itens com muitos mods voltam a ter preço.** O site recusa buscas com atributos demais, e o Ctrl+D mostrava um erro. Agora o app tira os que menos pesam, busca de novo e avisa.
 
 ## 0.43.0

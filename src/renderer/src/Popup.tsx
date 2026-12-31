@@ -101,7 +101,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
         </div>
       )}
       {left.length > 0 && <div className="popup-sub">{sentence(left)}</div>}
-      {refused.length > 0 && <div className="popup-note">Fora da busca, que o site limita: {refused.map((f) => f.label).join('; ')}.</div>}
+      {refused.length > 0 && <div className="popup-note">O site não aceita tantos atributos. Ficou de fora: {refused.map((f) => f.label).join('; ')}.</div>}
       {c.basis !== 'equal' && addons.length > 0 && <div className="popup-note">Runas e óleos valem à parte: {addons.map((f) => f.label).join('; ')}.</div>}
     </>
   )
