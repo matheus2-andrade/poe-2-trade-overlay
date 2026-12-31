@@ -21,16 +21,16 @@ jobs:
   t:
     needs: rates
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        job: [163583534824,163583534835,163583534848,163583534863,163583534885,163583534908,163583534911,163583534915,163583534922,163583534926,163583534940,163583534957,163583534979,163583535011,163583535229]
+        job: [159670831192,159670831661,159738257061,159738257372,159738257469,159738257491,159738257553,159738257597,163583534824,163583534885,163583534908,163583534915,163583534922,163583534926,163583534979,163583535229]
     env:
       GH_TOKEN: ${{ github.token }}
       RATES: ${{ needs.rates.outputs.rates }}
       LEAGUE: ${{ needs.rates.outputs.league }}
-      MINUTES: '8'
+      MINUTES: '26'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

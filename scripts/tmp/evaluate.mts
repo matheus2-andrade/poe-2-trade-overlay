@@ -77,7 +77,7 @@ const groups = new Map<string, any[]>()
 const seen = new Set<string>()
 for (const x of [...gone].sort((a, b) => toEx(b.price.amount, b.price.currency)! - toEx(a.price.amount, a.price.currency)!)) { if (x.seller) { if (seen.has(x.seller)) continue; seen.add(x.seller) }; groups.set(band(x), [...(groups.get(band(x)) ?? []), x]) }
 const picks: any[] = []
-for (let n = 0; picks.length < 90 && n < 60; n++) for (const g of groups.values()) if (g[n] && picks.length < 90) picks.push(g[n])
+for (let n = 0; picks.length < 400 && n < 60; n++) for (const g of groups.values()) if (g[n] && picks.length < 400) picks.push(g[n])
 const until = Date.now() + Number(process.env.MINUTES ?? 7) * 60_000
 const COUNTED = /to maximum Life|Resistances?$|to (Strength|Dexterity|Intelligence|all Attributes)|increased Movement Speed|to maximum Mana/i
 await client.ensureData('en')
