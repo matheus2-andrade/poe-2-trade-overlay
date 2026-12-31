@@ -1,0 +1,44 @@
+name: temp-check
+on:
+  push:
+    branches: ['claude/project-thread-x5w63v']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  rates:
+    runs-on: ubuntu-latest
+    outputs:
+      rates: ${{ steps.r.outputs.rates }}
+      league: ${{ steps.r.outputs.league }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - id: r
+        run: npx tsx scripts/tmp/rates.mts
+  t:
+    needs: rates
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [163583534824,163583534885]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RATES: ${{ needs.rates.outputs.rates }}
+      LEAGUE: ${{ needs.rates.outputs.league }}
+      MINUTES: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 06df660f40217da22503e768e79cb7860a02819e, path: antes }
+      - uses: actions/checkout@v4
+        with: { ref: 94b79067c4f979de3bff5c5cb7051ed43cf93eae, path: depois }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs --allow-escape-sequences > sample.log
+      - run: npx tsx scripts/tmp/evaluate.mts sample.log
