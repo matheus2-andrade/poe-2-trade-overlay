@@ -143,7 +143,7 @@ Nos raros e mágicos, a etiqueta do **Ctrl+D** ganha uma seção **Crafting** lo
 - **Não compensa:** nem na conta otimista o ganho paga o orb. A conta otimista dobra o ganho e trata qualquer mod útil como bom, porque o preço dos raros costuma sair abaixo do real.
 - **Sem garantia:** todo o resto. O app nunca diz que vale a pena, porque o preço do item pronto ainda erra demais para isso.
 
-O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods com orbs, dessecração e itens brancos.
+O valor de cada mod sai de uma busca no trade pelo item como ficaria com ele, e só conta com 3 anúncios ou mais. Para a etiqueta mostrar esse valor são precisos 15: na medição de 31/12/2026, com menos que isso, 73% dos preços de 1 Divine ou mais saíram mais de 20% acima do último pedido (com 15 ou mais, 29%). O app nunca diz "vale tentar". São até 5 mods por item: os 3 que mais saem e os 2 mais raros. Essas buscas param se a etiqueta fechar e usam só 3/4 do limite do trade, para sobrar para o próximo Ctrl+D. Não entram: trocar mods com orbs, dessecração e itens brancos.
 
 Depois dos orbs vêm as **Essências**, com as mesmas duas respostas:
 

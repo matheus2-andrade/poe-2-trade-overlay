@@ -27,7 +27,8 @@ function Result({ r, names, rates }: { r: CraftResult; names: CraftSection['name
   const fmt = (ex: number): string => gamePrice(ex, rates)
   const local = (en: string): string => names[en.toLowerCase()] ?? en
   const omens = [...new Set(r.choices.flatMap((c) => c.orb.omen ?? []))]
-  const [top] = r.after
+  // O mais caro com anúncios que bastam para mostrar o valor.
+  const top = r.after.find((a) => !a.few)
   return (
     <>
       <Title verdict={r.verdict === 'no' ? 'não compensa' : r.thin ? 'faltam anúncios' : 'sem garantia'} no={r.verdict === 'no'} />
@@ -50,6 +51,7 @@ function Result({ r, names, rates }: { r: CraftResult; names: CraftSection['name
           Pode chegar a {fmt(top.price)} com {top.label} ({percent(top.chance)})
         </div>
       )}
+      {!top && !r.thin && r.verdict !== 'no' && r.after.length > 0 && <div className="popup-sub">Poucos anúncios para dizer quanto valeria.</div>}
       <div className="popup-sub">
         {r.thin ? 'Poucos itens parecidos à venda: não gaste contando com lucro.' : r.verdict === 'no' ? 'Nem na conta otimista um mod novo paga o orb.' : 'Pode dar lucro ou prejuízo: o valor final é estimado.'}
       </div>
@@ -87,7 +89,7 @@ function Essences({ e, now, names, rates }: { e: EssenceResult; now: number | nu
             {!no && <span className={c.verdict === 'no' ? 'craft-no' : 'craft-unsure'}>{c.verdict === 'no' ? 'não compensa' : 'sem garantia'}</span>}
           </div>
           <small>
-            custa {fmt(c.cost)} · {c.price === null ? 'poucos anúncios' : c.doubtful ? 'preço incerto' : now !== null && c.price <= now ? 'não aumenta o preço' : `até ${fmt(c.price)}`}
+            custa {fmt(c.cost)} · {c.price === null ? 'poucos anúncios' : now !== null && c.price <= now ? 'não aumenta o preço' : c.few ? 'poucos anúncios' : c.doubtful ? 'preço incerto' : `até ${fmt(c.price)}`}
           </small>
           {c.loses && <small>{risk(c.loses)}</small>}
         </div>

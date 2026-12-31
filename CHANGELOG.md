@@ -2,6 +2,10 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.44.1
+
+- **Crafting sem valor inflado.** A dica de crafting só mostra quanto o item poderia valer quando há 15 anúncios parecidos ou mais. Com menos, ela diz "poucos anúncios": na nossa medição, os valores de 1 Divine ou mais saíam altos demais em 7 de cada 10 desses casos.
+
 ## 0.43.1
 
 - **O espírito do Amuleto Solar conta no preço.** O app compara primeiro com outros Amuletos Solares, que sempre têm de 10 a 15 de espírito. Se houver menos de 5 iguais ou melhores, procura nas outras bases, e a etiqueta diz quantos eram Amuleto Solar.
