@@ -457,11 +457,6 @@ Nível do Item: 70
     expect(summarize([40, 200, 210], true)?.suggested).toBe(200)
   })
 
-  it('com itens um pouco piores, vale o quarto mais barato', async () => {
-    const { client } = fake((q) => (q.stats[0].filters.some((f: any) => f.value.min > 100) ? [] : [10, 20, 30, 40, 50, 60, 70, 80, 90]))
-    expect(await client.search(amulet('Amuleto Solar'), 'L', (a) => a)).toMatchObject({ suggested: 30, compared: { basis: 'near' } })
-  })
-
   it('a base conta quando o implícito não entra em nenhum total', () => {
     const counts = (text: string): boolean => {
       const { item, mods } = read(text)

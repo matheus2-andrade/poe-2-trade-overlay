@@ -8,7 +8,7 @@ import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs
 import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, orient, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
 import craftTable from '../../shared/craftMods.json'
 import type { ModTable } from '../../shared/craft'
-import { buildFeatureQuery, buildTradeQuery, isTooComplex, lighten, lowerQuarter, MAX_COST, rareSteps, searchCost, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, isTooComplex, lighten, MAX_COST, rareSteps, searchCost, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -406,9 +406,7 @@ export class TradeClient {
     if (basis === 'equal' || !better) return { ...r, compared }
     compared.better = { total: better.total, min: better.min }
     // Aqui os mais baratos são justamente os piores que o seu: o preço do meio representa melhor.
-    // Num raro só um pouco pior que o seu, o do meio já passava do que vende: vale o do quarto mais barato.
-    const floor = basis === 'part' ? r.suggested : basis === 'near' && item.rarity !== 'Unique' ? lowerQuarter((r.rows ?? []).map((x) => x.exalted ?? 0)) : r.median
-    return { ...r, suggested: settle(floor, better.suggested), compared }
+    return { ...r, suggested: settle(basis === 'part' ? r.suggested : r.median, better.suggested), compared }
   }
 
   /** Uma busca e a leitura dos primeiros anúncios. */

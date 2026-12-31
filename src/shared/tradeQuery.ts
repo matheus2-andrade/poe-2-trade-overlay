@@ -237,12 +237,6 @@ export function settle(floor: number | null, ceiling: number | null): number | n
   return ceiling <= floor * 1.5 ? ceiling : floor
 }
 
-/** O preço de quem está no quarto mais barato da lista, sem contar com o primeiro: ele pode ser o pior dos itens. */
-export function lowerQuarter(prices: number[]): number | null {
-  const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
-  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(1, Math.floor((sorted.length - 1) / 4)))] : null
-}
-
 export interface TradeListingPrice {
   amount: number
   currency: string
