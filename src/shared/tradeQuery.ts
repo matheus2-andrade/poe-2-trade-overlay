@@ -237,10 +237,10 @@ export function settle(floor: number | null, ceiling: number | null): number | n
   return ceiling <= floor * 1.5 ? ceiling : floor
 }
 
-/** O preço de quem está no quarto mais barato da lista. */
+/** O preço de quem está no quarto mais barato da lista, sem contar com o primeiro: ele pode ser o pior dos itens. */
 export function lowerQuarter(prices: number[]): number | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
-  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 4)] : null
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(1, Math.floor((sorted.length - 1) / 4)))] : null
 }
 
 export interface TradeListingPrice {
@@ -253,14 +253,14 @@ export interface TradeListingPrice {
  * Venda sugerida: o preço do segundo anúncio mais barato, ignorando "iscas" (o menor
  * preço quando ele é menos da metade do seguinte). Fica entre os mais baratos sem
  * vender abaixo do mercado. Se o segundo custa mais de 1,5x o primeiro, vale o primeiro; a tela arredonda para uma moeda inteira.
- * Com poucos anúncios (`bait: false`), o mais barato não é isca: é um vendedor de verdade, e tirá-lo deixa só quem pede alto.
+ * Com poucos anúncios (`few`), o mais barato só é isca abaixo de um quarto do seguinte, e aí vale o seguinte: tirá-lo antes disso deixava só quem pede alto.
  */
-export function summarize(prices: number[], bait = true): { min: number; median: number; suggested: number } | null {
+export function summarize(prices: number[], few = false): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
-  const clean = bait && sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
+  const clean = sorted.length > 2 && sorted[0] < sorted[1] * (few ? 0.25 : 0.5) ? sorted.slice(1) : sorted
   // Se o segundo já é bem mais caro, ninguém paga isso com o primeiro à venda.
   const steep = clean.length > 1 && clean[1] > clean[0] * 1.5
-  const anchor = clean[steep ? 0 : Math.min(1, clean.length - 1)]
+  const anchor = clean[steep || (few && clean.length < sorted.length) ? 0 : Math.min(1, clean.length - 1)]
   return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }

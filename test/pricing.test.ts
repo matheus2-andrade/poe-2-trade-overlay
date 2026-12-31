@@ -453,6 +453,8 @@ Nível do Item: 70
     const { client } = fake((q) => (solar(q) ? [] : [28, 106, 260]))
     expect(await client.search(amulet('Amuleto Solar'), 'L', (a) => a)).toMatchObject({ suggested: 28 })
     expect(summarize([28, 106, 260])?.suggested).toBe(106)
+    // Cinco vezes abaixo do seguinte ainda é isca.
+    expect(summarize([40, 200, 210], true)?.suggested).toBe(200)
   })
 
   it('com itens um pouco piores, vale o quarto mais barato', async () => {

@@ -17,8 +17,8 @@ const DAY = 24 * 60 * 60_000
 const ENOUGH = 3
 /** Só da mesma base, exige mais: com 3 anúncios, um preço baixo vira "isca" e sobra o que um vendedor sonhou. A comparação com as outras bases desempata. */
 const ENOUGH_BASE = 5
-/** Raros: com menos anúncios que isto, o mais barato conta. Nos 126 que sumiram do trade em 31/12/2026, tratá-lo como isca dobrava o preço pedido em metade dos casos. */
-const BAIT_FROM = 15
+/** Raros: com menos anúncios que isto, é mais difícil o mais barato ser isca (medido em 126 raros que sumiram do trade, 31/12/2026). */
+const FEW = 15
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
@@ -463,7 +463,7 @@ export class TradeClient {
     this.lastPrices = raw.map(({ listing: l }) => (l?.price ? `${l.price.amount} ${l.price.currency}` : '?'))
     const rows = raw.flatMap((x) => this.listingRow(x, item.lang, toExalted) ?? [])
     const made = item.rarity === 'Rare' || item.rarity === 'Magic'
-    const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null), !made || total >= BAIT_FROM)
+    const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null), made && total < FEW)
     return {
       kind: 'listings',
       total,
