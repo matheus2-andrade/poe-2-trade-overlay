@@ -21,7 +21,7 @@ jobs:
   t:
     needs: rates
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -30,11 +30,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RATES: ${{ needs.rates.outputs.rates }}
       LEAGUE: ${{ needs.rates.outputs.league }}
-      MINUTES: '7'
+      MINUTES: '8'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
-      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs > sample.log
+      - run: gh api repos/${{ github.repository }}/actions/jobs/${{ matrix.job }}/logs --allow-escape-sequences > sample.log
       - run: npx tsx scripts/tmp/evaluate.mts sample.log
