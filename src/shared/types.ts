@@ -136,6 +136,10 @@ export interface Comparison {
   weak: number
   /** Os iguais ou melhores, quando foram poucos para dar o preço: é o teto do que dá para pedir. */
   better?: { total: number; min: number | null }
+  /** Quando a base muda o preço: os anúncios iguais ou melhores com ela, e se foram eles que deram o preço. */
+  base?: { name: string; total: number; min: number | null; used: boolean }
+  /** Ids dos atributos que saíram porque o trade recusou a busca com todos. */
+  dropped?: string[]
   /** Mods do item que o app não reconheceu e ficaram fora da busca. */
   unread: number
 }

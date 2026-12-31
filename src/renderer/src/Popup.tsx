@@ -13,6 +13,7 @@ const number = (v: number): string => v.toLocaleString('pt-BR', { maximumFractio
 
 /** De onde saiu o preço, em uma frase. */
 function basisText(c: Comparison, total: number): string {
+  if (c.base?.used) return `${count(total, 'anúncio igual ou melhor', 'anúncios iguais ou melhores')} que o seu, só de ${c.base.name}`
   if (c.basis === 'equal') return `${count(total, 'anúncio igual ou melhor', 'anúncios iguais ou melhores')} que o seu`
   if (c.basis === 'near') return `${count(total, 'anúncio', 'anúncios')}, contando itens um pouco piores que o seu`
   if (c.basis === 'wide') return `${count(total, 'anúncio', 'anúncios')} com os mesmos mods, contando valores bem piores que os seus`
@@ -25,6 +26,14 @@ function betterText(c: Comparison, fmt: (ex: number) => string): string | null {
   const { total, min } = c.better
   if (!total) return 'Nenhum anúncio igual ou melhor: trate o valor como mínimo e comece pedindo mais.'
   return `Só ${count(total, 'igual ou melhor', 'iguais ou melhores')}${min !== null ? `, a partir de ${fmt(min)}: é o teto do que dá para pedir` : ''}.`
+}
+
+/** A base muda o preço, mas havia poucos anúncios dela. */
+function baseText(c: Comparison, fmt: (ex: number) => string): string | null {
+  if (!c.base || c.base.used || c.basis !== 'equal') return null
+  const { name, total, min } = c.base
+  if (!total) return `Nenhum deles é ${name}: dá para começar pedindo mais.`
+  return `Só ${total === 1 ? '1 é' : `${total} são`} ${name}${min !== null ? `, a partir de ${fmt(min)}` : ''}.`
 }
 
 function FeatureRow({ f }: { f: Feature }): React.JSX.Element {
@@ -67,9 +76,10 @@ function Range({ trade, fmt }: { trade: Listings; fmt: (ex: number) => string })
 /** Preço de único, raro ou mágico, com os atributos que entraram na comparação. */
 function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Comparison; fmt: (ex: number) => string; rates: Rates }): React.JSX.Element {
   const addons = c.features.filter((f) => f.addon)
-  const strong = [...c.features.filter((f) => !f.minor), ...(c.basis === 'equal' ? addons : [])]
+  const strong = [...c.features.filter((f) => !f.minor), ...(c.basis === 'equal' ? addons : [])].filter((f) => !c.dropped?.includes(f.id))
   const out = c.features.filter((f) => f.minor && !f.addon).length - c.weak
-  const better = betterText(c, fmt)
+  const refused = c.features.filter((f) => c.dropped?.includes(f.id) && (!f.minor || f.addon))
+  const better = betterText(c, fmt) ?? baseText(c, fmt)
   const left = [
     strong.length > MAX_ROWS ? `mais ${strong.length - MAX_ROWS} na busca` : '',
     c.weak ? `${count(c.weak, 'atributo fraco conta', 'atributos fracos contam')} com folga` : '',
@@ -79,7 +89,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
   return (
     <>
       <div className="popup-price">{trade.suggested !== null ? <Price text={salePrice(trade.suggested, rates)} /> : '—'}</div>
-      <div className="popup-sell">Venda sugerida{c.basis !== 'equal' ? ' (mínimo)' : trade.total < 3 ? ' (poucos anúncios para confirmar)' : ''}</div>
+      <div className="popup-sell">Venda sugerida{c.basis !== 'equal' || refused.length ? ' (mínimo)' : trade.total < 3 ? ' (poucos anúncios para confirmar)' : ''}</div>
       <Range trade={trade} fmt={fmt} />
       <div className="popup-sub">{basisText(c, trade.total)}</div>
       {better && <div className="popup-note">{better}</div>}
@@ -91,6 +101,7 @@ function ComparedBlock({ trade, c, fmt, rates }: { trade: Listings; c: Compariso
         </div>
       )}
       {left.length > 0 && <div className="popup-sub">{sentence(left)}</div>}
+      {refused.length > 0 && <div className="popup-note">O site não aceita tantos atributos. Ficou de fora: {refused.map((f) => f.label).join('; ')}.</div>}
       {c.basis !== 'equal' && addons.length > 0 && <div className="popup-note">Runas e óleos valem à parte: {addons.map((f) => f.label).join('; ')}.</div>}
     </>
   )

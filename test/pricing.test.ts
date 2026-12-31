@@ -3,7 +3,7 @@ import { TradeClient } from '../src/main/trade/client'
 import { baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, readMods, readOptions, type TradeStatsData } from '../src/shared/tradeData'
-import { baseSteps, buildFeatureQuery, rareSteps, settle, stepsFor, summarize, uniqueSteps } from '../src/shared/tradeQuery'
+import { baseSteps, buildFeatureQuery, lighten, rareSteps, settle, stepsFor, summarize, uniqueSteps } from '../src/shared/tradeQuery'
 import { BEHEMOTH_PALM, DIRE_PILLAR, PALE_SOVEREIGN, VERTEX } from './fixtures/itens-en'
 
 const e = (group: string, n: number, text: string) => ({ id: `${group}.stat_${n}`, text, type: group })
@@ -373,7 +373,11 @@ describe('preço final', () => {
       if (url.includes('/search/')) {
         const q = JSON.parse(init!.body!).query
         searches.push(q)
-        prices = answer(q)
+        try {
+          prices = answer(q)
+        } catch {
+          return { ...json({ error: { message: 'Pergunta muito complexa. Por favor, reduza a quantidade de filtros usados.' } }), status: 400, ok: false }
+        }
         return json({ id: 'x', total: prices.length, result: prices.map(String) })
       }
       return json({ result: prices.map((amount) => ({ listing: { price: { amount, currency: 'exalted' } } })) })
@@ -412,5 +416,65 @@ describe('preço final', () => {
     const r = await client.search(item, 'L', (a) => a)
     expect(r).toMatchObject({ kind: 'listings', suggested: 105, compared: { basis: 'part', step: 1 } })
     expect(searches.length).toBe(4)
+  })
+
+  const amulet = (base: string) => parseItemText(`Classe do Item: Amuletos
+Raridade: Raro
+Pingente da Víbora
+${base}
+--------
+Nível do Item: 70
+--------
+{ Modificador Implícito }
++10(10-15) de espírito
+--------
+{ Modificador de Prefixo }
++122 de vida máxima
+{ Modificador de Sufixo }
++9% à resistência a dano de fogo`)!
+  const solar = (q: any): boolean => q.type === 'Amuleto Solar'
+
+  it('Amuleto Solar: compara primeiro com a mesma base', async () => {
+    const { client, searches } = fake((q) => (solar(q) ? [8, 9, 10, 10, 12] : [1, 1, 1, 1]))
+    const r = await client.search(amulet('Amuleto Solar'), 'L', (a) => a)
+    expect(r).toMatchObject({ suggested: 9, compared: { basis: 'equal', step: 0, base: { name: 'Amuleto Solar', total: 5, used: true } } })
+    expect(searches).toHaveLength(1)
+    expect(searches[0].filters.type_filters.filters.category).toBeUndefined()
+  })
+
+  it('Amuleto Solar: com poucos da mesma base, abre para as outras e diz quantos eram', async () => {
+    const { client } = fake((q) => (solar(q) ? [303, 1515, 1600] : [303, 303, 303, 303, 1515, 1600]))
+    const r = await client.search(amulet('Amuleto Solar'), 'L', (a) => a)
+    expect(r).toMatchObject({ suggested: 303, compared: { basis: 'equal', step: 1, base: { total: 3, min: 303, used: false } } })
+  })
+
+  it('outra base continua comparando com a categoria toda', async () => {
+    const { client, searches } = fake(() => [1, 1, 1])
+    const r = await client.search(amulet('Amuleto de Âmbar'), 'L', (a) => a)
+    expect(r.kind === 'listings' && r.compared?.base).toBeUndefined()
+    expect(searches[0].filters.type_filters.filters.category).toEqual({ option: 'accessory.amulet' })
+  })
+
+  it('busca recusada por excesso de filtros: tira os fracos e tenta de novo', async () => {
+    const { client, searches } = fake((q) => {
+      if (q.stats[0].filters.some((f: any) => /mana/.test(f.id))) throw new Error('complexa')
+      return [5, 6, 7]
+    })
+    const item = parseItemText('Classe do Item: Anéis\nRaridade: Raro\nLaço\nAnel de Rubi\n--------\nNível do Item: 80\n--------\n{ Modificador de Prefixo }\n+100 de vida máxima\n{ Modificador de Prefixo }\n+90 de mana máximo\n{ Modificador de Sufixo }\n+30% à resistência a dano de frio')!
+    const r = await client.search(item, 'L', (a) => a)
+    expect(r).toMatchObject({ suggested: 6, compared: { basis: 'equal', weak: 0, dropped: ['pseudo.pseudo_total_mana'] } })
+    expect(searches).toHaveLength(2)
+  })
+
+  it('tira primeiro os fracos e guarda níveis de habilidade e o que é obrigatório', () => {
+    const f = (id: string, more: object = {}) => ({ id, kind: 'stat' as const, label: id, value: 5, ...more })
+    const two = { alternatives: ['x'] }
+    const ids = (fs: { id: string }[]) => fs.map((x) => x.id)
+    // Caso real de 31/12/2026: 4 filtros simples e 2 grupos foram recusados; 2 simples e 2 grupos passam.
+    expect(ids(lighten([f('vida', { minor: true }), f('atributos', { minor: true }), f('armadura'), f('es'), f('espírito', two), f('crítico', two)]))).toEqual(['armadura', 'es', 'espírito', 'crítico'])
+    expect(ids(lighten([f('usos', { required: true }), f('nível', { exact: true, ...two }), f('es'), f('espírito', two), f('crítico', two)]))).toEqual(['usos', 'nível', 'es', 'espírito'])
+    // Já cabia pela conta e mesmo assim foi recusada: tira um.
+    expect(ids(lighten([f('a'), f('b')]))).toEqual(['a'])
+    expect(ids(lighten([f('a')]))).toEqual(['a'])
   })
 })

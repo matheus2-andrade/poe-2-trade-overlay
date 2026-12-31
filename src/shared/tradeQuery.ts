@@ -131,8 +131,33 @@ export function buildFeatureQuery(
   return { query, sort: { price: 'asc' } }
 }
 
+/** Custo de uma busca a partir do qual o trade, sem login, a recusa como "complexa demais" (medido em 31/12/2026). */
+const MAX_COST = 10
+/** Um grupo de stats com o mesmo texto pesa o dobro dos filtros que tem. */
+const cost = (f: Feature): number => (f.alternatives?.length ? 4 : 1)
+
+/**
+ * Tira o que menos pesa até a busca caber no trade; sempre tira pelo menos um.
+ * Primeiro os fracos; depois, do fim para o começo, o que não é nível de habilidade nem corrupção.
+ */
+export function lighten(features: Feature[]): Feature[] {
+  const rank = (f: Feature): number => (f.required ? 3 : f.exact && !f.addon ? 2 : f.minor ? 0 : 1)
+  const order = [...features].reverse().sort((a, b) => rank(a) - rank(b))
+  const out = new Set<Feature>()
+  const total = (): number => features.reduce((t, f) => t + (out.has(f) ? 0 : cost(f)), 0)
+  for (const f of order) {
+    if (features.length - out.size <= 1 || (out.size && total() <= MAX_COST)) break
+    out.add(f)
+  }
+  return features.filter((f) => !out.has(f))
+}
+
+export const isTooComplex = (message: string): boolean => /too complex|complex[ao]/i.test(message)
+
 export interface Step {
   basis: Comparison['basis']
+  /** Só anúncios da mesma base. */
+  sameBase?: boolean
   features: Feature[]
   slack: Slack
   /** Quantos stats podem faltar. */
@@ -192,10 +217,19 @@ export function baseSteps(features: Feature[]): Step[] {
   ]
 }
 
+/**
+ * O implícito de um raro fica fora da busca, porque quase nunca muda o preço. O espírito do Amuleto Solar muda.
+ * Toda essa base o tem, e pedir a base custa menos ao trade do que mais um filtro.
+ */
+const baseMatters = (item: Pick<ParsedItem, 'name' | 'baseType'>): boolean => /\b(solar amulet|amuleto solar)\b/i.test(item.baseType ?? item.name)
+
 /** As comparações de um item, da mais exigente à mais folgada. */
-export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[]): Step[] {
+export function stepsFor(item: Pick<ParsedItem, 'rarity' | 'name' | 'baseType'>, features: Feature[]): Step[] {
   const strong = features.filter((f) => !f.minor)
-  return item.rarity === 'Unique' ? uniqueSteps(features.filter((f) => !f.minor || f.addon)) : item.rarity === 'Normal' ? baseSteps(strong) : rareSteps(features)
+  if (item.rarity === 'Unique') return uniqueSteps(features.filter((f) => !f.minor || f.addon))
+  if (item.rarity === 'Normal') return baseSteps(strong)
+  const steps = rareSteps(features)
+  return baseMatters(item) ? [{ ...steps[0], sameBase: true }, ...steps] : steps
 }
 
 /**

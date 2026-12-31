@@ -53,6 +53,7 @@ export interface AdjustStart {
   result: AdjustResult
   rows?: AdjustLimits[]
   oneMissing?: boolean
+  sameBase?: boolean
 }
 
 export type AdjustResult = Exclude<TradeResult, { kind: 'searching' }>
@@ -61,9 +62,9 @@ export type AdjustResult = Exclude<TradeResult, { kind: 'searching' }>
 export const startStep = (item: ParsedItem, features: Feature[], step = 0): Step => stepsFor(item, features)[step]
 
 /** O que entrou na comparação vem marcado, com os mesmos limites. */
-export function adjustRows(item: ParsedItem, features: Feature[], index?: number): AdjustRow[] {
+export function adjustRows(item: ParsedItem, features: Feature[], index?: number, dropped: string[] = []): AdjustRow[] {
   const step = startStep(item, features, index)
-  const used = step.features.slice(0, MAX_FILTERS)
+  const used = step.features.filter((f) => !dropped.includes(f.id)).slice(0, MAX_FILTERS)
   return features.map((f) => {
     const limits: { min?: number; max?: number } = bound(f, step.slack) ?? {}
     return {

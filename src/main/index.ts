@@ -229,7 +229,7 @@ async function onAdjustStart(id: number): Promise<AdjustStart> {
   current.url = result.url
   const c = result.compared
   if (!c) return { result }
-  return { result, rows: adjustRows(current.item, c.features, c.step), oneMissing: startStep(current.item, c.features, c.step).missing === 1 }
+  return { result, rows: adjustRows(current.item, c.features, c.step, c.dropped), oneMissing: startStep(current.item, c.features, c.step).missing === 1, sameBase: c.base?.used }
 }
 
 async function onAdjustSearch(search: AdjustSearch): Promise<TradeResult> {
