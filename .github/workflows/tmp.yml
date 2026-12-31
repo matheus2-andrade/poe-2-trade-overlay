@@ -1,0 +1,22 @@
+name: tmp
+on:
+  push:
+    branches: [feature/espirito-do-amuleto]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        s: [dele, solar1, solar2, solar3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: old }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts >/dev/null 2>&1
+      - name: go
+        run: |
+          echo "START npx"
+          npx tsx scripts/tmp.mts ${{ matrix.s }}
