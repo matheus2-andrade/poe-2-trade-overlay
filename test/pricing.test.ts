@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TradeClient } from '../src/main/trade/client'
-import { baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
+import { baseCounts, baseFeatures, rareFeatures, rollQuality, tradeCategory, uniqueFeatures } from '../src/shared/itemFeatures'
 import { parseItemText } from '../src/shared/itemText'
 import { buildStatMatchers, readMods, readOptions, type TradeStatsData } from '../src/shared/tradeData'
 import { baseSteps, buildFeatureQuery, lighten, rareSteps, settle, stepsFor, summarize, uniqueSteps } from '../src/shared/tradeQuery'
@@ -28,6 +28,7 @@ const statsPt: TradeStatsData = {
         e('explicit', 3639275092, 'Requisitos de atributo aumentados em #%')
       ]
     },
+    { id: 'implicit', label: '', entries: [e('implicit', 1263695895, 'Campo de visão aumentado em #%'), e('implicit', 3372524247, '#% à resistência a dano de fogo')] },
     { id: 'enchant', label: '', entries: [e('enchant', 3981240776, '# de espírito')] },
     { id: 'rune', label: '', entries: [e('rune', 3372524247, '#% à resistência a dano de fogo')] },
     { id: 'skill', label: '', entries: [{ id: 'skill.radiance', text: 'Concede Habilidade: Radiância nível #', type: 'skill' }] }
@@ -448,11 +449,34 @@ Nível do Item: 70
     expect(r).toMatchObject({ suggested: 303, compared: { basis: 'equal', step: 1, base: { total: 3, min: 303, used: false } } })
   })
 
-  it('outra base continua comparando com a categoria toda', async () => {
+  it('com poucos anúncios de raros, o mais barato não é isca', async () => {
+    const { client } = fake((q) => (solar(q) ? [] : [28, 106, 260]))
+    expect(await client.search(amulet('Amuleto Solar'), 'L', (a) => a)).toMatchObject({ suggested: 28 })
+    expect(summarize([28, 106, 260])?.suggested).toBe(106)
+  })
+
+  it('com itens um pouco piores, vale o quarto mais barato', async () => {
+    const { client } = fake((q) => (q.stats[0].filters.some((f: any) => f.value.min > 100) ? [] : [10, 20, 30, 40, 50, 60, 70, 80, 90]))
+    expect(await client.search(amulet('Amuleto Solar'), 'L', (a) => a)).toMatchObject({ suggested: 30, compared: { basis: 'near' } })
+  })
+
+  it('a base conta quando o implícito não entra em nenhum total', () => {
+    const counts = (text: string): boolean => {
+      const { item, mods } = read(text)
+      return baseCounts(item, mods)
+    }
+    const ring = (rarity: string, implicit: string): string => `Classe do Item: Anéis\nRaridade: ${rarity}\nLaço\nAnel\n--------\nNível do Item: 80\n--------\n{ Modificador Implícito }\n${implicit}\n--------\n{ Modificador de Prefixo }\n+100 de vida máxima`
+    expect(counts(ring('Raro', 'Campo de visão aumentado em 10%'))).toBe(true)
+    expect(counts(ring('Raro', '+30% à resistência a dano de fogo'))).toBe(false)
+    expect(counts(ring('Único', 'Campo de visão aumentado em 10%'))).toBe(false)
+  })
+
+  it('implícito que entra num total: compara com a categoria toda', async () => {
     const { client, searches } = fake(() => [1, 1, 1])
-    const r = await client.search(amulet('Amuleto de Âmbar'), 'L', (a) => a)
+    const counted = parseItemText('Classe do Item: Anéis\nRaridade: Raro\nLaço\nAnel de Rubi\n--------\nNível do Item: 80\n--------\n{ Modificador Implícito }\n+25% à resistência a dano de fogo\n--------\n{ Modificador de Prefixo }\n+100 de vida máxima')!
+    const r = await client.search(counted, 'L', (a) => a)
     expect(r.kind === 'listings' && r.compared?.base).toBeUndefined()
-    expect(searches[0].filters.type_filters.filters.category).toEqual({ option: 'accessory.amulet' })
+    expect(searches[0].filters.type_filters.filters.category).toEqual({ option: 'accessory.ring' })
   })
 
   it('busca recusada por excesso de filtros: tira os fracos e tenta de novo', async () => {

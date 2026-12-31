@@ -59,11 +59,11 @@ export interface AdjustStart {
 export type AdjustResult = Exclude<TradeResult, { kind: 'searching' }>
 
 /** A comparação do Ctrl+letra que deu resultado, para a janela abrir nela. */
-export const startStep = (item: ParsedItem, features: Feature[], step = 0): Step => stepsFor(item, features)[step]
+export const startStep = (item: ParsedItem, features: Feature[], step = 0, ownBase = false): Step => stepsFor(item, features, ownBase)[step]
 
 /** O que entrou na comparação vem marcado, com os mesmos limites. */
-export function adjustRows(item: ParsedItem, features: Feature[], index?: number, dropped: string[] = []): AdjustRow[] {
-  const step = startStep(item, features, index)
+export function adjustRows(item: ParsedItem, features: Feature[], index?: number, dropped: string[] = [], ownBase = false): AdjustRow[] {
+  const step = startStep(item, features, index, ownBase)
   const used = step.features.filter((f) => !dropped.includes(f.id)).slice(0, MAX_FILTERS)
   return features.map((f) => {
     const limits: { min?: number; max?: number } = bound(f, step.slack) ?? {}

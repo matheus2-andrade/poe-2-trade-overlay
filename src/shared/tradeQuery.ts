@@ -217,19 +217,13 @@ export function baseSteps(features: Feature[]): Step[] {
   ]
 }
 
-/**
- * O implícito de um raro fica fora da busca, porque quase nunca muda o preço. O espírito do Amuleto Solar muda.
- * Toda essa base o tem, e pedir a base custa menos ao trade do que mais um filtro.
- */
-const baseMatters = (item: Pick<ParsedItem, 'name' | 'baseType'>): boolean => /\b(solar amulet|amuleto solar)\b/i.test(item.baseType ?? item.name)
-
-/** As comparações de um item, da mais exigente à mais folgada. */
-export function stepsFor(item: Pick<ParsedItem, 'rarity' | 'name' | 'baseType'>, features: Feature[]): Step[] {
+/** As comparações de um item, da mais exigente à mais folgada. `ownBase`: começa só pela mesma base (veja baseCounts). */
+export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[], ownBase = false): Step[] {
   const strong = features.filter((f) => !f.minor)
   if (item.rarity === 'Unique') return uniqueSteps(features.filter((f) => !f.minor || f.addon))
   if (item.rarity === 'Normal') return baseSteps(strong)
   const steps = rareSteps(features)
-  return baseMatters(item) ? [{ ...steps[0], sameBase: true }, ...steps] : steps
+  return ownBase ? [{ ...steps[0], sameBase: true }, ...steps] : steps
 }
 
 /**
@@ -239,6 +233,12 @@ export function stepsFor(item: Pick<ParsedItem, 'rarity' | 'name' | 'baseType'>,
 export function settle(floor: number | null, ceiling: number | null): number | null {
   if (floor === null || ceiling === null) return floor ?? ceiling
   return ceiling <= floor * 1.5 ? ceiling : floor
+}
+
+/** O preço de quem está no quarto mais barato da lista. */
+export function lowerQuarter(prices: number[]): number | null {
+  const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
+  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 4)] : null
 }
 
 export interface TradeListingPrice {
@@ -251,11 +251,12 @@ export interface TradeListingPrice {
  * Venda sugerida: o preço do segundo anúncio mais barato, ignorando "iscas" (o menor
  * preço quando ele é menos da metade do seguinte). Fica entre os mais baratos sem
  * vender abaixo do mercado. Se o segundo custa mais de 1,5x o primeiro, vale o primeiro; a tela arredonda para uma moeda inteira.
+ * Com poucos anúncios (`bait: false`), o mais barato não é isca: é um vendedor de verdade, e tirá-lo deixa só quem pede alto.
  */
-export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
+export function summarize(prices: number[], bait = true): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
-  const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
+  const clean = bait && sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
   // Se o segundo já é bem mais caro, ninguém paga isso com o primeiro à venda.
   const steep = clean.length > 1 && clean[1] > clean[0] * 1.5
   const anchor = clean[steep ? 0 : Math.min(1, clean.length - 1)]
