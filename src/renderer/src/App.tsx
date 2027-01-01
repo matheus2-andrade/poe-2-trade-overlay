@@ -5,6 +5,7 @@ import { TABS, type PriceState, type Settings, type TabId, type UpdateState } fr
 import mark from './mark.svg'
 import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
+import { LootFilterPage } from './LootFilterPage'
 import { Maps } from './Maps'
 import { NavIcon } from './NavIcon'
 import { DEFAULT_FILTERS, Prices } from './Prices'
@@ -13,7 +14,7 @@ import { Range } from './Range'
 import { SettingsPage } from './SettingsPage'
 import { UpdateDialog } from './UpdateDialog'
 
-const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', settings: 'Configurações' }
+const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', filter: 'Filtro de itens', settings: 'Configurações' }
 
 /** Escrevendo num campo ou com um quadro aberto, um Enter cairia no botão de atualizar. */
 function busy(): boolean {
@@ -134,6 +135,7 @@ export function App(): React.JSX.Element {
           {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
           {tab === 'ring' && settings && <Range settings={settings} save={save} />}
           {tab === 'maps' && settings && maps && <Maps log={maps} snap={snap ?? null} names={names} settings={settings} draft={draft} setDraft={setDraft} />}
+          {tab === 'filter' && settings && <LootFilterPage settings={settings} names={names} save={save} />}
           {tab === 'settings' && settings && <SettingsPage settings={settings} leagues={state?.leagues ?? []} save={save} />}
         </main>
       </div>

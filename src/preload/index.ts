@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AdjustData } from '../shared/adjust'
+import type { FilterState } from '../shared/lootFilter'
 import type { MapLog } from '../shared/mapSession'
 import type { RingView } from '../shared/ring'
 import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, TabId, UpdateState } from '../shared/types'
@@ -33,6 +34,10 @@ const api: OverlayApi = {
   searchUpgrade: (search) => ipcRenderer.invoke('adjust:upgrade', search),
   openAdjustSite: (mode) => ipcRenderer.invoke('adjust:site', mode),
   closeAdjust: () => ipcRenderer.invoke('adjust:close'),
+  getFilter: () => ipcRenderer.invoke('filter:get'),
+  createFilter: () => ipcRenderer.invoke('filter:create'),
+  openFilterFolder: () => ipcRenderer.invoke('filter:folder'),
+  onFilter: (cb) => listen<FilterState>('filter:state', cb),
   onPopup: (cb) => listen<PopupData>('popup:show', cb),
   onRing: (cb) => listen<RingView>('ring:show', cb),
   endRing: (ring) => ipcRenderer.invoke('ring:end', ring),

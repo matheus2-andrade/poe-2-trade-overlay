@@ -157,6 +157,18 @@ São até 2 essências por item, ou 3 quando nenhum orb serve, das mais caras à
 
 As chances ficam em `src/shared/craftMods.json`, tirado do poe2db e do Craft of Exile por `npx tsx scripts/craft-mods.mts`: rode de novo a cada patch grande. São estimativas da comunidade, porque a GGG não publica os pesos. Espadas, machados, garras, manguais e escudos ainda não têm peso no poe2db: neles o script usa o do Craft of Exile. `scripts/craft-check.mts` passa itens reais do trade pela conta.
 
+### Filtro de itens
+
+A aba **Filtro de itens** grava o `Vaalet.filter` em `Documentos\My Games\Path of Exile 2`, a pasta de filtros do jogo. As regras ficam em `src/shared/lootFilter.ts` e a gravação em `src/main/lootFilter.ts`:
+
+- **Ordem:** o jogo usa a primeira regra que serve, então as do preço vêm antes e o [filtro do NeverSink](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (licença MIT) vem inteiro depois.
+- **Faixas:** 1 Divine, 5 Caos e 1 Caos ou mais, por unidade ou pela pilha. O que o NeverSink destaca e hoje vale menos de 1 Caos perde o destaque.
+- **Nomes:** só entram os que o filtro do NeverSink cita, porque um nome desconhecido faz o jogo recusar o arquivo todo. Itens com menos de 3 Divine negociados ficam com a regra dele.
+- **Únicos, equipamentos e gemas brutas** seguem o NeverSink: o filtro não vê qual é o único, só a base.
+- **Gravação:** só cria com o clique. Depois, regrava a cada coleta (dá para desligar) e nunca toca em outro arquivo, nem num `Vaalet.filter` que não foi o app que fez.
+
+Os filtros em `resources/filters` são a versão 1.0.3b do NeverSink (níveis 0, 2, 4 e 6). Troque-os pelos novos a cada liga. `npx tsx scripts/loot-filter.mts` mostra as faixas com os preços de agora.
+
 ### Abrir na inicialização
 
 O app abre junto com o Windows e fica na bandeja, sem mostrar a janela. Vem ligado; desligue em **Abrir na inicialização**, nas Configurações. Se você desligar o Vaalet no Gerenciador de Tarefas, o app respeita e mostra a opção desligada.
@@ -213,5 +225,5 @@ npm run dist:win     # gera o instalador (no CI roda em windows-latest)
 
 - Cada atalho faz uma ação só no jogo: uma mensagem ou uma busca por aperto, nunca uma sequência nem por conta própria.
 - Leitura de tela ou área de transferência só por aperto manual de atalho (fases 2 e 3).
-- Nada de ler memória ou arquivos do jogo.
+- Nada de ler memória ou arquivos do jogo. O único arquivo gravado na pasta dele é o filtro de itens, que é um formato oficial, e só depois do clique.
 - O site de trade só é consultado num aperto do atalho (até 3 comparações por item, ou 6 buscas nos muito anunciados; até 4 gemas nas telas de escolha), respeitando os limites informados pela GGG. Ele não faz parte da API documentada; é o mesmo uso que Exiled Exchange 2 e Awakened PoE Trade fazem.

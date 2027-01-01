@@ -2,6 +2,13 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.45.0
+
+- **Filtro de itens com o preço do dia.** Na aba nova, **Filtro de itens**, o app cria um filtro para o jogo que destaca no chão as moedas, runas, essências e outros itens de troca que mais valem hoje. São três faixas: 1 Divine, 5 Caos e 1 Caos ou mais.
+- **Pilhas também contam.** Um orbe barato ganha destaque quando a pilha, junta, chega a uma dessas faixas.
+- **O resto segue o NeverSink.** Equipamentos, mapas e únicos usam o filtro dele, que já vem no app. Você escolhe quanto esconder e a partir de que valor o item faz som.
+- **Seus filtros não mudam.** O app só grava o arquivo Vaalet.filter, e só depois que você clica em Criar o filtro. Depois disso, ele se atualiza com os preços novos; dá para desligar. No jogo, recarregue o filtro para ver a mudança.
+
 ## 0.44.1
 
 - **Crafting sem valor inflado.** A dica de crafting só mostra quanto o item poderia valer quando há 15 anúncios parecidos ou mais. Com menos, ela diz "poucos anúncios": na nossa medição, os valores de 1 Divine ou mais saíam altos demais em 7 de cada 10 desses casos.
