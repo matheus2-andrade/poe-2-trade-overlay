@@ -1,0 +1,12 @@
+name: tmp-filter
+on: { push: { branches: [feature/filtro-de-itens] } }
+jobs:
+  f:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/loot-filter.mts soft out.filter
+      - run: gzip -9c .cache/prices/prices.json | base64 -w 4000
