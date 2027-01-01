@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { sanitizeSnooze } from '../shared/changelog'
+import { DEFAULT_FILTER, sanitizeFilter } from '../shared/lootFilter'
 import { DEFAULT_QUICK, sanitizeHideKey, sanitizeQuick } from '../shared/quick'
 import { DEFAULT_RING, sanitizeRing } from '../shared/ring'
 import type { Settings } from '../shared/types'
@@ -17,7 +18,8 @@ export const DEFAULT_SETTINGS: Settings = {
   popupSeconds: 8,
   showCraft: false,
   quick: DEFAULT_QUICK,
-  ring: DEFAULT_RING
+  ring: DEFAULT_RING,
+  filter: DEFAULT_FILTER
 }
 
 export class SettingsStore {
@@ -67,6 +69,7 @@ function sanitize(s: Settings): Settings {
     showCraft: s.showCraft === true,
     quick,
     ring: sanitizeRing(s.ring),
+    filter: sanitizeFilter(s.filter),
     updateSnooze: sanitizeSnooze(s.updateSnooze)
   }
 }

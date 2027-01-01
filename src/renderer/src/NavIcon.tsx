@@ -22,6 +22,7 @@ const PATHS: Record<TabId, React.JSX.Element> = {
     </>
   ),
   maps: <path d="M3 16.5h14M3.5 12.5l4-4 3 2.5 5.5-6.5M12.5 4.5H16V8" />,
+  filter: <path d="M3 4h14l-5.5 6.5V16l-3 1.5v-7z" />,
   settings: (
     <>
       <path d="M3 6h7M14 6h3M3 14h3M10 14h7" />

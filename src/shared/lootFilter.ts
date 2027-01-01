@@ -79,7 +79,7 @@ export function readBase(text: string): BaseNames {
 /** Quantidades que viram regra. Arredondar para cima nunca destaca uma pilha que vale menos. */
 const COUNTS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50]
 /** Com menos que isto negociado, um preço pedido sozinho decidiria o destaque; fica o do NeverSink. */
-export const MIN_VOLUME = 1
+export const MIN_VOLUME = 3
 
 export interface FilterPlan {
   tiers: FilterTier[]
@@ -113,7 +113,8 @@ export function planFilter(snap: PriceSnapshot, base: BaseNames): FilterPlan {
     const above = Math.min(...limits.slice(0, n).map((l) => l.min), Infinity)
     const stacks: FilterTier['stacks'] = []
     for (const i of items) {
-      if (i.exalted >= t.min) continue
+      // Gemas de linhagem não empilham.
+      if (i.exalted >= t.min || i.category === 'LineageSupportGems') continue
       const count = COUNTS.find((c) => c * i.exalted >= t.min)
       if (count) stacks.push({ name: i.name, count })
     }
@@ -132,7 +133,7 @@ const STYLES: Record<FilterTierId | 'cheap', string[]> = {
 
 export function buildFilter(snap: PriceSnapshot, baseText: string, settings: Pick<FilterSettings, 'sound'>): string {
   const plan = planFilter(snap, readBase(baseText))
-  if (!plan.tiers.length) throw new Error('Ainda não há preços para montar o filtro.')
+  if (!plan.tiers.length) throw new Error('faltam os preços das moedas principais.')
   const loud = settings.sound === 'none' ? [] : SOUND_LEVELS.slice(0, SOUND_LEVELS.indexOf(settings.sound) + 1)
   const rule = (title: string, names: string[], id: FilterTierId | 'cheap', count?: number): string => {
     const style = STYLES[id].filter((l) => !l.startsWith('PlayAlertSound') || loud.includes(id as SoundLevel))

@@ -38,6 +38,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - As cores de moeda são só para moeda. Lucro positivo usa a cor da moeda; negativo usa `--bad` e o sinal "−".
 - Contraste mínimo: 7:1 nas etiquetas sobre o jogo e 4,5:1 na janela. Cor nova entra em `test/contrast.test.ts`.
 - Exceção: a cor dos anéis de alcance é escolhida por quem joga.
+- Exceção: o exemplo do filtro de itens (`.drop`) usa as cores que o filtro põe no chão do jogo, iguais às de `STYLES` em `src/shared/lootFilter.ts`.
 
 ## Letra
 

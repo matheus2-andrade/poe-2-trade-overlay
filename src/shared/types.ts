@@ -1,6 +1,7 @@
 import type { UpgradeResult, UpgradeSearch } from './upgrade'
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { ReleaseNote, UpdateSnooze } from './changelog'
+import type { FilterSettings, FilterState } from './lootFilter'
 import type { MapAction } from './mapBatch'
 import type { MapLog } from './mapSession'
 import type { QuickSettings } from './quick'
@@ -65,12 +66,14 @@ export interface Settings {
   quick: QuickSettings
   /** Anéis com o alcance das habilidades. */
   ring: RingSettings
+  /** Filtro de itens do jogo. */
+  filter: FilterSettings
   /** Aviso de versão nova que o jogador adiou. */
   updateSnooze?: UpdateSnooze
 }
 
 /** Abas da janela do app, na ordem em que aparecem. */
-export const TABS = ['prices', 'commands', 'quick', 'ring', 'maps', 'settings'] as const
+export const TABS = ['prices', 'commands', 'quick', 'ring', 'maps', 'filter', 'settings'] as const
 export type TabId = (typeof TABS)[number]
 
 export type UpdateState =
@@ -232,6 +235,11 @@ export interface OverlayApi {
   /** Abre no navegador a última busca de cada modo da janela. */
   openAdjustSite(mode: 'price' | 'upgrade'): Promise<void>
   closeAdjust(): Promise<void>
+  getFilter(): Promise<FilterState>
+  /** Grava o filtro na pasta do jogo. */
+  createFilter(): Promise<FilterState>
+  openFilterFolder(): Promise<void>
+  onFilter(cb: (state: FilterState) => void): () => void
   onPopup(cb: (data: PopupData) => void): () => void
   getState(): Promise<PriceState>
   refresh(): Promise<PriceState>

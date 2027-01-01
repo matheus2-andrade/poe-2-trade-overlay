@@ -32,6 +32,7 @@ import { PriceHotkey } from './hotkey'
 import { gameInFront } from './foreground'
 import { IconStore } from './icons'
 import { MapStore } from './maps'
+import { LootFilter } from './lootFilter'
 import { Ocr, unpackedWorkerPath } from './ocr'
 import { PricePopup } from './popup'
 import { PriceService } from './prices/service'
@@ -465,6 +466,23 @@ const icons = new IconStore(
 prices.on('state', ({ snapshot }: { snapshot: PriceSnapshot | null }) => {
   if (snapshot) void icons.sync(snapshot).catch((err) => console.error('Falha ao baixar os ícones', err))
 })
+
+// ---- Filtro de itens do jogo, com o preço do dia ----
+
+const lootFilter = new LootFilter({
+  folder: () => join(app.getPath('documents'), 'My Games', 'Path of Exile 2'),
+  bases: resource('filters'),
+  settings: () => settings.get().filter,
+  snapshot: () => prices.state.snapshot
+})
+let filterPrices: PriceSnapshot | null = null
+/** Os preços também avisam o andamento da coleta: só uma tabela nova muda o filtro. */
+async function onFilterPrices(snapshot: PriceSnapshot | null): Promise<void> {
+  if (!snapshot || snapshot === filterPrices) return
+  filterPrices = snapshot
+  if (settings.get().filter.auto) await lootFilter.rewrite()
+  win?.webContents.send('filter:state', await lootFilter.state())
+}
 
 type Place = Pick<Capture, 'origin' | 'scale'>
 type Shot = ReturnType<typeof toImg>
@@ -1054,10 +1072,20 @@ function registerIpc(): void {
     const next = await settings.set(patch)
     if (next.refreshMinutes !== before.refreshMinutes) prices.schedule(next.refreshMinutes)
     if (next.openAtLogin !== before.openAtLogin) setOpenAtLogin(next.openAtLogin)
+    if (next.filter.hide !== before.filter.hide || next.filter.sound !== before.filter.sound) {
+      await lootFilter.rewrite()
+      win?.webContents.send('filter:state', await lootFilter.state())
+    }
     ringOverlay.refresh()
     if (next.league !== before.league) void prices.refresh()
     return next
   })
+  ipcMain.handle('filter:get', () => lootFilter.state())
+  ipcMain.handle('filter:create', async () => {
+    await lootFilter.create()
+    return lootFilter.state()
+  })
+  ipcMain.handle('filter:folder', async () => void (await shell.openPath(lootFilter.folder)))
   ipcMain.handle('ring:end', async (_e, ring: unknown) => {
     if (ring) win?.webContents.send('settings:state', await settings.set({ ring: sanitizeRing(ring) }))
     ringOverlay.endAdjust(ring ? true : undefined)
@@ -1077,6 +1105,7 @@ function registerIpc(): void {
   prices.on('state', (state: PriceState) => {
     win?.webContents.send('prices:state', state)
     if (state.status.state === 'idle') void loadNames()
+    void onFilterPrices(state.snapshot)
     void maps.set(fillCosts(maps.value, currencyValue(state.snapshot))).catch((err) => console.error('Falha ao salvar os mapas', err))
   })
   updater.on('state', (state: UpdateState) => {
