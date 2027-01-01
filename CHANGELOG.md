@@ -6,6 +6,11 @@ O aviso de atualização do app mostra este texto. Cada versão começa com `## 
 
 - **Crafting sem valor inflado.** A dica de crafting só mostra quanto o item poderia valer quando há 15 anúncios parecidos ou mais. Com menos, ela diz "poucos anúncios": na nossa medição, os valores de 1 Divine ou mais saíam altos demais em 7 de cada 10 desses casos.
 
+## 0.44.0
+
+- **A base conta no preço dos raros e mágicos.** Anel de Ouro, Amuleto Lunar, cintos com espaços de patuá, aljavas e armas com atributo fixo são comparados primeiro com a mesma base. Com menos de 5 iguais ou melhores, o app procura nas outras e avisa. Antes isso valia só para o Amuleto Solar.
+- **Menos sugestões altas demais.** Quando há poucos anúncios parecidos, o mais barato deles agora conta, a não ser que esteja muito abaixo dos outros. Antes o app podia ignorá-lo e sugerir o preço de quem pede muito mais.
+
 ## 0.43.1
 
 - **O espírito do Amuleto Solar conta no preço.** O app compara primeiro com outros Amuletos Solares, que sempre têm de 10 a 15 de espírito. Se houver menos de 5 iguais ou melhores, procura nas outras bases, e a etiqueta diz quantos eram Amuleto Solar.

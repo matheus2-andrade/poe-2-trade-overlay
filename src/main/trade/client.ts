@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { buildAdjustedQuery, type AdjustSearch } from '../../shared/adjust'
-import { baseFeatures, rareFeatures, tradeCategory, uniqueFeatures, type Feature } from '../../shared/itemFeatures'
+import { baseCounts, baseFeatures, rareFeatures, tradeCategory, uniqueFeatures, type Feature } from '../../shared/itemFeatures'
 import { missingGemLevel } from '../../shared/gems'
 import type { ParsedItem } from '../../shared/itemText'
 import type { NameCandidate } from '../../shared/screenMatch'
@@ -8,7 +8,7 @@ import { baseTypes, buildStatMatchers, buildTranslation, findBaseType, namePairs
 import { buildUpgradeQuery, compareItems, listedFeatures, missingFeatures, orient, singles, upgradeData, wantedFeatures, type ListedItem, type UpgradeData, type UpgradeListing, type UpgradeResult, type UpgradeSearch } from '../../shared/upgrade'
 import craftTable from '../../shared/craftMods.json'
 import type { ModTable } from '../../shared/craft'
-import { buildFeatureQuery, buildTradeQuery, isTooComplex, lighten, rareSteps, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
+import { buildFeatureQuery, buildTradeQuery, isTooComplex, lighten, MAX_COST, rareSteps, searchCost, settle, stepsFor, summarize, type Slack, type Step } from '../../shared/tradeQuery'
 import type { Comparison, ListingRow, TradeResult } from '../../shared/types'
 import { CachedHttp, type FetchFn } from '../prices/http'
 
@@ -17,6 +17,8 @@ const DAY = 24 * 60 * 60_000
 const ENOUGH = 3
 /** Só da mesma base, exige mais: com 3 anúncios, um preço baixo vira "isca" e sobra o que um vendedor sonhou. A comparação com as outras bases desempata. */
 const ENOUGH_BASE = 5
+/** Raros: com menos anúncios que isto, é mais difícil o mais barato ser isca (medido em 126 raros que sumiram do trade, 31/12/2026). */
+const FEW = 15
 /** A partir daqui a ordem por preço do trade deixa de ser confiável. */
 const CROWDED = 3000
 const RESULT_TTL = 10 * 60_000
@@ -194,16 +196,18 @@ export class TradeClient {
   }
 
   /** Os atributos que contam no preço e a base do item. Precisa dos dados da língua (ensureData). */
-  describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string } {
+  describe(item: ParsedItem): { features: Feature[]; unread: number; category?: string; baseType?: string; ownBase?: boolean } {
     if (item.rarity === 'Normal') return { features: baseFeatures(item), unread: 0, baseType: item.name }
-    const { mods, unread, fixed } = readMods(item.lines, this.matchers[item.lang] ?? [], readOptions(item))
+    const { mods, unread, fixed, unreadImplicit } = readMods(item.lines, this.matchers[item.lang] ?? [], readOptions(item))
     const unique = item.rarity === 'Unique'
+    const baseType = item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
     return {
       features: unique ? uniqueFeatures(item, mods) : rareFeatures(item, mods),
       // Num único, o mod sem faixa é igual em todos e não muda o preço. Joias e tábuas são a exceção: sorteiam qual mod vem.
       unread: unique && !item.uses && !/jewel|joia/i.test(item.itemClass) ? unread.length - fixed : unread.length,
       category: unique ? undefined : tradeCategory(item.itemClass),
-      baseType: item.rarity === 'Magic' ? findBaseType(item.name, this.bases[item.lang] ?? []) : item.baseType
+      baseType,
+      ownBase: !!baseType && baseCounts(item, mods, unreadImplicit)
     }
   }
 
@@ -350,27 +354,30 @@ export class TradeClient {
    * se forem poucos, aceita itens um pouco piores e, por último, só o que mais pesa.
    */
   private async compare(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
-    const { features, unread, ...base } = this.describe(item)
+    const { features, unread, ownBase, ...base } = this.describe(item)
     if (item.rarity !== 'Unique' && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
     const run = (fs: Feature[], opts: { slack: Slack; missing?: number; sameBase?: boolean }): Promise<TradeResult> =>
       this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, ...(opts.sameBase ? { category: undefined } : {}), recent }), toExalted)
 
-    const steps = stepsFor(item, features)
+    const steps = stepsFor(item, features, ownBase)
     /** O que sobrou de cada comparação que o trade recusou inteira. */
     const lighter = new Map<number, Feature[]>()
+    /** O maior custo que ainda pode passar: as comparações seguintes já começam dentro dele. */
+    let allowed = Infinity
     let sameBase: Listings | null = null
     let better: Listings | null = null
     let last: { r: Listings; i: number } | null = null
     for (const [i, step] of steps.entries()) {
-      if (step.sameBase && !base.baseType) continue
       // Já há preço com todos os mods menos um: quem só tem um deles vale menos.
       if (step.basis === 'part' && last && last.r.total >= ENOUGH && steps[last.i].basis === 'part' && step.features.length < steps[last.i].features.length) break
       // Sem folga no limite do trade: mostra o que já achou.
       if (i > 0 && this.waitSeconds() > 0) break
-      let used = step.features
+      let used = searchCost(step.features) > allowed ? lighten(step.features, allowed) : step.features
+      if (used !== step.features) lighter.set(i, used)
       let r = await run(used, step)
       while (r.kind === 'error' && isTooComplex(r.message) && used.length > 1 && this.waitSeconds() === 0) {
-        used = lighten(used)
+        allowed = searchCost(used) - 1
+        used = lighten(used, Math.min(allowed, MAX_COST))
         lighter.set(i, used)
         r = await run(used, step)
       }
@@ -453,7 +460,8 @@ export class TradeClient {
     })
     this.lastPrices = raw.map(({ listing: l }) => (l?.price ? `${l.price.amount} ${l.price.currency}` : '?'))
     const rows = raw.flatMap((x) => this.listingRow(x, item.lang, toExalted) ?? [])
-    const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null))
+    const made = item.rarity === 'Rare' || item.rarity === 'Magic'
+    const s = summarize(rows.map((r) => r.exalted).filter((v): v is number => v !== null), made && total < FEW)
     return {
       kind: 'listings',
       total,
