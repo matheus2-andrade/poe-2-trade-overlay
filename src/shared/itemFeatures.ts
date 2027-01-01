@@ -234,6 +234,17 @@ export function rareFeatures(item: ParsedItem, mods: MatchedMod[]): Feature[] {
   return out.map((f) => (weak && f.addon ? f : { ...f, minor: false, addon: undefined }))
 }
 
+/**
+ * A base muda o preço? Sim, quando o implícito dela não entra em nenhum total: espírito do Amuleto Solar, raridade do Anel de Ouro, espaços de patuá…
+ * A busca então começa pela mesma base, que sempre tem esse implícito e custa menos ao trade do que mais um filtro.
+ */
+export const baseCounts = (item: ParsedItem, mods: MatchedMod[], unreadImplicit = false): boolean =>
+  (item.rarity === 'Rare' || item.rarity === 'Magic') &&
+  !item.uses &&
+  !!tradeCategory(item.itemClass) &&
+  // Os que entram em totais são sempre reconhecidos: um implícito desconhecido é dos outros.
+  (unreadImplicit || mods.some((m) => m.group === 'implicit' && !PSEUDO.some((p) => p.from[statNumber(m.id)])))
+
 /** Acima disto o nível do item não libera mods melhores. */
 const topItemLevel = (category: string): number => (/weapon\.(wand|staff)$/.test(category) ? 81 : 82)
 

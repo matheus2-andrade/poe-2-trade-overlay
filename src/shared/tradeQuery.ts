@@ -132,21 +132,23 @@ export function buildFeatureQuery(
 }
 
 /** Custo de uma busca a partir do qual o trade, sem login, a recusa como "complexa demais" (medido em 31/12/2026). */
-const MAX_COST = 10
+export const MAX_COST = 10
 /** Um grupo de stats com o mesmo texto pesa o dobro dos filtros que tem. */
 const cost = (f: Feature): number => (f.alternatives?.length ? 4 : 1)
+
+export const searchCost = (features: Feature[]): number => features.reduce((t, f) => t + cost(f), 0)
 
 /**
  * Tira o que menos pesa até a busca caber no trade; sempre tira pelo menos um.
  * Primeiro os fracos; depois, do fim para o começo, o que não é nível de habilidade nem corrupção.
  */
-export function lighten(features: Feature[]): Feature[] {
+export function lighten(features: Feature[], max = MAX_COST): Feature[] {
   const rank = (f: Feature): number => (f.required ? 3 : f.exact && !f.addon ? 2 : f.minor ? 0 : 1)
   const order = [...features].reverse().sort((a, b) => rank(a) - rank(b))
   const out = new Set<Feature>()
   const total = (): number => features.reduce((t, f) => t + (out.has(f) ? 0 : cost(f)), 0)
   for (const f of order) {
-    if (features.length - out.size <= 1 || (out.size && total() <= MAX_COST)) break
+    if (features.length - out.size <= 1 || (out.size && total() <= max)) break
     out.add(f)
   }
   return features.filter((f) => !out.has(f))
@@ -217,19 +219,13 @@ export function baseSteps(features: Feature[]): Step[] {
   ]
 }
 
-/**
- * O implícito de um raro fica fora da busca, porque quase nunca muda o preço. O espírito do Amuleto Solar muda.
- * Toda essa base o tem, e pedir a base custa menos ao trade do que mais um filtro.
- */
-const baseMatters = (item: Pick<ParsedItem, 'name' | 'baseType'>): boolean => /\b(solar amulet|amuleto solar)\b/i.test(item.baseType ?? item.name)
-
-/** As comparações de um item, da mais exigente à mais folgada. */
-export function stepsFor(item: Pick<ParsedItem, 'rarity' | 'name' | 'baseType'>, features: Feature[]): Step[] {
+/** As comparações de um item, da mais exigente à mais folgada. `ownBase`: começa só pela mesma base (veja baseCounts). */
+export function stepsFor(item: Pick<ParsedItem, 'rarity'>, features: Feature[], ownBase = false): Step[] {
   const strong = features.filter((f) => !f.minor)
   if (item.rarity === 'Unique') return uniqueSteps(features.filter((f) => !f.minor || f.addon))
   if (item.rarity === 'Normal') return baseSteps(strong)
   const steps = rareSteps(features)
-  return baseMatters(item) ? [{ ...steps[0], sameBase: true }, ...steps] : steps
+  return ownBase ? [{ ...steps[0], sameBase: true }, ...steps] : steps
 }
 
 /**
@@ -251,13 +247,14 @@ export interface TradeListingPrice {
  * Venda sugerida: o preço do segundo anúncio mais barato, ignorando "iscas" (o menor
  * preço quando ele é menos da metade do seguinte). Fica entre os mais baratos sem
  * vender abaixo do mercado. Se o segundo custa mais de 1,5x o primeiro, vale o primeiro; a tela arredonda para uma moeda inteira.
+ * Com poucos anúncios (`few`), o mais barato só é isca abaixo de um quarto do seguinte, e aí vale o seguinte: tirá-lo antes disso deixava só quem pede alto.
  */
-export function summarize(prices: number[]): { min: number; median: number; suggested: number } | null {
+export function summarize(prices: number[], few = false): { min: number; median: number; suggested: number } | null {
   const sorted = prices.filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => a - b)
   if (!sorted.length) return null
-  const clean = sorted.length > 2 && sorted[0] < sorted[1] * 0.5 ? sorted.slice(1) : sorted
+  const clean = sorted.length > 2 && sorted[0] < sorted[1] * (few ? 0.25 : 0.5) ? sorted.slice(1) : sorted
   // Se o segundo já é bem mais caro, ninguém paga isso com o primeiro à venda.
   const steep = clean.length > 1 && clean[1] > clean[0] * 1.5
-  const anchor = clean[steep ? 0 : Math.min(1, clean.length - 1)]
+  const anchor = clean[steep || (few && clean.length < sorted.length) ? 0 : Math.min(1, clean.length - 1)]
   return { min: sorted[0], median: sorted[Math.floor((sorted.length - 1) / 2)], suggested: anchor }
 }
