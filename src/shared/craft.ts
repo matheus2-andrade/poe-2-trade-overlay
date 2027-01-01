@@ -352,6 +352,8 @@ export interface PricedTarget {
   key: string
   /** Em Exalted; null: anúncios de menos para confiar. */
   price: number | null
+  /** Anúncios que chegam para reprovar, mas não para mostrar o valor: com poucos, ele costuma sair alto demais. */
+  few?: boolean
 }
 
 export interface CraftChoice {
@@ -372,7 +374,7 @@ export interface CraftResult {
   /** Um por tipo de orb (comum, maior, perfeito), com o presságio quando ele melhora a conta. */
   choices: CraftChoice[]
   /** Quanto passaria a valer com cada mod bom, do mais caro ao mais barato. A chance é a do orb que mais ajuda. */
-  after: { label: string; price: number; chance: number }[]
+  after: { label: string; price: number; chance: number; few: boolean }[]
   /** Grupos buscados sem anúncios suficientes. */
   unlisted: string[]
   /** Faltou preço para a maior parte do que pode sair: não dá nem para reprovar. */
@@ -388,6 +390,7 @@ export interface CraftResult {
 /** Junta chance, custo e preço. `cost`: preço em Exalted de um orb ou presságio pelo nome em inglês. */
 export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarget[], cost: (name: string) => number | null, tableDate: string): CraftResult {
   const price = new Map(priced.map((p) => [p.key, p.price]))
+  const few = new Set(priced.filter((p) => p.few).map((p) => p.key))
   const known = plan.targets.filter((t) => typeof price.get(t.key) === 'number')
   const lift = (t: Target): number => Math.max(0, price.get(t.key)! - (now ?? 0))
   // Um grupo sem preço conta, na conta otimista, como o melhor dos que têm.
@@ -431,7 +434,7 @@ export function evaluate(plan: CraftPlan, now: number | null, priced: PricedTarg
     choices,
     after: known
       .filter((t) => lift(t) > 0)
-      .map((t) => ({ label: t.label, price: price.get(t.key)!, chance: Math.max(0, ...options.map((o) => o.good(t))) }))
+      .map((t) => ({ label: t.label, price: price.get(t.key)!, chance: Math.max(0, ...options.map((o) => o.good(t))), few: few.has(t.key) }))
       .sort((a, b) => b.price - a.price),
     unlisted: plan.targets.filter((t) => price.get(t.key) === null).map((t) => t.label),
     thin,
@@ -536,6 +539,8 @@ export interface EssenceChoice {
   cost: number
   /** Quanto o item passaria a valer, em Exalted, no melhor caso. null: anúncios de menos. */
   price: number | null
+  /** Anúncios que chegam para reprovar, mas não para mostrar o valor. */
+  few: boolean
   /** O preço é alto demais para um mod garantido que qualquer um pode comprar: não dá para mostrar como se fosse certo. */
   doubtful: boolean
   loses?: EssencePlan['loses']
@@ -549,10 +554,10 @@ export interface EssenceChoice {
 const TOO_GOOD = 5
 
 /** Reprova só quando nem o dobro do ganho, no melhor caso, paga a essência mais barata daquele atributo. */
-export function judgeEssence(p: EssencePlan, now: number | null, price: number | null): EssenceChoice {
+export function judgeEssence(p: EssencePlan, now: number | null, price: number | null, few = false): EssenceChoice {
   const no = now !== null && price !== null && Math.max(0, price - now) * PRICE_DOUBT <= p.cheapest
-  const doubtful = now !== null && price !== null && price > (now + p.cost) * TOO_GOOD
-  return { name: p.name, cost: p.cost, price, doubtful, loses: p.loses, verdict: no ? 'no' : 'unsure' }
+  const doubtful = !few && now !== null && price !== null && price > (now + p.cost) * TOO_GOOD
+  return { name: p.name, cost: p.cost, price, few, doubtful, loses: p.loses, verdict: no ? 'no' : 'unsure' }
 }
 
 export interface EssenceResult {

@@ -23,6 +23,11 @@ import type { TradeClient } from './trade/client'
 const MAX_WAIT_SECONDS = 24
 /** Com menos anúncios que isto, o preço é o que um ou dois vendedores sonharam: um anel de 1 divine "chegava" a 100. */
 const MIN_LISTINGS = 3
+/**
+ * Com menos anúncios que isto, a etiqueta não mostra quanto o item valeria. Na medição de 31/12, das sugestões de 1 divine ou mais,
+ * 73% ficaram mais de 20% acima do último pedido com 3 a 14 anúncios, e 29% com 15 ou mais. Um valor alto demais ainda serve para reprovar.
+ */
+const SHOW_LISTINGS = 15
 
 const trusted = (r: TradeResult): number | null => (r.kind === 'listings' && r.total >= MIN_LISTINGS && (r.rows?.length ?? 0) >= MIN_LISTINGS ? r.suggested : null)
 
@@ -53,12 +58,12 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   let waited = 0
   /** O preço do item com estes atributos (null: anúncios de menos), a espera quando ela é longa demais ou 'gone'. */
-  const price = async (features: Feature[], working: CraftSection['state']): Promise<{ exalted: number | null } | { wait: number } | 'gone'> => {
+  const price = async (features: Feature[], working: CraftSection['state']): Promise<{ exalted: number | null; few: boolean } | { wait: number } | 'gone'> => {
     for (;;) {
       if (!d.alive()) return 'gone'
       d.onState(working)
       const r = await d.trade.priceFeatures(item, features, d.league, d.toExalted, sameBase)
-      if (r.kind !== 'wait') return { exalted: trusted(r) }
+      if (r.kind !== 'wait') return { exalted: trusted(r), few: r.kind === 'listings' && r.total < SHOW_LISTINGS }
       if (waited + r.seconds > MAX_WAIT_SECONDS) return { wait: r.seconds }
       waited += r.seconds
       await sleep(r.seconds * 1000 + 300)
@@ -77,7 +82,7 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
       if (r === 'gone') return null
       // Pela metade, a conta reprovaria ou animaria por falta de dados: melhor não mostrar.
       if ('wait' in r) return { kind: 'wait', seconds: r.wait }
-      priced.push({ key: t.key, price: r.exalted })
+      priced.push({ key: t.key, price: r.exalted, few: r.few })
     }
     orbs = evaluate(plan, now, priced, d.cost, table.date)
   }
@@ -94,7 +99,7 @@ export async function checkCraft(item: ParsedItem, d: Deps): Promise<CraftSectio
       essences.skipped += picked.length - i
       break
     }
-    essences.choices.push(judgeEssence(p, now, r.exalted))
+    essences.choices.push(judgeEssence(p, now, r.exalted, r.few))
   }
   if (!d.alive()) return null
   return { kind: 'done', orbs, essences: { ...essences, working: false } }

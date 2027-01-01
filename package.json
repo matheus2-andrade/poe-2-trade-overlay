@@ -1,7 +1,7 @@
 {
   "name": "vaalet",
   "productName": "Vaalet",
-  "version": "0.44.0",
+  "version": "0.44.1",
   "description": "Overlay para Path of Exile 2: preços e comandos rápidos.",
   "private": true,
   "main": "./out/main/index.js",

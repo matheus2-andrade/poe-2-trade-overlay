@@ -211,6 +211,9 @@ describe('essências', () => {
     // Bom demais para ser verdade: não aprova nem mostra o valor.
     expect(judgeEssence(life, 4, 5242)).toMatchObject({ verdict: 'unsure', doubtful: true })
     expect(judgeEssence(life, 100, 200).doubtful).toBe(false)
+    // Com poucos anúncios o valor não aparece, mas um preço baixo ainda reprova.
+    expect(judgeEssence(life, 4, 5242, true)).toMatchObject({ verdict: 'unsure', few: true, doubtful: false })
+    expect(judgeEssence(life, 100, 100, true).verdict).toBe('no')
   })
 
   it('todo tipo de item da tabela de mods tem as suas essências', () => {
@@ -242,6 +245,12 @@ describe('buscas', () => {
   it('um ou dois anúncios não fazem preço', async () => {
     const { state } = await run(listing(300), [listing(31167, 2)])
     expect(state).toMatchObject({ kind: 'done', orbs: { after: [], thin: true } })
+  })
+
+  it('só mostra o valor com 15 anúncios ou mais', async () => {
+    const after = async (total: number): Promise<any> => ((await run(listing(100), [{ ...listing(500), total } as TradeResult])).state as any).orbs.after[0]
+    expect(await after(14)).toMatchObject({ price: 500, few: true })
+    expect(await after(15)).toMatchObject({ price: 500, few: false })
   })
 
   it('com o item cheio, ainda avalia as essências, até três', async () => {

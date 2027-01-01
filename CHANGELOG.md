@@ -2,6 +2,10 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.44.1
+
+- **Crafting sem valor inflado.** A dica de crafting só mostra quanto o item poderia valer quando há 15 anúncios parecidos ou mais. Com menos, ela diz "poucos anúncios": na nossa medição, os valores de 1 Divine ou mais saíam altos demais em 7 de cada 10 desses casos.
+
 ## 0.44.0
 
 - **A base conta no preço dos raros e mágicos.** Anel de Ouro, Amuleto Lunar, cintos com espaços de patuá, aljavas e armas com atributo fixo são comparados primeiro com a mesma base. Com menos de 5 iguais ou melhores, o app procura nas outras e avisa. Antes isso valia só para o Amuleto Solar.
