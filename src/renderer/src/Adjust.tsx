@@ -23,7 +23,10 @@ export function Adjust(): React.JSX.Element | null {
 }
 
 function Item({ data }: { data: AdjustData }): React.JSX.Element {
-  const [upgrading, setUpgrading] = useState(false)
+  const [upgrading, setUpgrading] = useState(!!data.startUpgrade)
+  // O modo Preço busca ao abrir: quem veio pela Melhoria só gasta essa busca se for até ele.
+  const priced = useRef(!data.startUpgrade)
+  if (!upgrading) priced.current = true
   return (
     <div className="adjust">
       <div className="adjust-head">
@@ -37,7 +40,7 @@ function Item({ data }: { data: AdjustData }): React.JSX.Element {
         </button>
       </div>
       {/* Os dois ficam montados: trocar de modo não perde o que foi marcado nem o resultado. */}
-      <Panel data={data} hidden={upgrading} />
+      {priced.current && <Panel data={data} hidden={upgrading} />}
       {data.upgrade && <Upgrade data={data} upgrade={data.upgrade} hidden={!upgrading} />}
     </div>
   )

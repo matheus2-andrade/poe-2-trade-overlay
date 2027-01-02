@@ -30,13 +30,15 @@ export const isCompared = (item: ParsedItem): boolean =>
   item.rarity === 'Unique' || item.rarity === 'Rare' || item.rarity === 'Magic' || (item.rarity === 'Normal' && !!item.itemLevel && (!!tradeCategory(item.itemClass) || !!item.uses))
 
 /** Raros e mágicos de equipamento: os únicos têm os mesmos atributos em todos os anúncios. */
-const isUpgradable = (item: ParsedItem): boolean => (item.rarity === 'Rare' || item.rarity === 'Magic') && !item.unidentified && !!tradeCategory(item.itemClass)
+export const isUpgradable = (item: ParsedItem): boolean => (item.rarity === 'Rare' || item.rarity === 'Magic') && !item.unidentified && !!tradeCategory(item.itemClass)
 const TOO_COMPLEX = 'são atributos demais para o site. Desmarque alguns.'
 /** Tipo da exigência de nível de personagem nos anúncios. */
 const LEVEL_REQUIREMENT = 62
 
 type ToExalted = (amount: number, currency: string) => number | null
 type Listings = Extract<TradeResult, { kind: 'listings' }>
+/** Espera a vez no limite do trade. Quem passa isto tem tempo: faz todas as comparações e deixa uma folga para os preços que o jogador pedir. */
+export type Pause = (seconds: number) => Promise<void>
 const host = (lang: 'en' | 'pt'): string => (lang === 'pt' ? 'https://br.pathofexile.com' : 'https://www.pathofexile.com')
 
 interface Listed {
@@ -157,6 +159,16 @@ export class TradeClient {
       if (inWindow.length >= max) return Math.ceil((rule.period * 1000 - (now - inWindow[inWindow.length - max])) / 1000)
     }
     return 0
+  }
+
+  /** Dá para fazer mais uma busca? Com `pause`, espera até dar. */
+  private async free(pause?: Pause): Promise<boolean> {
+    for (;;) {
+      const wait = this.waitSeconds(pause ? SPARE_SHARE : 1)
+      if (!wait) return true
+      if (!pause) return false
+      await pause(wait)
+    }
   }
 
   private readLimits(headers: { get(n: string): string | null }, status: number): void {
@@ -327,25 +339,27 @@ export class TradeClient {
   }
 
   /** Com milhares de anúncios o trade não devolve os mais baratos de verdade; só com os do último dia, devolve. */
-  private async cheapest(item: ParsedItem, league: string, query: (recent: boolean) => Record<string, unknown>, toExalted: ToExalted): Promise<TradeResult> {
+  private async cheapest(item: ParsedItem, league: string, query: (recent: boolean) => Record<string, unknown>, toExalted: ToExalted, pause?: Pause): Promise<TradeResult> {
     const first = await this.runSearch(item, league, query(false), toExalted)
-    if (first.kind !== 'listings' || first.total < CROWDED || this.waitSeconds() > 0) return first
+    if (first.kind !== 'listings' || first.total < CROWDED || !(await this.free(pause))) return first
     const fresh = await this.runSearch(item, league, query(true), toExalted)
     return fresh.kind === 'listings' && fresh.total >= ENOUGH ? { ...fresh, total: first.total } : first
   }
 
-  async search(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
+  async search(item: ParsedItem, league: string, toExalted: ToExalted, pause?: Pause): Promise<TradeResult> {
     const refused = this.refuse(item)
     if (refused) return refused
     // O mesmo item de novo em poucos minutos não gasta outra busca.
     const key = JSON.stringify([league, item.name, item.baseType, item.corrupted, item.gemLevel, item.gemQuality, item.lines])
     const known = this.cached(key)
     if (known) return known
-    const wait = this.waitSeconds()
-    if (wait > 0) return { kind: 'wait', seconds: wait }
+    if (!(await this.free(pause))) return { kind: 'wait', seconds: this.waitSeconds() || 1 }
     await this.ensureData(item.lang)
-    const r = isCompared(item) ? await this.compare(item, league, toExalted) : await this.runSearch(item, league, buildTradeQuery(item, []), toExalted)
+    const opened = this.lastSearchUrl
+    const r = isCompared(item) ? await this.compare(item, league, toExalted, pause) : await this.runSearch(item, league, buildTradeQuery(item, []), toExalted)
     this.keep(key, r)
+    // O menu da bandeja abre a última busca do jogador, não uma que o app fez sozinho.
+    if (pause) this.lastSearchUrl = opened
     return r
   }
 
@@ -353,11 +367,11 @@ export class TradeClient {
    * Preço de um item cujo valor depende dos atributos. Começa pelos anúncios iguais ou melhores em tudo;
    * se forem poucos, aceita itens um pouco piores e, por último, só o que mais pesa.
    */
-  private async compare(item: ParsedItem, league: string, toExalted: ToExalted): Promise<TradeResult> {
+  private async compare(item: ParsedItem, league: string, toExalted: ToExalted, pause?: Pause): Promise<TradeResult> {
     const { features, unread, ownBase, ...base } = this.describe(item)
     if (item.rarity !== 'Unique' && !features.length) return { kind: 'error', message: 'Não reconheci os mods deste item.' }
     const run = (fs: Feature[], opts: { slack: Slack; missing?: number; sameBase?: boolean }): Promise<TradeResult> =>
-      this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, ...(opts.sameBase ? { category: undefined } : {}), recent }), toExalted)
+      this.cheapest(item, league, (recent) => buildFeatureQuery(item, fs, { ...base, ...opts, ...(opts.sameBase ? { category: undefined } : {}), recent }), toExalted, pause)
 
     const steps = stepsFor(item, features, ownBase)
     /** O que sobrou de cada comparação que o trade recusou inteira. */
@@ -371,11 +385,11 @@ export class TradeClient {
       // Já há preço com todos os mods menos um: quem só tem um deles vale menos.
       if (step.basis === 'part' && last && last.r.total >= ENOUGH && steps[last.i].basis === 'part' && step.features.length < steps[last.i].features.length) break
       // Sem folga no limite do trade: mostra o que já achou.
-      if (i > 0 && this.waitSeconds() > 0) break
+      if (i > 0 && !(await this.free(pause))) break
       let used = searchCost(step.features) > allowed ? lighten(step.features, allowed) : step.features
       if (used !== step.features) lighter.set(i, used)
       let r = await run(used, step)
-      while (r.kind === 'error' && isTooComplex(r.message) && used.length > 1 && this.waitSeconds() === 0) {
+      while (r.kind === 'error' && isTooComplex(r.message) && used.length > 1 && (await this.free(pause))) {
         allowed = searchCost(used) - 1
         used = lighten(used, Math.min(allowed, MAX_COST))
         lighter.set(i, used)

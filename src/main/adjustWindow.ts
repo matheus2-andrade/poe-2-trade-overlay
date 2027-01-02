@@ -35,7 +35,8 @@ export class AdjustWindow {
     return load.then(() => undefined)
   }
 
-  async show(data: AdjustData): Promise<void> {
+  /** `focus`: aberta por um clique na janela do app, e não por um atalho no jogo. */
+  async show(data: AdjustData, focus = false): Promise<void> {
     if (!this.win) this.ready = this.create()
     // A posição é a do mouse no aperto, mesmo que a janela demore a abrir.
     const cursor = screen.getCursorScreenPoint()
@@ -51,7 +52,8 @@ export class AdjustWindow {
     win.setBounds({ x: Math.round(x), y: Math.round(y), width: WIDTH, height })
     win.webContents.send('adjust:show', data)
     // Sem tomar o foco: com Ctrl e Alt ainda apertados, o jogo não veria as teclas serem soltas.
-    win.showInactive()
+    if (focus) win.show()
+    else win.showInactive()
   }
 
   /** O jogador clicou nela, e as teclas vão para os campos. */

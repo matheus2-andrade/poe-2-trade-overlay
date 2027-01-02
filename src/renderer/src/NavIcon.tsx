@@ -7,6 +7,12 @@ const PATHS: Record<TabId, React.JSX.Element> = {
       <circle cx="6.7" cy="6.7" r="1.1" />
     </>
   ),
+  character: (
+    <>
+      <circle cx="10" cy="6.5" r="3.3" />
+      <path d="M3.500 17c.6-3.500 3.200-5.200 6.500-5.200s5.900 1.700 6.500 5.200" />
+    </>
+  ),
   commands: (
     <>
       <rect x="2" y="5" width="16" height="10" rx="1.5" />

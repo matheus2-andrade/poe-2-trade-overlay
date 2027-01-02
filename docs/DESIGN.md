@@ -99,6 +99,7 @@ Vale para toda tela, etiqueta ou texto novo. As cores e classes citadas estão e
 - Nas recompensas do Ritual e dos Espólios de Guerra, item em dúvida mostra o menor valor possível com "+" no fim ("2 caos+"), em `--warn`. O atalho fica só na faixa de baixo.
 - A melhor opção ganha ★ e contorno, só quando há mais de uma com preço.
 - Quando a melhor não é clara (preços parecidos, faltando ou só médios, com "~"), nenhuma ganha ★, e uma faixa curta diz por quê.
+- **Atalho que muda de função por um tempo** (ler as peças do personagem): uma faixa no alto fica na tela enquanto isso durar, diz o que o atalho faz agora e termina com Esc.
 - As etiquetas não recebem cliques e somem sozinhas. Nada do app pode aparecer no print que ele mesmo lê.
 
 ## Movimento e teclado

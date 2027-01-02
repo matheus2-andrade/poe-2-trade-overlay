@@ -3,6 +3,7 @@ import type { MapLog } from '../../shared/mapSession'
 import { isSnoozed, SNOOZE_MS } from '../../shared/changelog'
 import { TABS, type PriceState, type Settings, type TabId, type UpdateState } from '../../shared/types'
 import mark from './mark.svg'
+import { Character } from './Character'
 import { Commands } from './Commands'
 import { categoryName, fmtDate } from './format'
 import { Maps } from './Maps'
@@ -13,7 +14,7 @@ import { Range } from './Range'
 import { SettingsPage } from './SettingsPage'
 import { UpdateDialog } from './UpdateDialog'
 
-const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', settings: 'Configurações' }
+const TAB_NAMES: Record<TabId, string> = { prices: 'Preços', character: 'Meu personagem', commands: 'Comandos', quick: 'Atalhos', ring: 'Alcance', maps: 'Lucro por mapa', settings: 'Configurações' }
 
 /** Escrevendo num campo ou com um quadro aberto, um Enter cairia no botão de atualizar. */
 function busy(): boolean {
@@ -130,6 +131,7 @@ export function App(): React.JSX.Element {
         {tab !== 'prices' && <h2 className="page-title">{TAB_NAMES[tab]}</h2>}
         <main role="tabpanel" id="panel" aria-labelledby={`tab-${tab}`}>
           {tab === 'prices' && <Prices state={state} names={names} filters={filters} setFilters={setFilters} />}
+          {tab === 'character' && settings && <Character snap={snap ?? null} settings={settings} />}
           {tab === 'commands' && settings && <Commands settings={settings} onEdit={() => setTab('settings')} onEditQuick={() => setTab('quick')} />}
           {tab === 'quick' && settings && <Quick settings={settings} save={save} />}
           {tab === 'ring' && settings && <Range settings={settings} save={save} />}

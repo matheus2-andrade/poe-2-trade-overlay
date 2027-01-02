@@ -1,6 +1,7 @@
 import type { UpgradeResult, UpgradeSearch } from './upgrade'
 import type { AdjustData, AdjustResult, AdjustSearch, AdjustStart } from './adjust'
 import type { ReleaseNote, UpdateSnooze } from './changelog'
+import type { CharacterAction, CharacterState } from './character'
 import type { MapAction } from './mapBatch'
 import type { MapLog } from './mapSession'
 import type { QuickSettings } from './quick'
@@ -70,7 +71,7 @@ export interface Settings {
 }
 
 /** Abas da janela do app, na ordem em que aparecem. */
-export const TABS = ['prices', 'commands', 'quick', 'ring', 'maps', 'settings'] as const
+export const TABS = ['prices', 'character', 'commands', 'quick', 'ring', 'maps', 'settings'] as const
 export type TabId = (typeof TABS)[number]
 
 export type UpdateState =
@@ -212,6 +213,10 @@ export interface OverlayApi {
   /** Cria, muda ou apaga lotes e mapas. */
   changeMaps(action: MapAction): Promise<MapLog>
   onMaps(cb: (log: MapLog) => void): () => void
+  getCharacter(): Promise<CharacterState>
+  /** Lê, troca, tira ou avalia de novo as peças do personagem. */
+  changeCharacter(action: CharacterAction): Promise<void>
+  onCharacter(cb: (state: CharacterState) => void): () => void
   onScreen(cb: (data: ScreenOverlayData) => void): () => void
   onRing(cb: (view: RingView) => void): () => void
   /** Fecha o ajuste do anel; null desiste das mudanças. */

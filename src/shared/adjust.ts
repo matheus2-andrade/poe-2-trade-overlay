@@ -34,6 +34,8 @@ export interface AdjustData {
   rates: Rates
   /** Presente quando dá para buscar uma melhoria para o item. */
   upgrade?: UpgradeData
+  /** Abre já no modo Melhoria, sem buscar o preço. */
+  startUpgrade?: boolean
 }
 
 export type AdjustLimits = Pick<AdjustRow, 'on' | 'min' | 'max'>

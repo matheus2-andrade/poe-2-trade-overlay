@@ -46,6 +46,12 @@ export function commandGroups({ priceKey, mapKey, hideKey, quick }: Pick<Setting
             'Únicos, raros e mágicos são comparados no site de trade com itens de atributos iguais ou melhores (rolagens, nível da habilidade, corrupção, DPS, defesas); bases brancas, pelo nível do item, qualidade e soquetes; gemas também são buscadas lá. Moedas e runas usam a tabela do poe.ninja. Com a dica de crafting ligada nas Configurações (ela vem desligada), os raros e mágicos ganham a seção Crafting em seguida: quanto custa pôr mais um mod, a chance de ele valorizar o item, as essências que servem nele e se não compensa. Ela faz até 7 buscas a mais, só enquanto a etiqueta estiver aberta e sem gastar o limite dos próximos preços.'
         },
         {
+          keys: ['Ctrl', priceKey],
+          title: 'Ler as peças do seu personagem',
+          description: 'Depois de clicar em Ler peças no jogo, na aba Meu personagem. Com o mouse sobre cada peça vestida, uma por aperto.',
+          more: 'Uma faixa na tela mostra a última peça lida e o que falta. Enquanto ela está lá, o atalho lê peças em vez de mostrar preços. A leitura termina com Esc, ao usar um atalho que lê a tela ou depois de 2 minutos sem nenhuma peça. Os preços vêm do mesmo cálculo do atalho comum, um de cada vez, para respeitar o limite de buscas do site de trade.'
+        },
+        {
           keys: ['Ctrl', 'Alt', priceKey],
           title: 'Ajustar a busca ou achar uma melhoria',
           description:

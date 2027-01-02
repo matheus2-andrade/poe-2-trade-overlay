@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AdjustData } from '../shared/adjust'
+import type { CharacterState } from '../shared/character'
 import type { MapLog } from '../shared/mapSession'
 import type { RingView } from '../shared/ring'
 import type { OverlayApi, PopupData, PriceState, ScreenOverlayData, Settings, TabId, UpdateState } from '../shared/types'
@@ -15,6 +16,9 @@ const api: OverlayApi = {
   getMaps: () => ipcRenderer.invoke('maps:get'),
   changeMaps: (action) => ipcRenderer.invoke('maps:change', action),
   onMaps: (cb) => listen<MapLog>('maps:state', cb),
+  getCharacter: () => ipcRenderer.invoke('character:get'),
+  changeCharacter: (action) => ipcRenderer.invoke('character:change', action),
+  onCharacter: (cb) => listen<CharacterState>('character:state', cb),
   getState: () => ipcRenderer.invoke('prices:get'),
   refresh: () => ipcRenderer.invoke('prices:refresh'),
   getNames: () => ipcRenderer.invoke('names:get'),
