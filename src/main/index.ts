@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, net, Notific
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
+import { missingPieces, pieceGroup, pieceLabel, type CharacterAction, type CharacterState } from '../shared/character'
 import type { CraftSection } from '../shared/craft'
 import { adjustRows, startStep, type AdjustSearch, type AdjustStart } from '../shared/adjust'
 import { isGemLine, matchGemLine, rewardGem, type GemMatch } from '../shared/gems'
@@ -10,7 +11,7 @@ import { buildIndex } from '../shared/lookup'
 import type { ParsedItem } from '../shared/itemText'
 import { findPrice } from '../shared/lookup'
 import { atLeast, gamePrice, inUnit, ratesOf, signedPrice, stackText, totalText, type Rates } from '../shared/money'
-import { priceCheck } from '../shared/priceCheck'
+import { priceCheck, type PriceCheckResult } from '../shared/priceCheck'
 import { ScreenMatcher, type Box, type NameCandidate } from '../shared/screenMatch'
 import { missingText, tabHasItems, valueStash, type StashPrices } from '../shared/stashValue'
 import { cellFor, cellLook, findItemGrids, isRewardGrid, itemRect, type ItemGrid } from '../shared/itemGrid'
@@ -27,6 +28,7 @@ import { hasHiddenMod, optionTemplates, readOption, withOption } from '../shared
 import { findWellOptions, optionPixels } from '../shared/wellScreen'
 import type { UpgradeResult, UpgradeSearch } from '../shared/upgrade'
 import { AdjustWindow } from './adjustWindow'
+import { CharacterTracker, type PieceResult } from './character'
 import { checkCraft } from './craft'
 import { PriceHotkey } from './hotkey'
 import { gameInFront } from './foreground'
@@ -42,7 +44,7 @@ import { priceWell, type WellPrices } from './well'
 import { copyOldData } from './oldData'
 import { SettingsStore } from './settings'
 import { HIDDEN_ARG, setOpenAtLogin, syncOpenAtLogin } from './startup'
-import { isCompared, TradeClient } from './trade/client'
+import { isCompared, isUpgradable, TradeClient } from './trade/client'
 import { Updater } from './updater'
 
 const APP_UA = `vaalet/${app.getVersion()} (uso pessoal)`
@@ -114,12 +116,17 @@ async function loadNames(): Promise<void> {
   }
 }
 
+/** Raros, mágicos e únicos sempre, porque o preço depende dos atributos; gemas e itens brancos quando o poe.ninja não tem preço. */
+const needsTrade = ({ kind, item }: PriceCheckResult): boolean =>
+  kind === 'rare' || item.rarity === 'Unique' || (kind === 'unknown' && (item.rarity === 'Normal' || item.rarity === 'Gem'))
+
 let pressId = 0
 /** Quantas vezes o jogador escondeu os preços: a leitura de tela para se isso mudar no meio dela. */
 let dismissals = 0
 async function onItemText(text: string): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
+  if (character.reading) return onPiece(text, item)
   const id = ++pressId
   adjustWindow.hide()
   try {
@@ -138,9 +145,7 @@ async function onItemText(text: string): Promise<void> {
     englishName: item.lang === 'pt' ? trade.translate(item.name) : undefined,
     rates: currentRates()
   }
-  // Raros, mágicos e únicos sempre, porque o preço depende dos atributos; gemas e itens brancos quando o poe.ninja não tem preço.
-  const needTrade =
-    result.kind === 'rare' || item.rarity === 'Unique' || (result.kind === 'unknown' && (item.rarity === 'Normal' || item.rarity === 'Gem'))
+  const needTrade = needsTrade(result)
   if (needTrade) base.adjustKey = settings.get().priceKey
   await popup.show(needTrade ? { ...base, trade: { kind: 'searching' } } : base, settings.get().popupSeconds)
   if (!needTrade) return
@@ -184,7 +189,7 @@ function gemInEnglish(item: ParsedItem): ParsedItem {
 
 let adjusting: { id: number; item: ParsedItem; url: string | null; upgradeUrl: string | null } | null = null
 
-async function onAdjustText(text: string): Promise<void> {
+async function onAdjustText(text: string, startUpgrade = false): Promise<void> {
   const item = parseItemText(text)
   if (!item) return
   // Moedas, runas e afins têm preço de tabela e nenhum atributo para escolher.
@@ -216,8 +221,9 @@ async function onAdjustText(text: string): Promise<void> {
       compared && unread ? `${unread === 1 ? '1 mod não reconhecido ficou' : `${unread} mods não reconhecidos ficaram`} de fora.` : ''
     ].filter(Boolean),
     rates: currentRates(),
-    upgrade
-  })
+    upgrade,
+    startUpgrade: startUpgrade && !!upgrade
+  }, startUpgrade)
 }
 
 /** A janela abre com a busca do Ctrl+letra, já afrouxada se foi preciso; se ela acabou de ser feita, não gasta outra. */
@@ -286,6 +292,8 @@ const ringOverlay = new RingOverlay(
 
 /** Um print sem nada do app por cima: etiquetas antigas e o anel seriam lidos como parte do jogo. */
 function cleanCapture(): Promise<Capture | null> {
+  // A faixa da leitura do personagem sai da tela junto.
+  stopReading()
   popup.hide()
   adjustWindow.hide()
   screenOverlay.hide()
@@ -305,6 +313,110 @@ async function onRingKey(action: RingAction): Promise<void> {
   if (!capture) return screenOverlay.show({ labels: [], status: NO_CAPTURE }, 6)
   const shot = `data:image/jpeg;base64,${capture.full.toJPEG(92).toString('base64')}`
   await ringOverlay.adjust(screen.getDisplayNearestPoint(capture.cursor).bounds, shot)
+}
+
+// ---- Meu personagem: as peças vestidas, lidas com o mesmo Ctrl+letra, e o valor delas ----
+
+/** Sem nenhuma peça por este tempo, a leitura termina: o Ctrl+letra volta a mostrar preços. */
+const READING_SECONDS = 120
+let readingTimer: NodeJS.Timeout | null = null
+
+const character = new CharacterTracker({
+  file: join(app.getPath('userData'), 'character.json'),
+  price: priceForBuild,
+  onChange: (state: CharacterState) => win?.webContents.send('character:state', state)
+})
+
+/** O preço do Ctrl+letra para uma peça do personagem, sem pressa: espera o limite do trade em vez de desistir. */
+async function priceForBuild(text: string): Promise<PieceResult> {
+  const item = parseItemText(text)
+  const snap = prices.state.snapshot
+  if (!item) return { problem: 'Não consegui ler esta peça.' }
+  if (!snap || snap.divineInExalted <= 0) return { problem: 'Ainda sem a tabela de preços.' }
+  await trade.ensureData(item.lang).catch(() => undefined)
+  const result = priceCheck(currentIndex(), item, currentRates(), (n) => trade.translate(n))
+  const inDivine = (exalted: number, approx: boolean): PieceResult => ({ price: { divine: exalted / snap.divineInExalted, approx } })
+  const table = result.kind === 'priced' ? result.entry.exalted : null
+  if (!needsTrade(result)) return table === null ? { problem: 'Sem preço no poe.ninja.' } : inDivine(table, false)
+  const pause = (seconds: number): Promise<void> => new Promise((r) => setTimeout(r, seconds * 1000))
+  let t: TradeResult
+  for (;;) {
+    t = await trade.search(item, snap.league.id, toExalted, pause).catch((err): TradeResult => ({ kind: 'error', message: err instanceof Error ? err.message : String(err) }))
+    if (t.kind !== 'wait') break
+    await pause(t.seconds)
+  }
+  if (t.kind === 'listings' && t.suggested !== null) return inDivine(t.suggested, t.total < 3 || (!!t.compared && t.compared.basis !== 'equal'))
+  // Único sem anúncio parecido: o preço médio dele, sem olhar os atributos.
+  if (table !== null) return inDivine(table, true)
+  return { problem: t.kind === 'error' ? `Trade: ${t.message}` : 'Nenhum anúncio parecido.' }
+}
+
+/** A faixa fica na tela enquanto a leitura dura: é ela que diz que o Ctrl+letra está lendo peças. */
+function showReading(status: string, seconds = READING_SECONDS): Promise<void> {
+  return screenOverlay.show({ labels: [], status }, seconds)
+}
+
+function startReading(swap?: number): void {
+  const old = swap === undefined ? undefined : character.piece(swap)
+  if (swap !== undefined && !old) return
+  popup.hide()
+  adjustWindow.hide()
+  character.reading = { swap }
+  keepReading()
+  const key = `Ctrl+${settings.get().priceKey}`
+  void showReading(old ? `${pieceLabel(character.state, old)}: ${key} sobre a peça nova · Esc desiste` : `Lendo seu personagem: ${key} sobre cada peça vestida · Esc termina`)
+}
+
+function keepReading(): void {
+  if (readingTimer) clearTimeout(readingTimer)
+  readingTimer = setTimeout(stopReading, READING_SECONDS * 1000)
+}
+
+function stopReading(): void {
+  if (readingTimer) clearTimeout(readingTimer)
+  readingTimer = null
+  if (!character.reading) return
+  character.reading = null
+  screenOverlay.hide()
+}
+
+/** Ctrl+letra durante a leitura: a peça entra no personagem, e o preço dela vem depois. */
+async function onPiece(text: string, item: ParsedItem): Promise<void> {
+  const group = pieceGroup(item)
+  keepReading()
+  if (!group) return showReading('Isto não é uma peça do personagem · Esc termina a leitura')
+  await trade.ensureData(item.lang).catch(() => undefined)
+  // Esc enquanto os dados do trade baixavam.
+  const reading = character.reading
+  if (!reading) return
+  const about = trade
+    .describe(item)
+    .features.filter((f) => !f.minor)
+    .slice(0, 3)
+    .map((f) => (f.value === null || /\d/.test(f.label) ? f.label : `${f.label} ${f.value.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`))
+    .join(' · ')
+  const old = reading.swap === undefined ? undefined : character.piece(reading.swap)
+  const piece = character.add({ group, text, name: item.name, about, upgradable: isUpgradable(item) }, old?.id)
+  if (!piece) return showReading(`Esta peça não serve no lugar de ${pieceLabel(character.state, old!)} · Esc desiste`)
+  const label = pieceLabel(character.state, character.piece(piece.id)!)
+  if (reading.swap !== undefined) {
+    stopReading()
+    return showReading(`${label}: ${item.name}`, 5)
+  }
+  const missing = missingPieces(character.state).map((m) => m.label)
+  const rest = missing.length ? `${missing.length === 1 ? 'falta' : 'faltam'} ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` e mais ${missing.length - 3}` : ''}` : 'leia também frascos, patuás e joias'
+  return showReading(`${label}: ${item.name} · ${rest} · Esc termina`)
+}
+
+function onCharacterAction(action: CharacterAction): void {
+  if (action.type === 'read') startReading(action.swap)
+  else if (action.type === 'stop') stopReading()
+  else if (action.type === 'remove') character.remove(action.id)
+  else if (action.type === 'reprice') character.reprice()
+  else if (action.type === 'upgrade') {
+    const piece = character.piece(action.id)
+    if (piece) void onAdjustText(piece.text, true)
+  }
 }
 
 // ---- Poço das Almas: qual das três opções deixa o item mais caro ----
@@ -732,6 +844,7 @@ async function onScreenKey(): Promise<void> {
 
 /** Tira da tela tudo que saiu de um atalho de preço e larga a leitura em andamento, para ela não reaparecer depois. */
 function dismiss(): void {
+  stopReading()
   pressId++
   dismissals++
   popup.hide()
@@ -1048,6 +1161,8 @@ function registerIpc(): void {
     await maps.set(changeMaps(maps.value, action, currencyValue(prices.state.snapshot)))
     return maps.value
   })
+  ipcMain.handle('character:get', () => character.state)
+  ipcMain.handle('character:change', (_e, action: CharacterAction) => onCharacterAction(action))
   ipcMain.handle('settings:get', () => settings.get())
   ipcMain.handle('settings:set', async (_e, patch: Partial<Settings>) => {
     const before = settings.get()
@@ -1119,6 +1234,7 @@ if (quickTest >= 0) {
     if (opens !== openAtLogin) await settings.set({ openAtLogin: opens }).catch((err) => console.error('Falha ao salvar a opção de abrir na inicialização', err))
     await prices.loadFromDisk()
     await maps.load()
+    await character.load()
     registerIpc()
     createTray()
     createWindow(!hidden)

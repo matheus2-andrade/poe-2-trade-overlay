@@ -218,6 +218,18 @@ a.cost-link { justify-self: start; font-size: 14px; }
 .maps th { top: -10px; }
 .maps .price, .maps .loss { font-size: 15px; font-weight: 600; }
 .maps .price .coin, .maps .loss .coin { min-width: 0; }
+/* Meu personagem */
+.character .warn { color: var(--warn); }
+.character .stat .in-div .coin, .character .stash-total-value .in-div { color: var(--div); }
+.character .stat .in-caos .coin, .character .stash-total-value .in-caos { color: var(--caos); }
+.character .stat .in-ex .coin, .character .stash-total-value .in-ex { color: var(--ex); }
+.character .maps-head { align-items: flex-start; }
+.character .maps-head .maps-actions { align-self: center; }
+.character td:last-child { width: 1px; }
+.character-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.character-wait { color: var(--dim); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.character-start { margin-top: 14px; }
+@media (max-width: 860px) { .character-actions { flex-wrap: wrap; width: 122px; } }
 section > h2 { margin-bottom: 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 56px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .row label { font-weight: 550; }

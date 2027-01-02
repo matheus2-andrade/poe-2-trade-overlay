@@ -93,6 +93,10 @@ Abra a aba de moedas, a de essências, a do Abismo, a da Expedição, a do Delir
 
 Em "Combinações de Formas Rúnicas", **Ctrl+Shift+D** lê também as linhas de gema. O preço vem do trade, no nível escrito na linha, com **até 4 buscas por aperto**: primeiro as gemas mais perto do mouse, e as outras mostram "aperte de novo". Cada preço vale por 30 minutos. "Habilidade: X", sem nível, aparece como "depende do nível", e a melhor opção só é destacada quando nenhuma gema está esperando busca.
 
+### Meu personagem
+
+Na aba **Meu personagem**, clique em **Ler peças no jogo**, abra o inventário e aperte **Ctrl+D** com o mouse sobre cada peça vestida. Uma faixa na tela diz o que falta, e **Esc** termina a leitura. O valor da build é a soma da venda sugerida de cada peça, em uma busca por vez, com folga para os outros preços. Onde cabe mais de uma peça (anéis, armas, joias), uma leitura nova, 30 minutos depois da anterior, substitui as antigas; para mudar só uma, use o botão de trocar da linha. As peças e o valor de cada dia ficam em `character.json`, só no computador.
+
 ### Inventário, Ritual e lucro por mapa
 
 O mesmo **Ctrl+Shift+D**, com o mouse fora dos itens:

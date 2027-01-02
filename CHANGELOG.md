@@ -2,6 +2,12 @@
 
 O aviso de atualização do app mostra este texto. Cada versão começa com `## x.y.z` e tem um item por linha: `- **Título.** Explicação`. Escreva para quem usa o app, sem termos de código.
 
+## 0.46.0
+
+- **Nova aba Meu personagem.** Veja quanto vale a sua build hoje, qual peça pesa mais e quanto isso mudou desde a última vez. Clique em Ler peças no jogo e aperte **Ctrl+D** sobre cada peça vestida; depois, só é preciso ler a que você trocar.
+- **Melhoria direto da sua peça.** Cada equipamento raro ou mágico da lista tem o botão Achar melhoria, que procura itens melhores dentro do que você quer gastar.
+- **Preços sem pressa.** O app busca uma peça de cada vez e deixa uma folga para os seus outros preços. Um personagem completo pode levar alguns minutos. Peça sem preço fica fora da soma, e o total aparece como parcial.
+
 ## 0.44.1
 
 - **Crafting sem valor inflado.** A dica de crafting só mostra quanto o item poderia valer quando há 15 anúncios parecidos ou mais. Com menos, ela diz "poucos anúncios": na nossa medição, os valores de 1 Divine ou mais saíam altos demais em 7 de cada 10 desses casos.
